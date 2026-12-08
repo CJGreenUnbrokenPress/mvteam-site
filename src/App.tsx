@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Calendar,
+  Clapperboard,
   ClipboardCheck,
   Dumbbell,
   Flame,
@@ -9,6 +10,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { AtHomeLabTab } from './components/AtHomeLabTab';
+import { BoardFilmTab } from './components/BoardFilmTab';
 import { BulletinTab } from './components/BulletinTab';
 import { ContactTab } from './components/ContactTab';
 import { DrillLabTab } from './components/DrillLabTab';
@@ -52,6 +54,7 @@ export default function App() {
     icon: typeof Megaphone;
   }[] = [
     { id: 'bulletin', label: t.tabBulletin, mobLabel: t.mobBulletin, icon: Megaphone },
+    { id: 'board', label: t.tabBoard, mobLabel: t.mobBoard, icon: Clapperboard },
     { id: 'schedule', label: t.tabSchedule, mobLabel: t.mobSchedule, icon: Calendar },
     { id: 'eligibility', label: t.tabEligibility, mobLabel: t.mobEligibility, icon: ClipboardCheck },
     { id: 'drills', label: t.tabDrills, mobLabel: t.mobDrills, icon: LayoutGrid },
@@ -158,6 +161,7 @@ export default function App() {
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-3 py-5 pb-24 sm:px-5 md:pb-10">
         {activeTab === 'bulletin' && <BulletinTab lang={lang} onNavigate={handleNavigate} />}
+        {activeTab === 'board' && <BoardFilmTab lang={lang} />}
         {activeTab === 'schedule' && <ScheduleTab lang={lang} />}
         {activeTab === 'eligibility' && <EligibilityTab lang={lang} />}
         {activeTab === 'drills' && <DrillLabTab lang={lang} />}
@@ -174,12 +178,12 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Bottom 7-Tab Bar */}
+      {/* Mobile Bottom 8-Tab Bar */}
       <nav
         aria-label="Mobile navigation"
         className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-slate-300 bg-white/95 backdrop-blur-xs md:hidden"
       >
-        <div className="grid grid-cols-7">
+        <div className="grid grid-cols-8">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -189,7 +193,7 @@ export default function App() {
                 type="button"
                 onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[10px] font-bold transition ${
+                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[9.5px] font-bold transition ${
                   isActive
                     ? 'border-t-2 border-blue-700 bg-blue-50/70 text-blue-800'
                     : 'text-slate-600 hover:text-slate-900'

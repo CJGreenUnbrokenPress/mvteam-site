@@ -2,6 +2,7 @@ export type Lang = 'en' | 'es';
 
 export type TabId =
   | 'bulletin'
+  | 'board'
   | 'schedule'
   | 'eligibility'
   | 'drills'
@@ -44,6 +45,9 @@ export type GameFilterGroup = 'mv' | 'road' | 'post';
 export interface GameScheduleItem {
   id: string;
   isoDate: string;
+  /** Exact Phoenix (UTC-07:00 year-round) ISO start timestamp for live countdown hero */
+  startIso?: string;
+  gameCountLabel?: BilingualText;
   label: BilingualText;
   filterGroup: GameFilterGroup;
   date: BilingualText;
@@ -54,6 +58,26 @@ export interface GameScheduleItem {
   address: string;
   badgeNote?: BilingualText;
   afterNote?: BilingualText;
+}
+
+export type BoardPostType = 'message' | 'photo' | 'film';
+export type BoardPillar = 'conditioning' | 'teamwork' | 'attitude' | 'logistics';
+
+export interface BoardPostItem {
+  id: string;
+  type: BoardPostType;
+  pillar: BoardPillar;
+  date: BilingualText;
+  author: BilingualText;
+  title: BilingualText;
+  body: BilingualText;
+  /** Paste a Google Drive share link, direct .jpg/.png/.webp/.mp4 URL, or local /media/... path */
+  mediaUrl?: string;
+  /** Required collective-habit focus note for Game Film clips (zero individual stats) */
+  filmStudyNote?: BilingualText;
+  /** Optional caption shown under photos or in full-screen lightbox */
+  photoCaption?: BilingualText;
+  isLiveFeed?: boolean;
 }
 
 export interface GymDirectoryItem {
@@ -82,6 +106,71 @@ export interface TeamWinMilestone {
    milestones right here — everything on the site updates automatically.
    ============================================================================ */
 export const TEAM_DATA = {
+  /* OPTIONAL LIVE GOOGLE SHEET FEED (Coach Green Phone Posting Hook)
+     Paste a published Google Apps Script / Sheet JSON endpoint URL below to
+     prepend live Coach Messages, Drive Photos, and Game Film Clips automatically
+     without rebuilding the site. Leave empty ('') to use BOARD_POSTS below. */
+  LIVE_BOARD_JSON_URL: '',
+
+  /* Pre-Loaded Team Board, Photos & Game Film Starter Posts (FERPA-Safe: Zero Full Names) */
+  BOARD_POSTS: [
+    {
+      id: 'post-kickoff-msg',
+      type: 'message',
+      pillar: 'attitude',
+      date: { en: 'Season Kickoff · Room C105', es: 'Inicio de Temporada · Salón C105' },
+      author: { en: 'Coach Mr. Green', es: 'Entrenador Sr. Green' },
+      title: {
+        en: 'Welcome to mvteam.win — 40-Strong Blue Devils Standard!',
+        es: '¡Bienvenidos a mvteam.win — Estándar Blue Devils 40 Fuertes!',
+      },
+      body: {
+        en: 'Families, Players, and Support Crew: this is our official Team Board & Film hub for the 2026–27 Creighton District season. Every post here celebrates collective habits—2-minute full-sprint shifts, "One More" teamwork passes, loud defensive talk, and spotless benches. Zero individual stats, zero student full names, and 100% Coach-moderated.',
+        es: 'Familias, Jugadores y Equipo de Apoyo: este es nuestro Tablero Oficial de Equipo y Video para la temporada 2026–27 del Distrito Creighton. Cada publicación celebra hábitos colectivos—turnos de 2 minutos a máxima velocidad, pases extra "Uno Más", comunicación defensiva fuerte y bancas impecables. Cero estadísticas individuales, cero nombres completos y 100% moderado por el Entrenador.',
+      },
+    },
+    {
+      id: 'post-gym-readiness',
+      type: 'photo',
+      pillar: 'logistics',
+      date: { en: 'Practice & Gym Prep', es: 'Preparación de Gimnasio y Práctica' },
+      author: { en: 'Pair 3 & Pair 9 Crew Check-In', es: 'Reporte Parejas 3 y 9' },
+      title: {
+        en: 'Monte Vista Gym Ready for 6 Home-Court Games + 5 Color Squads',
+        es: 'Gimnasio Monte Vista Listo para 6 Juegos en Casa + 5 Escuadras de Color',
+      },
+      body: {
+        en: 'Six of our eight regular-season games are right here at Monte Vista Gym (3501 E. Osborn Rd.). Players: pack your official Red, Yellow, Blue, Black, or Green Squad shirt and your own filled, labeled water bottle every Mon/Tue/Thu/Fri. Families: thank you for prompt 4:00 PM pick-up!',
+        es: 'Seis de nuestros ocho juegos de temporada regular se juegan aquí en el Gimnasio Monte Vista (3501 E. Osborn Rd.). Jugadores: traigan su camiseta oficial Roja, Amarilla, Azul, Negra o Verde y su propia botella de agua llena y marcada cada lun/mar/jue/vie. Familias: ¡gracias por su recogida puntual a las 4:00 PM!',
+      },
+      mediaUrl: '',
+      photoCaption: {
+        en: 'Monte Vista Blue Devils — 5 Color Squads (Red, Yellow, Blue, Black, Green) & 10 Support Pairs Ready for Tip-Off.',
+        es: 'Blue Devils Monte Vista — 5 Escuadras de Color (Roja, Amarilla, Azul, Negra, Verde) y 10 Parejas de Apoyo Listas.',
+      },
+    },
+    {
+      id: 'post-film-study-1',
+      type: 'film',
+      pillar: 'conditioning',
+      date: { en: 'Pair 10 iPad Teaching Clip', es: 'Clip de Estudio iPad — Pareja 10' },
+      author: { en: 'Pair 10 Film & Scorebook Crew', es: 'Pareja 10 — Video y Mesa' },
+      title: {
+        en: '5-Man Unit Film Study: 3.5-Second Sprint-Back & Compact 2-3 Zone Shell',
+        es: 'Estudio de Video en Unidad de 5: Regreso en Sprint 3.5s y Zona Compacta 2-3',
+      },
+      body: {
+        en: 'Sample Pair 10 iPad film study breakdown. When Coach Mr. Green pastes a Google Drive clip link into TEAM_DATA.BOARD_POSTS (or the live Google Sheet feed), the 16:9 Drive video player and Open in New Tab button appear automatically—zero YouTube required for school iPads!',
+        es: 'Ejemplo de análisis en video de la Pareja 10. Cuando el Sr. Green pega un enlace de video de Google Drive en TEAM_DATA.BOARD_POSTS (o en la hoja en vivo), el reproductor 16:9 de Drive y el botón para abrir en pestaña nueva aparecen automáticamente—¡sin usar YouTube en los iPads escolares!',
+      },
+      mediaUrl: '',
+      filmStudyNote: {
+        en: 'Watch all 5 players sprint past the free-throw line before the ball crosses half-court, then lock into our compact 2-3 zone with high hands and loud talk—that team habit wins Tiebreaker #2 (Fewest Points Allowed).',
+        es: 'Observa cómo los 5 jugadores cruzan corriendo la línea de tiro libre antes de que el balón pase media cancha y cierran nuestra zona compacta 2-3 con manos arriba y voz fuerte—ese hábito en equipo gana el Desempate #2 (Menos Puntos Permitidos).',
+      },
+    },
+  ] as BoardPostItem[],
+
   programInfo: {
     domain: 'mvteam.win',
     schoolName: 'Monte Vista Elementary School',
@@ -278,11 +367,14 @@ export const TEAM_DATA = {
   ] as WeeklyDayItem[],
 
   /* Official 2026–27 Creighton School District Boys Basketball Schedule
+     Phoenix Timezone (UTC-07:00 year-round) anchored on all 10 scheduled games.
      Boys Tip-Off Standard: 1st Game = 4:30 PM | 2nd Game = 5:30 PM */
   gameSchedule: [
     {
       id: 'g1',
       isoDate: '2027-01-05',
+      startIso: '2027-01-05T17:30:00-07:00',
+      gameCountLabel: { en: 'Game 1 of 8', es: 'Juego 1 de 8' },
       label: { en: 'Game 1', es: 'Juego 1' },
       filterGroup: 'mv',
       date: { en: 'Tue, Jan 5, 2027*', es: 'Mar, 5 de ene, 2027*' },
@@ -299,6 +391,8 @@ export const TEAM_DATA = {
     {
       id: 'g2',
       isoDate: '2027-01-12',
+      startIso: '2027-01-12T16:30:00-07:00',
+      gameCountLabel: { en: 'Game 2 of 8', es: 'Juego 2 de 8' },
       label: { en: 'Game 2', es: 'Juego 2' },
       filterGroup: 'mv',
       date: { en: 'Tue, Jan 12, 2027', es: 'Mar, 12 de ene, 2027' },
@@ -308,8 +402,8 @@ export const TEAM_DATA = {
       },
       tipoff: { en: '4:30 PM', es: '4:30 PM' },
       orderNote: {
-        en: '1st & Only Game (LCK has no girls team)',
-        es: '1.er y Único Juego (LCK no tiene equipo femenil)',
+        en: '1st & Only Game (Boys Only — LCK has no girls team)',
+        es: '1.er y Único Juego (Solo Varonil — LCK no tiene equipo femenil)',
       },
       venue: { en: 'AT MONTE VISTA', es: 'EN MONTE VISTA' },
       address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
@@ -321,6 +415,8 @@ export const TEAM_DATA = {
     {
       id: 'g3',
       isoDate: '2027-01-19',
+      startIso: '2027-01-19T17:30:00-07:00',
+      gameCountLabel: { en: 'Game 3 of 8', es: 'Juego 3 de 8' },
       label: { en: 'Game 3', es: 'Juego 3' },
       filterGroup: 'mv',
       date: { en: 'Tue, Jan 19, 2027', es: 'Mar, 19 de ene, 2027' },
@@ -337,6 +433,8 @@ export const TEAM_DATA = {
     {
       id: 'g4',
       isoDate: '2027-01-21',
+      startIso: '2027-01-21T16:30:00-07:00',
+      gameCountLabel: { en: 'Game 4 of 8', es: 'Juego 4 de 8' },
       label: { en: 'Game 4', es: 'Juego 4' },
       filterGroup: 'mv',
       date: { en: 'Thu, Jan 21, 2027', es: 'Jue, 21 de ene, 2027' },
@@ -349,6 +447,8 @@ export const TEAM_DATA = {
     {
       id: 'g5',
       isoDate: '2027-01-26',
+      startIso: '2027-01-26T16:30:00-07:00',
+      gameCountLabel: { en: 'Game 5 of 8', es: 'Juego 5 de 8' },
       label: { en: 'Game 5 (AWAY #1)', es: 'Juego 5 (VIAJE #1)' },
       filterGroup: 'road',
       date: { en: 'Tue, Jan 26, 2027', es: 'Mar, 26 de ene, 2027' },
@@ -365,6 +465,8 @@ export const TEAM_DATA = {
     {
       id: 'g6',
       isoDate: '2027-01-28',
+      startIso: '2027-01-28T17:30:00-07:00',
+      gameCountLabel: { en: 'Game 6 of 8', es: 'Juego 6 de 8' },
       label: { en: 'Game 6 (AWAY #2)', es: 'Juego 6 (VIAJE #2)' },
       filterGroup: 'road',
       date: { en: 'Thu, Jan 28, 2027', es: 'Jue, 28 de ene, 2027' },
@@ -385,6 +487,8 @@ export const TEAM_DATA = {
     {
       id: 'g7',
       isoDate: '2027-02-18',
+      startIso: '2027-02-18T17:30:00-07:00',
+      gameCountLabel: { en: 'Game 7 of 8', es: 'Juego 7 de 8' },
       label: { en: 'Game 7', es: 'Juego 7' },
       filterGroup: 'mv',
       date: { en: 'Thu, Feb 18, 2027', es: 'Jue, 18 de feb, 2027' },
@@ -400,6 +504,8 @@ export const TEAM_DATA = {
     {
       id: 'g8',
       isoDate: '2027-02-22',
+      startIso: '2027-02-22T16:30:00-07:00',
+      gameCountLabel: { en: 'Game 8 of 8', es: 'Juego 8 de 8' },
       label: { en: 'Game 8', es: 'Juego 8' },
       filterGroup: 'mv',
       date: { en: 'Mon, Feb 22, 2027', es: 'Lun, 22 de feb, 2027' },
@@ -416,6 +522,8 @@ export const TEAM_DATA = {
     {
       id: 'p1',
       isoDate: '2027-02-23',
+      startIso: '2027-02-23T16:30:00-07:00',
+      gameCountLabel: { en: 'Postseason · Playoffs', es: 'Postemporada · Playoffs' },
       label: { en: 'Playoffs', es: 'Playoffs' },
       filterGroup: 'post',
       date: { en: 'Tue, Feb 23, 2027', es: 'Mar, 23 de feb, 2027' },
@@ -431,11 +539,13 @@ export const TEAM_DATA = {
     {
       id: 'p2',
       isoDate: '2027-02-25',
+      startIso: '2027-02-25T16:30:00-07:00',
+      gameCountLabel: { en: 'Postseason · Championship', es: 'Postemporada · Campeonato' },
       label: { en: 'Championship', es: 'Campeonato' },
       filterGroup: 'post',
       date: { en: 'Thu, Feb 25, 2027', es: 'Jue, 25 de feb, 2027' },
       matchup: { en: 'CSD League Championship Game', es: 'Juego de Campeonato de Liga CSD' },
-      tipoff: { en: 'Time TBD', es: 'Hora por confirmar' },
+      tipoff: { en: '4:30 PM (TBD)', es: '4:30 PM (Por confirmar)' },
       orderNote: { en: 'Playoff Winners', es: 'Ganadores de Playoffs' },
       venue: { en: 'District Gym TBD', es: 'Gimnasio del Distrito TBD' },
       address: 'Creighton School District, Phoenix, AZ',
@@ -1282,19 +1392,77 @@ export const UI: Record<Lang, Record<string, string>> = {
     brandTitle: 'MV Team Win',
     brandSub: 'Monte Vista Blue Devils Boys Basketball',
     tabBulletin: 'Bulletin',
+    tabBoard: 'Board & Film',
     tabSchedule: 'Schedule',
     tabEligibility: 'Eligibility',
     tabDrills: 'Drill Lab',
     tabHome: 'At-Home Lab',
     tabFuel: 'Fuel Guide',
     tabContact: 'Contact',
-    mobBulletin: 'Bulletin',
-    mobSchedule: 'Schedule',
-    mobEligibility: 'Eligible',
+    mobBulletin: 'Home',
+    mobBoard: 'Film',
+    mobSchedule: 'Sched',
+    mobEligibility: 'Elig',
     mobDrills: 'Drills',
-    mobHome: 'At-Home',
+    mobHome: 'HomeLab',
     mobFuel: 'Fuel',
-    mobContact: 'Contact',
+    mobContact: 'Text',
+
+    /* Next Game Countdown Hero (Phoenix UTC-07:00) */
+    cdKicker: 'LIVE VARSITY SCOREBOARD · PHOENIX TIME (MST / UTC-7)',
+    cdDays: 'DAYS',
+    cdHours: 'HOURS',
+    cdMins: 'MINS',
+    cdSecs: 'SECS',
+    cdBadgeHome: 'AT MONTE VISTA',
+    cdBadgeAway: 'AWAY ROAD TRIP',
+    cdBadgePost: 'POSTSEASON',
+    cdCopyAddr: 'Copy Gym Address',
+    cdCopiedAddr: 'Gym Address Copied!',
+    cdWaterPill: 'Pack Filled Water Bottle',
+    cdLiveTitle: 'GAME IN PROGRESS — GO BLUE DEVILS!',
+    cdLiveSub: '2-Minute Shifts • Conditioning • Teamwork • Positive Attitude',
+    cdSeasonDoneTitle: '2026–27 Season Complete — Proud of All 40 Blue Devils!',
+    cdSeasonDoneSub:
+      'Thank you to all 5 Color Squads, 10 Support Manager Pairs, teachers, and families for an unforgettable Blue Devils season.',
+
+    /* Board & Film Tab */
+    boardTitle: 'Team Board, Photos & Game Film',
+    boardSub:
+      'Coach-moderated messages, team photos, and Pair 10 iPad teaching clips. FERPA-safe (zero student full names) and Team Wins only.',
+    boardShareBtn: 'Share a Photo or Clip With Coach',
+    boardCatAll: 'All Posts',
+    boardCatMsg: 'Coach Messages',
+    boardCatPhoto: 'Team Photos',
+    boardCatFilm: 'Game Film',
+    boardPillarAll: 'All Pillars',
+    pillarConditioning: 'Conditioning',
+    pillarTeamwork: 'Teamwork',
+    pillarAttitude: 'Positive Attitude',
+    pillarLogistics: 'Logistics',
+    boardFilmNoteTitle: '5-Man Unit Film Study Note',
+    boardOpenClip: 'Open Clip in New Tab',
+    boardTapZoom: 'Tap photo to view full screen',
+    boardPhotoFallback: 'Blue Devils Team Board Photo Slot — Coach Green can paste a Google Drive photo link in TEAM_DATA or the Live Sheet.',
+    boardFilmFallback: 'Pair 10 iPad Teaching Clip Slot — Paste a Google Drive video link or .mp4 URL in TEAM_DATA to embed 16:9 film here.',
+    boardEmpty: 'No posts match those filters right now. Try selecting All Posts or All Pillars.',
+    boardLiveLoaded: 'Live Google Sheet feed connected',
+    shareModalTitle: 'Share a Photo or Clip With Coach Green',
+    shareModalSub:
+      'All public posts on mvteam.win are Coach-moderated for student privacy (FERPA). Paste your Google Drive share link and a short caption without student full names.',
+    shareTypeLbl: '1. What are you sharing?',
+    shareTypePhoto: 'Team Photo (Google Drive Link)',
+    shareTypeFilm: 'Game Film Clip (Pair 10 / Drive Link)',
+    sharePillarLbl: '2. Blue Devils Pillar Tag',
+    shareUrlLbl: '3. Google Drive Link',
+    shareUrlPh: 'https://drive.google.com/file/d/...',
+    shareCaptionLbl: '4. Short FERPA-Safe Caption (Zero Full Names)',
+    shareCaptionPh: 'Example: Blue Squad 5-man swap hustle before tip-off at Monte Vista Gym!',
+    shareTextBtn: 'Text Link to Coach Green (619-807-3603)',
+    shareEmailBtn: 'Email Link to Coach Green',
+    shareCopyBtn: 'Copy Submission',
+    shareCopiedMsg: 'Copied!',
+    closeLabel: 'Close',
 
     /* Practice / Bus / Wednesday Alert */
     busRegularTitle: 'Mon · Tue · Thu · Fri — Practice 3:00–3:55 PM · 4:00 PM Sharp Bus & Pick-Up',
@@ -1535,19 +1703,77 @@ export const UI: Record<Lang, Record<string, string>> = {
     brandTitle: 'MV Team Win',
     brandSub: 'Básquetbol Varonil Blue Devils Monte Vista',
     tabBulletin: 'Boletín',
+    tabBoard: 'Tablero y Video',
     tabSchedule: 'Calendario',
     tabEligibility: 'Elegibilidad',
     tabDrills: 'Ejercicios',
     tabHome: 'En Casa',
     tabFuel: 'Nutrición',
     tabContact: 'Contacto',
-    mobBulletin: 'Boletín',
-    mobSchedule: 'Horario',
-    mobEligibility: 'Elegib.',
+    mobBulletin: 'Inicio',
+    mobBoard: 'Video',
+    mobSchedule: 'Juego',
+    mobEligibility: 'Eleg.',
     mobDrills: 'Cancha',
     mobHome: 'Casa',
     mobFuel: 'Agua',
-    mobContact: 'Contacto',
+    mobContact: 'Texto',
+
+    /* Next Game Countdown Hero (Phoenix UTC-07:00) */
+    cdKicker: 'MARCADOR EN VIVO · HORA DE PHOENIX (MST / UTC-7)',
+    cdDays: 'DÍAS',
+    cdHours: 'HORAS',
+    cdMins: 'MIN',
+    cdSecs: 'SEG',
+    cdBadgeHome: 'EN MONTE VISTA',
+    cdBadgeAway: 'VIAJE FUERA',
+    cdBadgePost: 'POSTEMPORADA',
+    cdCopyAddr: 'Copiar Dirección del Gimnasio',
+    cdCopiedAddr: '¡Dirección Copiada!',
+    cdWaterPill: 'Trae Tu Botella de Agua Llena',
+    cdLiveTitle: '¡JUEGO EN CURSO — VAMOS BLUE DEVILS!',
+    cdLiveSub: 'Turnos de 2 Minutos • Acondicionamiento • Trabajo en Equipo • Actitud Positiva',
+    cdSeasonDoneTitle: 'Temporada 2026–27 Completada — ¡Orgullosos de los 40 Blue Devils!',
+    cdSeasonDoneSub:
+      'Gracias a las 5 Escuadras de Color, 10 Parejas de Apoyo, maestros y familias por una temporada inolvidable.',
+
+    /* Board & Film Tab */
+    boardTitle: 'Tablero del Equipo, Fotos y Video de Juego',
+    boardSub:
+      'Mensajes moderados por el Entrenador, fotos del equipo y clips educativos de iPad de la Pareja 10. Seguro FERPA (sin nombres completos) y solo Victorias de Equipo.',
+    boardShareBtn: 'Compartir Foto o Video con el Sr. Green',
+    boardCatAll: 'Todo',
+    boardCatMsg: 'Mensajes',
+    boardCatPhoto: 'Fotos',
+    boardCatFilm: 'Video de Juego',
+    boardPillarAll: 'Todos los Pilares',
+    pillarConditioning: 'Acondicionamiento',
+    pillarTeamwork: 'Trabajo en Equipo',
+    pillarAttitude: 'Actitud Positiva',
+    pillarLogistics: 'Logística',
+    boardFilmNoteTitle: 'Nota de Estudio en Video (Unidad de 5)',
+    boardOpenClip: 'Abrir Video en Pestaña Nueva',
+    boardTapZoom: 'Toca la foto para ver en pantalla completa',
+    boardPhotoFallback: 'Espacio de Foto del Tablero Blue Devils — El Sr. Green puede pegar un enlace de foto de Google Drive en TEAM_DATA o en la Hoja en Vivo.',
+    boardFilmFallback: 'Espacio de Clip de Estudio Pareja 10 — Pega un enlace de video de Google Drive o archivo .mp4 en TEAM_DATA para reproducirlo aquí en 16:9.',
+    boardEmpty: 'No hay publicaciones con esos filtros. Prueba seleccionando Todo o Todos los Pilares.',
+    boardLiveLoaded: 'Hoja de Google en vivo conectada',
+    shareModalTitle: 'Compartir Foto o Clip con el Entrenador Sr. Green',
+    shareModalSub:
+      'Todas las publicaciones en mvteam.win son revisadas primero por el Entrenador para proteger la privacidad (FERPA). Pega el enlace de Google Drive y una breve descripción sin apellidos completos.',
+    shareTypeLbl: '1. ¿Qué deseas compartir?',
+    shareTypePhoto: 'Foto del Equipo (Enlace de Google Drive)',
+    shareTypeFilm: 'Clip de Video de Juego (Pareja 10 / Drive)',
+    sharePillarLbl: '2. Pilar Blue Devils',
+    shareUrlLbl: '3. Enlace de Google Drive',
+    shareUrlPh: 'https://drive.google.com/file/d/...',
+    shareCaptionLbl: '4. Descripción Breve Segura (FERPA — Sin Nombres Completos)',
+    shareCaptionPh: 'Ejemplo: ¡Escuadra Azul entrando con toda la energía en el Gimnasio Monte Vista!',
+    shareTextBtn: 'Enviar Enlace por Texto al Sr. Green (619-807-3603)',
+    shareEmailBtn: 'Enviar Enlace por Correo al Sr. Green',
+    shareCopyBtn: 'Copiar Envío',
+    shareCopiedMsg: '¡Copiado!',
+    closeLabel: 'Cerrar',
 
     /* Practice / Bus / Wednesday Alert */
     busRegularTitle: 'Lun · Mar · Jue · Vie — Práctica 3:00–3:55 PM · Camión y Recogida Puntual 4:00 PM',

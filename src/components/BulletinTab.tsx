@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
-import { Calendar, FileCheck2, MapPin, MessageSquare, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { Clapperboard, FileCheck2, MessageSquare, ShieldCheck } from 'lucide-react';
 import { Lang, TabId, TEAM_DATA, UI } from '../data/teamData';
+import { NextGameCountdownHero } from './NextGameCountdownHero';
 import { GameDayRulesGrid, PracticeBusAlert, SquadColorStrip } from './PracticeBusAlert';
 
 interface Props {
@@ -12,16 +13,6 @@ export function BulletinTab({ lang, onNavigate }: Props) {
   const t = UI[lang];
   const [annFilter, setAnnFilter] = useState<'all' | 'schedule' | 'eligibility' | 'gear' | 'culture'>('all');
   const [winsFilter, setWinsFilter] = useState<'all' | 'conditioning' | 'teamwork' | 'attitude'>('all');
-
-  const nextGame = useMemo(() => {
-    const now = new Date();
-    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-      now.getDate()
-    ).padStart(2, '0')}`;
-    return (
-      TEAM_DATA.gameSchedule.find((g) => g.isoDate >= todayIso) || TEAM_DATA.gameSchedule[0]
-    );
-  }, []);
 
   const filteredAnnouncements = TEAM_DATA.announcements.filter(
     (a) => annFilter === 'all' || a.category === annFilter
@@ -40,6 +31,9 @@ export function BulletinTab({ lang, onNavigate }: Props) {
 
   return (
     <div className="space-y-6">
+      {/* Live Auto-Advancing Next Game Countdown Hero (Phoenix UTC-07:00) */}
+      <NextGameCountdownHero lang={lang} onNavigate={onNavigate} />
+
       {/* Welcome Hero Card */}
       <section className="overflow-hidden rounded-2xl bg-[#0f2547] text-white shadow-md">
         <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-12 lg:items-center">
@@ -47,7 +41,7 @@ export function BulletinTab({ lang, onNavigate }: Props) {
             <p className="text-xs font-bold tracking-wider text-amber-400 uppercase">
               {t.heroKicker}
             </p>
-            <h1 className="font-athletic mt-1.5 text-2xl font-extrabold tracking-tight sm:text-4xl">
+            <h1 className="font-athletic mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
               {t.heroTitle}
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200 sm:text-base">
@@ -64,11 +58,11 @@ export function BulletinTab({ lang, onNavigate }: Props) {
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate('schedule')}
+                onClick={() => onNavigate('board')}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-500"
               >
-                <Calendar className="h-4 w-4" />
-                {t.heroBtnSched}
+                <Clapperboard className="h-4 w-4" />
+                {t.tabBoard}
               </button>
               <button
                 type="button"
@@ -117,45 +111,6 @@ export function BulletinTab({ lang, onNavigate }: Props) {
           </div>
         </div>
       </section>
-
-      {/* Next Upcoming Game Highlight Card */}
-      {nextGame && (
-        <section className="rounded-xl border-2 border-blue-700 bg-white p-4 shadow-xs sm:p-5">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-            <div className="space-y-1">
-              <div className="text-xs font-extrabold tracking-wide text-blue-700 uppercase">
-                {t.nextGameKicker} · {nextGame.label[lang]} · {nextGame.date[lang]}
-              </div>
-              <h2 className="font-athletic text-xl font-extrabold text-[#0f2547] sm:text-2xl">
-                {nextGame.matchup[lang]}
-              </h2>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-slate-700">
-                <span>
-                  {t.nextGameTipoff}{' '}
-                  <strong className="tabular-nums text-[#0f2547]">{nextGame.tipoff[lang]}</strong>{' '}
-                  <span className="font-normal text-slate-600">({nextGame.orderNote[lang]})</span>
-                </span>
-                <span className="inline-flex items-center gap-1 text-blue-800">
-                  <MapPin className="h-4 w-4 shrink-0" />
-                  <strong>{nextGame.venue[lang]}</strong> — {nextGame.address}
-                </span>
-              </div>
-              {nextGame.badgeNote && (
-                <p className="mt-1 inline-block rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900">
-                  {nextGame.badgeNote[lang]}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('schedule')}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-[#0f2547] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
-            >
-              {t.nextGameBtn}
-            </button>
-          </div>
-        </section>
-      )}
 
       {/* Prominent Practice / 4:00 PM Bus / Wednesday Half-Day Alert */}
       <PracticeBusAlert lang={lang} />
