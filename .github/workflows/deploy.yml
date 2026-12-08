@@ -36,11 +36,31 @@ jobs:
             npm pkg delete devDependencies.esbuild dependencies.esbuild
             npm install --legacy-peer-deps
             npx vite build --base=/
+            node -e '
+              const fs = require("fs"), path = require("path");
+              let h = fs.readFileSync("dist/index.html", "utf8");
+              h = h.replace(/<link\b[^>]*>/gi, (t) => {
+                if (/modulepreload/i.test(t)) return "";
+                if (!/stylesheet/i.test(t)) return t;
+                const m = t.match(/href=["\x27]\.?\/?([^"\x27]+)["\x27]/i);
+                if (!m || /^https?:/i.test(m[1])) return t;
+                const p = path.join("dist", m[1]);
+                return fs.existsSync(p) ? "<style>\n" + fs.readFileSync(p, "utf8") + "\n</style>" : t;
+              });
+              h = h.replace(/<script\b[^>]*\bsrc=["\x27]\.?\/?([^"\x27]+)["\x27][^>]*>\s*<\/script>/gi, (t, s) => {
+                if (/^https?:/i.test(s)) return t;
+                const p = path.join("dist", s);
+                if (!fs.existsSync(p)) return t;
+                return "<script type=\"module\">\n" + fs.readFileSync(p, "utf8").replace(/<\/script/gi, "<\\/script") + "\n</script>";
+              });
+              fs.writeFileSync("dist/ipad-embed.txt", h, "utf8");
+            '
             cp dist/index.html dist/404.html 2>/dev/null || true
             echo "mvteam.win" > dist/CNAME
           else
             mkdir -p dist
             cp -r * dist/ 2>/dev/null || true
+            cp dist/index.html dist/ipad-embed.txt 2>/dev/null || true
             echo "mvteam.win" > dist/CNAME
           fi
 
