@@ -22,18 +22,21 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
+      - name: Set up Node 24
+        uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: "24"
+          package-manager-cache: false
 
-      - name: Install and build if Vite project, else stage static files
+      - name: Install and build Vite project
         run: |
           if [ -f package.json ]; then
-            npm install
-            npm run build
+            npm pkg delete devDependencies.esbuild dependencies.esbuild
+            npm install --legacy-peer-deps
+            npx vite build --base=/
+            cp dist/index.html dist/404.html 2>/dev/null || true
             echo "mvteam.win" > dist/CNAME
           else
             mkdir -p dist
@@ -45,10 +48,10 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
