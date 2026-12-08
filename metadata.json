@@ -1,0 +1,6 @@
+{
+  "name": "Monte Vista Blue Devils Basketball",
+  "description": "Official bilingual program hub for Monte Vista Elementary School Blue Devils 6th-8th Grade Boys Basketball in Phoenix, AZ (Coach Mr. Green, Room C105).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
