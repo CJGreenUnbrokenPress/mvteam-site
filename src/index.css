@@ -2,22 +2,26 @@
 
 @layer base {
   :root {
-    --mv-navy: #0f2547;
-    --mv-navy-deep: #09172e;
-    --mv-royal: #1d4ed8;
-    --mv-amber: #d97706;
+    --mv-navy: #172554;
+    --mv-royal: #1e3a8a;
+    --mv-gold: #d97706;
+    --mv-surface: #f8fafc;
+    --mv-ink: #0f172a;
     --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
 
   html {
+    font-size: 16px;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #f1f5f9;
+    font-size: 16px;
+    line-height: 1.5;
+    background-color: #f8fafc;
     color: #0f172a;
     overflow-x: hidden;
   }
@@ -32,7 +36,7 @@
   letter-spacing: -0.02em;
 }
 
-/* Official 5 Blue Devils Shirt / Squad Colors */
+/* Official 5 Blue Devils Shirt / Platoon Colors (WCAG AA Contrast) */
 .squad-red {
   background-color: #dc2626;
   color: #ffffff;
@@ -55,8 +59,12 @@
 }
 
 /* ============================================================================
-   DEDICATED 1-PAGE US LETTER BLACK-AND-WHITE PRINT RULES
+   DEDICATED SINGLE-PAGE 8.5x11 US LETTER PRINT MODES (BLACK & NAVY)
    ============================================================================ */
+.print-doc-container {
+  display: none;
+}
+
 @page {
   size: letter portrait;
   margin: 0.4in;
@@ -65,67 +73,58 @@
 @media print {
   body {
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
     margin: 0 !important;
     padding: 0 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.35 !important;
   }
 
+  .app-screen-shell,
   .no-print {
     display: none !important;
   }
 
-  body.print-eligibility .print-only-contact {
-    display: none !important;
-  }
-
-  body.print-contact .print-only-eligibility {
-    display: none !important;
-  }
-
-  .eligibility-print-sheet {
+  body[data-print-doc="eligibility"] .print-doc-eligibility {
     display: block !important;
-    box-shadow: none !important;
-    border: 2px solid #000000 !important;
-    border-radius: 0 !important;
-    padding: 14px 16px !important;
-    margin: 0 !important;
+  }
+
+  body[data-print-doc="family-rules"] .print-doc-family-rules {
+    display: block !important;
+  }
+
+  /* Fallback if user triggers Ctrl+P directly without clicking button */
+  body:not([data-print-doc]) .app-screen-shell {
+    display: block !important;
+  }
+
+  .print-sheet-page {
     width: 100% !important;
     max-width: none !important;
+    border: 2px solid #172554 !important;
+    padding: 14px 16px !important;
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 
-  .eligibility-print-sheet * {
-    color: #000000 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-
-  .eligibility-print-sheet table {
+  .print-sheet-page table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
 
-  .eligibility-print-sheet th,
-  .eligibility-print-sheet td {
-    border: 1px solid #000000 !important;
-    padding: 6px 6px !important;
-    font-size: 10.5pt !important;
+  .print-sheet-page th,
+  .print-sheet-page td {
+    border: 1px solid #172554 !important;
+    padding: 6px 7px !important;
+    font-size: 10pt !important;
   }
 
-  .eligibility-print-sheet th {
-    background: #efefef !important;
+  .print-sheet-page th {
+    background: #e2e8f0 !important;
+    color: #172554 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-
-  .contact-print-slip {
-    border: 2px solid #000000 !important;
-    box-shadow: none !important;
-    background: #ffffff !important;
-    color: #000000 !important;
-    padding: 16px !important;
   }
 }

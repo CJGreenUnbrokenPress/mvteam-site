@@ -1,211 +1,281 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Calendar,
-  Clapperboard,
-  ClipboardCheck,
-  Dumbbell,
-  Flame,
-  LayoutGrid,
-  Megaphone,
-  MessageSquare,
+  CalendarDays,
+  ClipboardList,
+  Printer,
+  Shield,
+  Users,
+  HeartHandshake,
 } from 'lucide-react';
-import { AtHomeLabTab } from './components/AtHomeLabTab';
-import { BoardFilmTab } from './components/BoardFilmTab';
-import { BulletinTab } from './components/BulletinTab';
-import { ContactTab } from './components/ContactTab';
-import { DrillLabTab } from './components/DrillLabTab';
-import { EligibilityTab } from './components/EligibilityTab';
-import { FuelGuideTab } from './components/FuelGuideTab';
-import { ScheduleTab } from './components/ScheduleTab';
-import { Lang, TabId, UI } from './data/teamData';
-import { safeGetStorage, safeSetStorage } from './utils/helpers';
+import {
+  AudienceTabId,
+  ParentLang,
+  PROGRAM_INFO,
+} from './data/programData';
+import {
+  safeGetStorage,
+  safeSetStorage,
+  triggerPrintDocument,
+} from './utils/helpers';
+import { TodayScheduleTab } from './components/TodayScheduleTab';
+import { ParentsFamiliesTab } from './components/ParentsFamiliesTab';
+import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
+import { CoachToolkitTab } from './components/CoachToolkitTab';
+import { PrintSheets } from './components/PrintSheets';
 
-export default function App() {
-  const [lang, setLang] = useState<Lang>(() => {
-    const stored = safeGetStorage('mv_lang', 'en');
-    return stored === 'es' ? 'es' : 'en';
+interface NavTabDef {
+  id: AudienceTabId;
+  label: string;
+  shortLabel: string;
+  icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
+}
+
+const AUDIENCE_TABS: NavTabDef[] = [
+  { id: 'today', label: 'Today & Schedule', shortLabel: 'Schedule', icon: CalendarDays },
+  { id: 'parents', label: 'Parents & Families', shortLabel: 'Parents', icon: HeartHandshake },
+  { id: 'players', label: 'Players & Brigade', shortLabel: 'Players', icon: Users },
+  { id: 'coach', label: 'Coach Toolkit', shortLabel: 'Coach', icon: ClipboardList },
+];
+
+function getInitialDateIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export function App() {
+  const [activeTab, setActiveTab] = useState<AudienceTabId>('today');
+  const [parentLang, setParentLang] = useState<ParentLang>(() => {
+    const saved = safeGetStorage('mv_parent_lang', 'en');
+    return saved === 'es' ? 'es' : 'en';
   });
-  const [activeTab, setActiveTab] = useState<TabId>('bulletin');
+  const [selectedWeekDate, setSelectedWeekDate] = useState<string>(getInitialDateIso);
 
-  const t = UI[lang];
+  const desktopTabRefs = useRef<Record<AudienceTabId, HTMLButtonElement | null>>({
+    today: null,
+    parents: null,
+    players: null,
+    coach: null,
+  });
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-    safeSetStorage('mv_lang', lang);
-  }, [lang]);
+    safeSetStorage('mv_parent_lang', parentLang);
+  }, [parentLang]);
 
   useEffect(() => {
-    const clearPrintClasses = () => {
-      document.body.classList.remove('print-eligibility', 'print-contact');
+    const handleAfterPrint = () => {
+      document.body.removeAttribute('data-print-doc');
     };
-    window.addEventListener('afterprint', clearPrintClasses);
-    return () => window.removeEventListener('afterprint', clearPrintClasses);
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => window.removeEventListener('afterprint', handleAfterPrint);
   }, []);
 
-  const handleNavigate = (tab: TabId) => {
-    setActiveTab(tab);
+  const switchTab = (next: AudienceTabId) => {
+    setActiveTab(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const navItems: {
-    id: TabId;
-    label: string;
-    mobLabel: string;
-    icon: typeof Megaphone;
-  }[] = [
-    { id: 'bulletin', label: t.tabBulletin, mobLabel: t.mobBulletin, icon: Megaphone },
-    { id: 'board', label: t.tabBoard, mobLabel: t.mobBoard, icon: Clapperboard },
-    { id: 'schedule', label: t.tabSchedule, mobLabel: t.mobSchedule, icon: Calendar },
-    { id: 'eligibility', label: t.tabEligibility, mobLabel: t.mobEligibility, icon: ClipboardCheck },
-    { id: 'drills', label: t.tabDrills, mobLabel: t.mobDrills, icon: LayoutGrid },
-    { id: 'home', label: t.tabHome, mobLabel: t.mobHome, icon: Dumbbell },
-    { id: 'fuel', label: t.tabFuel, mobLabel: t.mobFuel, icon: Flame },
-    { id: 'contact', label: t.tabContact, mobLabel: t.mobContact, icon: MessageSquare },
-  ];
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    idx: number,
+    isDesktop: boolean
+  ) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % AUDIENCE_TABS.length;
+    else if (e.key === 'ArrowLeft')
+      nextIdx = (idx - 1 + AUDIENCE_TABS.length) % AUDIENCE_TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = AUDIENCE_TABS.length - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const targetTab = AUDIENCE_TABS[nextIdx].id;
+      setActiveTab(targetTab);
+      if (isDesktop) {
+        desktopTabRefs.current[targetTab]?.focus();
+      }
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      {/* Sticky Varsity Navy Header */}
-      <header className="no-print sticky top-0 z-40 border-b border-white/15 bg-[#0f2547] text-white shadow-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
-          {/* Brand Crest */}
-          <button
-            type="button"
-            onClick={() => handleNavigate('bulletin')}
-            className="flex min-w-0 items-center gap-2.5 text-left"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 shadow-xs">
-              <svg
-                viewBox="0 0 64 64"
-                className="h-7 w-7"
-                aria-hidden="true"
-              >
-                <circle cx="32" cy="32" r="26" fill="#d97706" stroke="#0f2547" strokeWidth="4" />
-                <path
-                  d="M6 32h52M32 6v52M14 14c10 9 10 27 0 36M50 14c-10 9-10 27 0 36"
-                  fill="none"
-                  stroke="#0f2547"
-                  strokeWidth="3.2"
-                />
-              </svg>
-            </span>
-            <span className="min-w-0">
-              <span className="font-athletic block truncate text-base font-extrabold tracking-tight text-white sm:text-lg">
-                {t.brandTitle}
-              </span>
-              <span className="block truncate text-[11px] font-semibold text-amber-300">
-                mvteam.win · {t.brandSub}
-              </span>
-            </span>
-          </button>
-
-          {/* One-Tap English | Español Toggle */}
-          <div
-            className="flex shrink-0 items-center rounded-lg border border-white/25 bg-[#09172e] p-0.5"
-            role="group"
-            aria-label="Language switch"
-          >
-            <button
-              type="button"
-              onClick={() => setLang('en')}
-              aria-pressed={lang === 'en'}
-              className={`min-h-[36px] rounded-md px-2.5 py-1 text-xs font-extrabold transition ${
-                lang === 'en' ? 'bg-amber-500 text-slate-950' : 'text-slate-200 hover:text-white'
-              }`}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang('es')}
-              aria-pressed={lang === 'es'}
-              className={`min-h-[36px] rounded-md px-2.5 py-1 text-xs font-extrabold transition ${
-                lang === 'es' ? 'bg-amber-500 text-slate-950' : 'text-slate-200 hover:text-white'
-              }`}
-            >
-              Español
-            </button>
-          </div>
-        </div>
-
-        {/* Desktop 7-Tab Bar */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden border-t border-white/10 bg-[#0b1c38] md:block"
+    <>
+      <div className="app-screen-shell min-h-screen flex flex-col bg-[#f8fafc] text-[#0f172a] pb-20 md:pb-0">
+        {/* Skip link for keyboard & screen-reader users */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-[#172554] focus:px-4 focus:py-2 focus:text-white focus:font-bold"
         >
-          <div className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
+          Skip to main content
+        </a>
+
+        {/* STICKY TOP BAR (Desktop/Tablet Full Nav + Mobile Brand Header) */}
+        <header className="sticky top-0 z-40 bg-[#172554] text-white border-b-4 border-amber-500 shadow-sm">
+          <div className="max-w-5xl mx-auto px-3 sm:px-5">
+            <div className="h-16 flex items-center justify-between gap-3">
+              {/* Brand */}
+              <button
+                type="button"
+                onClick={() => switchTab('today')}
+                className="flex items-center gap-2.5 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg pr-2"
+              >
+                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-athletic font-black text-lg shrink-0">
+                  <Shield className="w-6 h-6" aria-hidden="true" />
+                </span>
+                <div className="leading-tight">
+                  <span className="block font-athletic font-black text-base sm:text-lg tracking-tight text-white">
+                    MV Blue Devils
+                  </span>
+                  <span className="block text-xs font-semibold text-blue-200">
+                    mvteam.win · Boys Basketball (6–8)
+                  </span>
+                </div>
+              </button>
+
+              {/* Desktop / Tablet 4-Tab Audience Bar */}
+              <nav aria-label="Primary audience sections" className="hidden md:block">
+                <div role="tablist" aria-label="Audience navigation" className="flex items-center gap-1.5">
+                  {AUDIENCE_TABS.map((tab, idx) => {
+                    const Icon = tab.icon;
+                    const selected = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        ref={(el) => {
+                          desktopTabRefs.current[tab.id] = el;
+                        }}
+                        id={`tab-${tab.id}`}
+                        role="tab"
+                        type="button"
+                        aria-selected={selected}
+                        aria-controls={`panel-${tab.id}`}
+                        tabIndex={selected ? 0 : -1}
+                        onClick={() => switchTab(tab.id)}
+                        onKeyDown={(e) => handleTabKeyDown(e, idx, true)}
+                        className={`inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-extrabold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                          selected
+                            ? 'bg-amber-500 text-slate-950 shadow-xs'
+                            : 'text-blue-100 hover:bg-white/15 hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </nav>
+
+              {/* Mobile quick Español shortcut in header */}
+              <button
+                type="button"
+                onClick={() => {
+                  setParentLang((prev) => (prev === 'en' ? 'es' : 'en'));
+                  switchTab('parents');
+                }}
+                className="md:hidden min-h-[44px] px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-extrabold text-amber-300 shrink-0"
+              >
+                {parentLang === 'en' ? 'Español' : 'English'}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* MAIN CONTENT PANEL */}
+        <main
+          id="main-content"
+          className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 py-5 sm:py-7"
+        >
+          <div
+            id={`panel-${activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${activeTab}`}
+          >
+            {activeTab === 'today' && <TodayScheduleTab onJumpToTab={switchTab} />}
+            {activeTab === 'parents' && (
+              <ParentsFamiliesTab lang={parentLang} onChangeLang={setParentLang} />
+            )}
+            {activeTab === 'players' && (
+              <PlayersBrigadeTab
+                selectedWeekDate={selectedWeekDate}
+                onChangeWeekDate={setSelectedWeekDate}
+              />
+            )}
+            {activeTab === 'coach' && <CoachToolkitTab />}
+          </div>
+        </main>
+
+        {/* CLEAN FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS */}
+        <footer className="bg-white border-t border-slate-200 mt-8">
+          <div className="max-w-5xl mx-auto px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-slate-700">
+            <div>
+              <p className="font-extrabold text-[#172554]">
+                {PROGRAM_INFO.school} · {PROGRAM_INFO.domain}
+              </p>
+              <p className="text-xs text-slate-600 mt-0.5">
+                {PROGRAM_INFO.rulebookEdition} · Coach {PROGRAM_INFO.headCoach} (Room C105) · Text {PROGRAM_INFO.parentText}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => triggerPrintDocument('eligibility')}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
+              >
+                <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                Print Eligibility Form
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerPrintDocument('family-rules')}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
+              >
+                <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                Print Family Rules Guide
+              </button>
+            </div>
+          </div>
+        </footer>
+
+        {/* MOBILE ACCESSIBLE BOTTOM 4-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
+        <nav
+          aria-label="Mobile audience navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 border-amber-500 shadow-lg"
+        >
+          <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-4">
+            {AUDIENCE_TABS.map((tab, idx) => {
+              const Icon = tab.icon;
+              const selected = activeTab === tab.id;
               return (
                 <button
-                  key={item.id}
+                  key={tab.id}
+                  id={`mobile-tab-${tab.id}`}
+                  role="tab"
                   type="button"
-                  onClick={() => handleNavigate(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold transition ${
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                  aria-selected={selected}
+                  aria-controls={`panel-${tab.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => switchTab(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
+                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-1 py-1.5 text-[11px] font-extrabold transition-colors ${
+                    selected
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'text-blue-100 hover:bg-white/10'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <Icon className="w-5 h-5 shrink-0" aria-hidden={true} />
+                  <span className="truncate max-w-full">{tab.shortLabel}</span>
                 </button>
               );
             })}
           </div>
         </nav>
-      </header>
+      </div>
 
-      {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-3 py-5 pb-24 sm:px-5 md:pb-10">
-        {activeTab === 'bulletin' && <BulletinTab lang={lang} onNavigate={handleNavigate} />}
-        {activeTab === 'board' && <BoardFilmTab lang={lang} />}
-        {activeTab === 'schedule' && <ScheduleTab lang={lang} />}
-        {activeTab === 'eligibility' && <EligibilityTab lang={lang} />}
-        {activeTab === 'drills' && <DrillLabTab lang={lang} />}
-        {activeTab === 'home' && <AtHomeLabTab lang={lang} />}
-        {activeTab === 'fuel' && <FuelGuideTab lang={lang} />}
-        {activeTab === 'contact' && <ContactTab lang={lang} />}
-      </main>
-
-      {/* Footer */}
-      <footer className="no-print border-t border-slate-200 bg-white px-4 pt-5 pb-24 text-center text-xs text-slate-600 md:pb-6">
-        <div className="mx-auto max-w-6xl space-y-1">
-          <div className="font-bold text-[#0f2547]">{t.footerLeft}</div>
-          <div>{t.footerRight}</div>
-        </div>
-      </footer>
-
-      {/* Mobile Bottom 8-Tab Bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-slate-300 bg-white/95 backdrop-blur-xs md:hidden"
-      >
-        <div className="grid grid-cols-8">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavigate(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[9.5px] font-bold transition ${
-                  isActive
-                    ? 'border-t-2 border-blue-700 bg-blue-50/70 text-blue-800'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="max-w-full truncate">{item.mobLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
+      {/* DEDICATED SINGLE-PAGE 8.5x11 US LETTER PRINT SHEETS */}
+      <PrintSheets selectedWeekDate={selectedWeekDate} parentLang={parentLang} />
+    </>
   );
 }
+
+export default App;

@@ -11,7 +11,7 @@ export function safeSetStorage(key: string, value: string): void {
   try {
     window.localStorage.setItem(key, value);
   } catch {
-    // Ignore storage quota or iframe restrictions
+    // Ignore storage restrictions in private mode or iframes
   }
 }
 
@@ -40,48 +40,64 @@ export async function copyTextSafely(text: string): Promise<boolean> {
   }
 }
 
-export function triggerScopedPrint(mode: 'print-eligibility' | 'print-contact'): void {
-  document.body.classList.remove('print-eligibility', 'print-contact');
-  document.body.classList.add(mode);
+export type PrintDocId = 'eligibility' | 'family-rules';
+
+export function triggerPrintDocument(docId: PrintDocId): void {
+  document.body.setAttribute('data-print-doc', docId);
   window.print();
   window.setTimeout(() => {
-    document.body.classList.remove('print-eligibility', 'print-contact');
-  }, 500);
+    document.body.removeAttribute('data-print-doc');
+  }, 600);
 }
 
-export function playWhistleBeep(kind: 'start' | 'end' = 'start'): void {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    if (kind === 'end') {
-      osc.frequency.setValueAtTime(2450, now);
-      osc.frequency.setValueAtTime(2850, now + 0.08);
-      osc.frequency.setValueAtTime(2550, now + 0.16);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.36);
-    } else {
-      osc.frequency.setValueAtTime(2700, now);
-      osc.frequency.setValueAtTime(2950, now + 0.06);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.2);
-    }
-    window.setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 450);
-  } catch {
-    // Ignore if audio context is blocked
+/**
+ * Given any YYYY-MM-DD date string (or Date), returns the school week's
+ * Monday and Friday dates plus formatted English & Spanish range strings.
+ */
+export function getSchoolWeekBounds(dateInput: Date | string): {
+  mondayIso: string;
+  fridayIso: string;
+  rangeEn: string;
+  rangeEs: string;
+} {
+  let d: Date;
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+    const [y, m, day] = dateInput.split('-').map(Number);
+    d = new Date(y, m - 1, day);
+  } else if (dateInput instanceof Date) {
+    d = new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+  } else {
+    const now = new Date();
+    d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   }
+
+  const dow = d.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+  // On Saturday or Sunday, roll forward to upcoming Monday so students printing on weekend get next school week
+  const offsetToMonday = dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow;
+  const mon = new Date(d);
+  mon.setDate(d.getDate() + offsetToMonday);
+
+  const fri = new Date(mon);
+  fri.setDate(mon.getDate() + 4);
+
+  const toIso = (dt: Date) =>
+    `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+      dt.getDate()
+    ).padStart(2, '0')}`;
+
+  const fmtEn = (dt: Date) =>
+    dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const fmtEs = (dt: Date) =>
+    dt.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  return {
+    mondayIso: toIso(mon),
+    fridayIso: toIso(fri),
+    rangeEn: `Mon, ${fmtEn(mon)} – Fri, ${fmtEn(fri)}`,
+    rangeEs: `Lun ${fmtEs(mon)} – Vie ${fmtEs(fri)}`,
+  };
+}
+
+export function buildGoogleMapsUrl(address: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 }
