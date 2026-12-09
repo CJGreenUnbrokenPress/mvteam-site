@@ -1,22 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   ClipboardList,
+  HeartHandshake,
+  Languages,
   Printer,
   Shield,
   Users,
-  HeartHandshake,
 } from 'lucide-react';
 import {
   AudienceTabId,
+  buildResolvedSchedule,
   ParentLang,
   PROGRAM_INFO,
+  PublicProgramState,
+  SHELL_COPY,
 } from './data/programData';
 import {
+  getPhoenixNow,
   safeGetStorage,
   safeSetStorage,
   triggerPrintDocument,
 } from './utils/helpers';
+import {
+  fetchPublicState,
+  loadCachedPublicState,
+  saveCachedPublicState,
+} from './utils/appsScript';
 import { TodayScheduleTab } from './components/TodayScheduleTab';
 import { ParentsFamiliesTab } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
@@ -25,32 +35,27 @@ import { PrintSheets } from './components/PrintSheets';
 
 interface NavTabDef {
   id: AudienceTabId;
-  label: string;
-  shortLabel: string;
   icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
 }
 
 const AUDIENCE_TABS: NavTabDef[] = [
-  { id: 'today', label: 'Today & Schedule', shortLabel: 'Schedule', icon: CalendarDays },
-  { id: 'parents', label: 'Parents & Families', shortLabel: 'Parents', icon: HeartHandshake },
-  { id: 'players', label: 'Players & Brigade', shortLabel: 'Players', icon: Users },
-  { id: 'coach', label: 'Coach Toolkit', shortLabel: 'Coach', icon: ClipboardList },
+  { id: 'today', icon: CalendarDays },
+  { id: 'parents', icon: HeartHandshake },
+  { id: 'players', icon: Users },
+  { id: 'coach', icon: ClipboardList },
 ];
-
-function getInitialDateIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-    now.getDate()
-  ).padStart(2, '0')}`;
-}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<AudienceTabId>('today');
-  const [parentLang, setParentLang] = useState<ParentLang>(() => {
+  const [lang, setLang] = useState<ParentLang>(() => {
     const saved = safeGetStorage('mv_parent_lang', 'en');
     return saved === 'es' ? 'es' : 'en';
   });
-  const [selectedWeekDate, setSelectedWeekDate] = useState<string>(getInitialDateIso);
+  const [selectedWeekDate, setSelectedWeekDate] = useState<string>(() => getPhoenixNow().isoDate);
+  const [publicState, setPublicState] = useState<PublicProgramState>(() => loadCachedPublicState());
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const hasMountedRef = useRef<boolean>(false);
 
   const desktopTabRefs = useRef<Record<AudienceTabId, HTMLButtonElement | null>>({
     today: null,
@@ -59,10 +64,42 @@ export function App() {
     coach: null,
   });
 
+  // Persist global language choice
   useEffect(() => {
-    safeSetStorage('mv_parent_lang', parentLang);
-  }, [parentLang]);
+    safeSetStorage('mv_parent_lang', lang);
+    document.documentElement.lang = lang;
+  }, [lang]);
 
+  // Hydrate live public_state from Apps Script on load (fails gracefully to localStorage/defaults)
+  useEffect(() => {
+    let active = true;
+    void fetchPublicState().then(({ state }) => {
+      if (active) setPublicState(state);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Scroll immediately to top on EVERY tab change (including keyboard nav & inside Google Sites iframes)
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    try {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+    try {
+      rootRef.current?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
+    } catch {
+      rootRef.current?.scrollIntoView();
+    }
+  }, [activeTab]);
+
+  // Ensure print mode attribute cleans up cleanly after printing
   useEffect(() => {
     const handleAfterPrint = () => {
       document.body.removeAttribute('data-print-doc');
@@ -71,9 +108,42 @@ export function App() {
     return () => window.removeEventListener('afterprint', handleAfterPrint);
   }, []);
 
+  const updatePublicState = useCallback(
+    (updater: (prev: PublicProgramState) => PublicProgramState) => {
+      setPublicState((prev) => {
+        const next = updater(prev);
+        saveCachedPublicState(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const resolvedSchedule = useMemo(
+    () =>
+      buildResolvedSchedule(
+        publicState.game1Date,
+        publicState.game1Confirmed,
+        publicState.scores
+      ),
+    [publicState.game1Date, publicState.game1Confirmed, publicState.scores]
+  );
+
   const switchTab = (next: AudienceTabId) => {
     setActiveTab(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Also reset scroll immediately if user clicks the already-active tab
+    if (next === activeTab) {
+      try {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      } catch {
+        window.scrollTo(0, 0);
+      }
+      try {
+        rootRef.current?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
+      } catch {
+        rootRef.current?.scrollIntoView();
+      }
+    }
   };
 
   const handleTabKeyDown = (
@@ -98,46 +168,52 @@ export function App() {
     }
   };
 
+  const shell = SHELL_COPY[lang];
+
   return (
     <>
-      <div className="app-screen-shell min-h-screen flex flex-col bg-[#f8fafc] text-[#0f172a] pb-20 md:pb-0">
+      <div
+        ref={rootRef}
+        className="app-screen-shell min-h-screen flex flex-col bg-[#f8fafc] text-[#0f172a] pb-20 md:pb-0"
+      >
         {/* Skip link for keyboard & screen-reader users */}
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-[#172554] focus:px-4 focus:py-2 focus:text-white focus:font-bold"
         >
-          Skip to main content
+          {shell.skipToContent}
         </a>
 
-        {/* STICKY TOP BAR (Desktop/Tablet Full Nav + Mobile Brand Header) */}
+        {/* STICKY TOP BAR (Desktop/Tablet Full Nav + Global EN | Español Pill) */}
         <header className="sticky top-0 z-40 bg-[#172554] text-white border-b-4 border-amber-500 shadow-sm">
           <div className="max-w-5xl mx-auto px-3 sm:px-5">
-            <div className="h-16 flex items-center justify-between gap-3">
+            <div className="h-16 flex items-center justify-between gap-2 sm:gap-3">
               {/* Brand */}
               <button
                 type="button"
                 onClick={() => switchTab('today')}
-                className="flex items-center gap-2.5 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg pr-2"
+                className="flex items-center gap-2 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg pr-1 min-w-0"
               >
-                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-athletic font-black text-lg shrink-0">
-                  <Shield className="w-6 h-6" aria-hidden="true" />
+                <span className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500 text-slate-950 font-athletic font-black text-lg shrink-0">
+                  <Shield className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
                 </span>
-                <div className="leading-tight">
-                  <span className="block font-athletic font-black text-base sm:text-lg tracking-tight text-white">
+                <div className="leading-tight min-w-0">
+                  <span className="block font-athletic font-black text-sm sm:text-base tracking-tight text-white truncate">
                     MV Blue Devils
                   </span>
-                  <span className="block text-xs font-semibold text-blue-200">
-                    mvteam.win · Boys Basketball (6–8)
+                  <span className="block text-[11px] font-semibold text-blue-200 truncate">
+                    {shell.brandSub}
                   </span>
                 </div>
               </button>
 
               {/* Desktop / Tablet 4-Tab Audience Bar */}
-              <nav aria-label="Primary audience sections" className="hidden md:block">
-                <div role="tablist" aria-label="Audience navigation" className="flex items-center gap-1.5">
+              <nav aria-label="Primary audience sections" className="hidden lg:block">
+                <div role="tablist" aria-label="Audience navigation" className="flex items-center gap-1">
                   {AUDIENCE_TABS.map((tab, idx) => {
                     const Icon = tab.icon;
                     const selected = activeTab === tab.id;
+                    const tabCopy = shell.tabs[tab.id];
                     return (
                       <button
                         key={tab.id}
@@ -152,32 +228,85 @@ export function App() {
                         tabIndex={selected ? 0 : -1}
                         onClick={() => switchTab(tab.id)}
                         onKeyDown={(e) => handleTabKeyDown(e, idx, true)}
-                        className={`inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-extrabold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-sm font-extrabold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                           selected
                             ? 'bg-amber-500 text-slate-950 shadow-xs'
                             : 'text-blue-100 hover:bg-white/15 hover:text-white'
                         }`}
                       >
                         <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
-                        <span>{tab.label}</span>
+                        <span>{tabCopy.label}</span>
                       </button>
                     );
                   })}
                 </div>
               </nav>
 
-              {/* Mobile quick Español shortcut in header */}
-              <button
-                type="button"
-                onClick={() => {
-                  setParentLang((prev) => (prev === 'en' ? 'es' : 'en'));
-                  switchTab('parents');
-                }}
-                className="md:hidden min-h-[44px] px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-extrabold text-amber-300 shrink-0"
+              {/* Global Compact EN | Español Toggle Pill (Desktop, Tablet & Mobile) */}
+              <div
+                role="group"
+                aria-label="Global language toggle"
+                className="inline-flex items-center rounded-xl bg-white/10 border border-white/25 p-0.5 shrink-0"
               >
-                {parentLang === 'en' ? 'Español' : 'English'}
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={lang === 'en'}
+                  onClick={() => setLang('en')}
+                  className={`min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors inline-flex items-center gap-1 ${
+                    lang === 'en'
+                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      : 'text-blue-100 hover:text-white'
+                  }`}
+                >
+                  <Languages className="w-3.5 h-3.5 hidden sm:inline" aria-hidden="true" />
+                  EN
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={lang === 'es'}
+                  onClick={() => setLang('es')}
+                  className={`min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors ${
+                    lang === 'es'
+                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      : 'text-blue-100 hover:text-white'
+                  }`}
+                >
+                  Español
+                </button>
+              </div>
             </div>
+
+            {/* Tablet-only secondary row (md..lg) so desktop tabs never crowd the language toggle */}
+            <nav aria-label="Tablet audience sections" className="hidden md:block lg:hidden pb-2.5">
+              <div role="tablist" aria-label="Audience navigation tablet" className="grid grid-cols-4 gap-1.5">
+                {AUDIENCE_TABS.map((tab, idx) => {
+                  const Icon = tab.icon;
+                  const selected = activeTab === tab.id;
+                  const tabCopy = shell.tabs[tab.id];
+                  return (
+                    <button
+                      key={tab.id}
+                      id={`tablet-tab-${tab.id}`}
+                      role="tab"
+                      type="button"
+                      aria-selected={selected}
+                      aria-controls={`panel-${tab.id}`}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => switchTab(tab.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
+                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold transition-colors ${
+                        selected
+                          ? 'bg-amber-500 text-slate-950 shadow-xs'
+                          : 'bg-white/10 text-blue-100 hover:bg-white/20'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
+                      <span className="truncate">{tabCopy.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
           </div>
         </header>
 
@@ -191,29 +320,46 @@ export function App() {
             role="tabpanel"
             aria-labelledby={`tab-${activeTab}`}
           >
-            {activeTab === 'today' && <TodayScheduleTab onJumpToTab={switchTab} />}
+            {activeTab === 'today' && (
+              <TodayScheduleTab
+                lang={lang}
+                publicState={publicState}
+                resolvedSchedule={resolvedSchedule}
+                onJumpToTab={switchTab}
+              />
+            )}
             {activeTab === 'parents' && (
-              <ParentsFamiliesTab lang={parentLang} onChangeLang={setParentLang} />
+              <ParentsFamiliesTab lang={lang} onChangeLang={setLang} />
             )}
             {activeTab === 'players' && (
               <PlayersBrigadeTab
+                lang={lang}
                 selectedWeekDate={selectedWeekDate}
                 onChangeWeekDate={setSelectedWeekDate}
               />
             )}
-            {activeTab === 'coach' && <CoachToolkitTab />}
+            {activeTab === 'coach' && (
+              <CoachToolkitTab
+                publicState={publicState}
+                resolvedSchedule={resolvedSchedule}
+                onUpdatePublicState={updatePublicState}
+              />
+            )}
           </div>
         </main>
 
-        {/* CLEAN FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS */}
+        {/* CLEAN BILINGUAL FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS */}
         <footer className="bg-white border-t border-slate-200 mt-8">
           <div className="max-w-5xl mx-auto px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-slate-700">
             <div>
               <p className="font-extrabold text-[#172554]">
-                {PROGRAM_INFO.school} · {PROGRAM_INFO.domain}
+                {lang === 'es' ? PROGRAM_INFO.schoolEs : PROGRAM_INFO.school} ·{' '}
+                {PROGRAM_INFO.domain}
               </p>
               <p className="text-xs text-slate-600 mt-0.5">
-                {PROGRAM_INFO.rulebookEdition} · Coach {PROGRAM_INFO.headCoach} (Room C105) · Text {PROGRAM_INFO.parentText}
+                {lang === 'es' ? PROGRAM_INFO.rulebookEditionEs : PROGRAM_INFO.rulebookEdition} ·
+                Coach {PROGRAM_INFO.headCoach} ({lang === 'es' ? 'Salón C105' : 'Room C105'}) ·{' '}
+                {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -223,7 +369,7 @@ export function App() {
                 className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
               >
                 <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-                Print Eligibility Form
+                {shell.footerPrintEligibility}
               </button>
               <button
                 type="button"
@@ -231,7 +377,7 @@ export function App() {
                 className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
               >
                 <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-                Print Family Rules Guide
+                {shell.footerPrintFamilyRules}
               </button>
             </div>
           </div>
@@ -246,6 +392,7 @@ export function App() {
             {AUDIENCE_TABS.map((tab, idx) => {
               const Icon = tab.icon;
               const selected = activeTab === tab.id;
+              const tabCopy = shell.tabs[tab.id];
               return (
                 <button
                   key={tab.id}
@@ -264,7 +411,7 @@ export function App() {
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" aria-hidden={true} />
-                  <span className="truncate max-w-full">{tab.shortLabel}</span>
+                  <span className="truncate max-w-full">{tabCopy.short}</span>
                 </button>
               );
             })}
@@ -273,7 +420,7 @@ export function App() {
       </div>
 
       {/* DEDICATED SINGLE-PAGE 8.5x11 US LETTER PRINT SHEETS */}
-      <PrintSheets selectedWeekDate={selectedWeekDate} parentLang={parentLang} />
+      <PrintSheets selectedWeekDate={selectedWeekDate} parentLang={lang} />
     </>
   );
 }

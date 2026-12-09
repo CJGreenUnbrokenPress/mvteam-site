@@ -1,24 +1,73 @@
 export type AudienceTabId = 'today' | 'parents' | 'players' | 'coach';
 export type ParentLang = 'en' | 'es';
 export type ScheduleFilter = 'all' | 'mv' | 'road' | 'post';
+export type Game1DateOption = '2027-01-05' | '2027-01-07';
+export type AnnouncementTone = 'info' | 'important' | 'urgent';
+export type PhotoVisibility = 'public' | 'family';
+
+export interface GameScore {
+  mvScore: number;
+  oppScore: number;
+}
+
+export interface LiveAnnouncement {
+  id: string;
+  textEn: string;
+  textEs?: string;
+  tone: AnnouncementTone;
+  expiresIso?: string; // YYYY-MM-DD in America/Phoenix
+  updatedAt?: string;
+}
+
+export interface TeamPhoto {
+  id: string;
+  driveFileId: string;
+  caption: string;
+  captionEs?: string;
+  dateIso: string; // YYYY-MM-DD
+  visibility: PhotoVisibility;
+}
+
+export interface PublicProgramState {
+  announcement: LiveAnnouncement | null;
+  game1Date: Game1DateOption;
+  game1Confirmed: boolean;
+  scores: Record<string, GameScore>;
+  publicPhotos: TeamPhoto[];
+  sharedDriveFolderUrl?: string;
+  updatedAt?: string;
+}
 
 export interface ScheduleGame {
   id: string;
   gameOrder: string;
+  gameOrderEs: string;
   isoDate: string;
   /** Exact Phoenix MST (UTC-07:00 year-round) start ISO timestamp */
   startIso?: string;
+  /** Duration in minutes for .ics export (default 60) */
+  durationMins?: number;
   dateLabel: string;
+  dateLabelEs: string;
   matchup: string;
+  matchupEs: string;
   boysTipoff: string;
   gameSlotNote: string;
+  gameSlotNoteEs: string;
   venueBadge: string;
+  venueBadgeEs: string;
   venueName: string;
   address: string;
   filterGroup: 'mv' | 'road' | 'post';
   scoreboardRole: string;
+  scoreboardRoleEs: string;
   note?: string;
+  noteEs?: string;
   afterBanner?: string;
+  afterBannerEs?: string;
+  mvScore?: number;
+  oppScore?: number;
+  isGame1Pending?: boolean;
 }
 
 export interface VenueDirectoryEntry {
@@ -34,6 +83,7 @@ export interface VenueDirectoryEntry {
 export interface ColorPlatoon {
   id: 'red' | 'yellow' | 'blue' | 'black' | 'green';
   name: string;
+  nameEs: string;
   cssClass: string;
   hex: string;
   focus: string;
@@ -45,6 +95,8 @@ export interface UnitPosition {
   offense: string;
   defense: string;
   callout: string;
+  courtX: number;
+  courtY: number;
 }
 
 export interface PlayerCsdRule {
@@ -68,198 +120,349 @@ export interface CoachChecklistItem {
 }
 
 /* ============================================================================
+   GOOGLE APPS SCRIPT & LIVE CONFIG (SINGLE SOURCE OF TRUTH)
+   Paste your deployed Apps Script Web App URL below (or set VITE_APPS_SCRIPT_URL).
+   When blank, the app runs 100% offline/localStorage-backed without errors.
+   ============================================================================ */
+export const APPS_SCRIPT_CONFIG = {
+  webAppUrl: (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '',
+  defaultSharedDriveFolderUrl:
+    (import.meta.env.VITE_SHARED_PHOTOS_FOLDER_URL as string | undefined)?.trim() || '',
+  defaultGame1Date: '2027-01-05' as Game1DateOption,
+  defaultGame1Confirmed: false,
+};
+
+export const DEFAULT_PUBLIC_STATE: PublicProgramState = {
+  announcement: null,
+  game1Date: APPS_SCRIPT_CONFIG.defaultGame1Date,
+  game1Confirmed: APPS_SCRIPT_CONFIG.defaultGame1Confirmed,
+  scores: {},
+  publicPhotos: [],
+  sharedDriveFolderUrl: APPS_SCRIPT_CONFIG.defaultSharedDriveFolderUrl,
+};
+
+/* ============================================================================
    MONTE VISTA ELEMENTARY SCHOOL BLUE DEVILS — 2026–27 PROGRAM DATA (mvteam.win)
    ============================================================================ */
 export const PROGRAM_INFO = {
   domain: 'mvteam.win',
   school: 'Monte Vista Elementary School Blue Devils',
+  schoolEs: 'Escuela Primaria Monte Vista Blue Devils',
   seasonTitle: '2026–27 Boys Basketball (Grades 6–8)',
+  seasonTitleEs: 'Básquetbol Varonil 2026–27 (Grados 6–8)',
   district: 'Creighton School District',
+  districtEs: 'Distrito Escolar Creighton',
   schoolAddress: '3501 E. Osborn Rd., Phoenix, AZ 85018',
   headCoach: 'Mr. Cameron Green',
   coachTitle: '7th & 8th Science, Room C105',
+  coachTitleEs: 'Ciencias 7.º y 8.º, Salón C105',
   coachEmail: 'cgreen@creightonschools.org',
   parentText: '619-807-3603',
   parentTextSms: '6198073603',
   girlsCoach: 'Ms. Savana Hoover',
   girlsCoachEmail: 'shoover@creightonschools.org',
   rulebookEdition: 'Creighton School District Athletics Rule Book (Revised August 2026)',
+  rulebookEditionEs: 'Manual Oficial de Deportes CSD (Revisado Agosto 2026)',
 };
 
-export const OFFICIAL_SCHEDULE: ScheduleGame[] = [
+export const BASE_SCHEDULE: ScheduleGame[] = [
   {
     id: 'g1',
     gameOrder: 'Game 1 of 8',
+    gameOrderEs: 'Juego 1 de 8',
     isoDate: '2027-01-05',
     startIso: '2027-01-05T17:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Tue, Jan 5, 2027*',
+    dateLabelEs: 'Mar, 5 de ene de 2027*',
     matchup: 'Gateway (GW) @ Monte Vista',
+    matchupEs: 'Gateway (GW) en Monte Vista',
     boysTipoff: '5:30 PM',
     gameSlotNote: '2nd game (Girls 4:30 PM)',
+    gameSlotNoteEs: '2.º juego (Femenil 4:30 PM)',
     venueBadge: 'AT MONTE VISTA GYM',
+    venueBadgeEs: 'LOCAL · GIMNASIO MONTE VISTA',
     venueName: 'Monte Vista Elementary Gym',
     address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
     filterGroup: 'mv',
     scoreboardRole: 'Official MV Home Game',
-    note: 'Verify 1/5 vs. 1/7 on final district matrix before Opening Night.',
+    scoreboardRoleEs: 'Juego Oficial de Local MV',
+    note: 'Opening Night — confirm final Jan 5 vs. Jan 7 date on district matrix.',
+    noteEs: 'Noche Inaugural — confirmar fecha final del 5 vs. 7 de enero con el distrito.',
   },
   {
     id: 'g2',
     gameOrder: 'Game 2 of 8',
+    gameOrderEs: 'Juego 2 de 8',
     isoDate: '2027-01-12',
     startIso: '2027-01-12T16:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Tue, Jan 12, 2027',
+    dateLabelEs: 'Mar, 12 de ene de 2027',
     matchup: 'Larry C. Kennedy (LCK) @ Monte Vista',
+    matchupEs: 'Larry C. Kennedy (LCK) en Monte Vista',
     boysTipoff: '4:30 PM',
     gameSlotNote: 'Only game (LCK has no girls team)',
+    gameSlotNoteEs: 'Único juego (LCK no tiene equipo femenil)',
     venueBadge: 'AT MONTE VISTA GYM',
+    venueBadgeEs: 'LOCAL · GIMNASIO MONTE VISTA',
     venueName: 'Monte Vista Elementary Gym',
     address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
     filterGroup: 'mv',
     scoreboardRole: 'Official MV Home Game',
+    scoreboardRoleEs: 'Juego Oficial de Local MV',
     afterBanner:
-      'Calendar Note: No games Thu, Jan 14 (Parent-Teacher Conferences) or Mon, Jan 18 (MLK Jr. Day — No School).',
+      'Calendar Note: No games or practice Thu, Jan 14 (Parent-Teacher Conferences) or Mon, Jan 18 (MLK Jr. Day — No School).',
+    afterBannerEs:
+      'Aviso de Calendario: No hay juegos ni práctica el jue 14 de ene (Conferencias de Padres y Maestros) ni el lun 18 de ene (Día de MLK Jr. — No hay clases).',
   },
   {
     id: 'g3',
     gameOrder: 'Game 3 of 8',
+    gameOrderEs: 'Juego 3 de 8',
     isoDate: '2027-01-19',
     startIso: '2027-01-19T17:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Tue, Jan 19, 2027',
+    dateLabelEs: 'Mar, 19 de ene de 2027',
     matchup: 'Monte Vista @ Machan (MA)',
+    matchupEs: 'Monte Vista vs. Machan (MA)',
     boysTipoff: '5:30 PM',
     gameSlotNote: '2nd game (Girls 4:30 PM)',
+    gameSlotNoteEs: '2.º juego (Femenil 4:30 PM)',
     venueBadge: 'PLAYED AT MONTE VISTA GYM',
+    venueBadgeEs: 'SE JUEGA EN MONTE VISTA',
     venueName: 'Monte Vista Elementary Gym',
     address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
     filterGroup: 'mv',
     scoreboardRole: 'MV is Visiting Team on Scoreboard',
+    scoreboardRoleEs: 'MV figura como Visitante en el marcador',
     note: 'Machan uses Monte Vista as its home court — played right in MV’s gym!',
+    noteEs: 'Machan usa Monte Vista como su cancha local — ¡se juega aquí en el gimnasio de MV!',
   },
   {
     id: 'g4',
     gameOrder: 'Game 4 of 8',
+    gameOrderEs: 'Juego 4 de 8',
     isoDate: '2027-01-21',
     startIso: '2027-01-21T16:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Thu, Jan 21, 2027',
+    dateLabelEs: 'Jue, 21 de ene de 2027',
     matchup: 'Iron Mountain (IMA) @ Monte Vista',
+    matchupEs: 'Iron Mountain (IMA) en Monte Vista',
     boysTipoff: '4:30 PM',
     gameSlotNote: '1st game (Girls 5:30 PM)',
+    gameSlotNoteEs: '1.er juego (Femenil 5:30 PM)',
     venueBadge: 'AT MONTE VISTA GYM',
+    venueBadgeEs: 'LOCAL · GIMNASIO MONTE VISTA',
     venueName: 'Monte Vista Elementary Gym',
     address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
     filterGroup: 'mv',
     scoreboardRole: 'Official MV Home Game',
+    scoreboardRoleEs: 'Juego Oficial de Local MV',
   },
   {
     id: 'g5',
     gameOrder: 'Game 5 of 8',
+    gameOrderEs: 'Juego 5 de 8',
     isoDate: '2027-01-26',
     startIso: '2027-01-26T16:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Tue, Jan 26, 2027',
+    dateLabelEs: 'Mar, 26 de ene de 2027',
     matchup: 'Monte Vista @ Biltmore Prep (BPA)',
+    matchupEs: 'Monte Vista en Biltmore Prep (BPA)',
     boysTipoff: '4:30 PM',
     gameSlotNote: '1st game (Girls 5:30 PM)',
+    gameSlotNoteEs: '1.er juego (Femenil 5:30 PM)',
     venueBadge: 'AWAY ROAD TRIP #1',
+    venueBadgeEs: 'VISITANTE · VIAJE #1',
     venueName: 'Biltmore Preparatory Academy',
     address: '4601 N. 34th St., Phoenix, AZ 85018',
     filterGroup: 'road',
     scoreboardRole: 'True Away Game',
+    scoreboardRoleEs: 'Juego Fuera de Casa',
   },
   {
     id: 'g6',
     gameOrder: 'Game 6 of 8',
+    gameOrderEs: 'Juego 6 de 8',
     isoDate: '2027-01-28',
     startIso: '2027-01-28T17:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Thu, Jan 28, 2027',
+    dateLabelEs: 'Jue, 28 de ene de 2027',
     matchup: 'Monte Vista @ Excelencia (EX)',
+    matchupEs: 'Monte Vista vs. Excelencia (EX)',
     boysTipoff: '5:30 PM',
     gameSlotNote: '2nd game (Girls 4:30 PM)',
+    gameSlotNoteEs: '2.º juego (Femenil 4:30 PM)',
     venueBadge: 'AWAY ROAD TRIP #2',
+    venueBadgeEs: 'VISITANTE · VIAJE #2',
     venueName: 'The Creighton Academy',
     address: '2802 E. McDowell Rd., Phoenix, AZ 85008',
     filterGroup: 'road',
     scoreboardRole: 'True Away Game (Excelencia plays at TCA)',
+    scoreboardRoleEs: 'Juego Fuera de Casa (Excelencia juega en TCA)',
     afterBanner:
-      'Bye Stretch (Feb 1 – Feb 16, 2027): No MV games. Regular Mon/Tue/Thu/Fri 3:00–3:55 PM practices continue (Mon, Feb 15 Presidents’ Day — No School/No Games). Campus Traffic Note: Other CSD schools play 4:30 PM games in MV’s gym on Mon 2/1, Thu 2/4, Tue 2/9, and Tue 2/16 — prompt 4:00 PM pick-up is essential!',
+      'Bye Stretch (Feb 1 – Feb 16, 2027): No MV games. Regular Mon/Tue/Thu/Fri 3:00–3:55 PM practices continue (Mon, Feb 15 Presidents’ Day — No School/No Practice). Campus Traffic Note: Other CSD schools play 4:30 PM games in MV’s gym on Mon 2/1, Thu 2/4, Tue 2/9, and Tue 2/16 — prompt 4:00 PM pick-up is essential!',
+    afterBannerEs:
+      'Pausa de Juegos (1 – 16 de feb de 2027): Sin partidos de MV. Las prácticas regulares Lun/Mar/Jue/Vie de 3:00–3:55 PM continúan (Lun 15 de feb Día de los Presidentes — No hay clases ni práctica). Aviso de Tráfico: Otras escuelas CSD juegan a las 4:30 PM en el gimnasio de MV los días 2/1, 2/4, 2/9 y 2/16 — ¡la recogida puntual a las 4:00 PM es indispensable!',
   },
   {
     id: 'g7',
     gameOrder: 'Game 7 of 8',
+    gameOrderEs: 'Juego 7 de 8',
     isoDate: '2027-02-18',
     startIso: '2027-02-18T17:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Thu, Feb 18, 2027',
+    dateLabelEs: 'Jue, 18 de feb de 2027',
     matchup: 'The Creighton Academy (TCA) @ Monte Vista',
+    matchupEs: 'The Creighton Academy (TCA) en Monte Vista',
     boysTipoff: '5:30 PM',
     gameSlotNote: '2nd game (Girls 4:30 PM)',
+    gameSlotNoteEs: '2.º juego (Femenil 4:30 PM)',
     venueBadge: 'AT MONTE VISTA GYM',
+    venueBadgeEs: 'LOCAL · GIMNASIO MONTE VISTA',
     venueName: 'Monte Vista Elementary Gym',
     address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
     filterGroup: 'mv',
     scoreboardRole: 'Official MV Home Game',
+    scoreboardRoleEs: 'Juego Oficial de Local MV',
   },
   {
     id: 'g8',
     gameOrder: 'Game 8 of 8',
+    gameOrderEs: 'Juego 8 de 8',
     isoDate: '2027-02-22',
     startIso: '2027-02-22T16:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Mon, Feb 22, 2027',
+    dateLabelEs: 'Lun, 22 de feb de 2027',
     matchup: 'Monte Vista @ Loma Linda (LL)',
+    matchupEs: 'Monte Vista vs. Loma Linda (LL)',
     boysTipoff: '4:30 PM',
     gameSlotNote: '1st game (Girls 5:30 PM)',
+    gameSlotNoteEs: '1.er juego (Femenil 5:30 PM)',
     venueBadge: 'PLAYED AT MONTE VISTA GYM',
+    venueBadgeEs: 'SE JUEGA EN MONTE VISTA',
     venueName: 'Monte Vista Elementary Gym',
     address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
     filterGroup: 'mv',
     scoreboardRole: 'MV is Visiting Team on Scoreboard',
+    scoreboardRoleEs: 'MV figura como Visitante en el marcador',
     note: 'Regular-Season Finale — played right inside Monte Vista’s gym!',
+    noteEs: 'Cierre de Temporada Regular — ¡se juega aquí en el gimnasio de Monte Vista!',
   },
   {
     id: 'p1',
     gameOrder: 'Postseason',
+    gameOrderEs: 'Postemporada',
     isoDate: '2027-02-23',
     startIso: '2027-02-23T16:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Tue, Feb 23, 2027',
+    dateLabelEs: 'Mar, 23 de feb de 2027',
     matchup: 'CSD Semifinal Playoffs (#1 vs #4 & #2 vs #3)',
+    matchupEs: 'Semifinales Playoffs CSD (#1 vs #4 y #2 vs #3)',
     boysTipoff: '4:30 / 5:30 PM',
     gameSlotNote: 'Top 4 teams qualify',
+    gameSlotNoteEs: 'Clasifican los 4 mejores equipos',
     venueBadge: 'POSTSEASON SEMIFINALS',
+    venueBadgeEs: 'SEMIFINALES POSTEMPORADA',
     venueName: 'Higher Seed’s Campus',
     address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
     filterGroup: 'post',
     scoreboardRole: 'Hosted by #1 and #2 Seeds',
+    scoreboardRoleEs: 'Sede de los sembrados #1 y #2',
     note: 'Venue tip if a playoff is at Iron Mountain Academy (2013 N. 36th St., Phoenix, AZ 85008): enter through the 37th St. gate heading west.',
+    noteEs: 'Aviso si un playoff es en Iron Mountain Academy (2013 N. 36th St., Phoenix, AZ 85008): entra por la puerta de 37th St. hacia el oeste.',
   },
   {
     id: 'p2',
     gameOrder: 'Postseason',
+    gameOrderEs: 'Postemporada',
     isoDate: '2027-02-25',
     startIso: '2027-02-25T16:30:00-07:00',
+    durationMins: 60,
     dateLabel: 'Thu, Feb 25, 2027',
+    dateLabelEs: 'Jue, 25 de feb de 2027',
     matchup: 'CSD Boys Basketball Championship Game',
+    matchupEs: 'Juego de Campeonato Varonil CSD',
     boysTipoff: '4:30 / 5:30 PM',
     gameSlotNote: 'Semifinal winners',
+    gameSlotNoteEs: 'Ganadores de semifinales',
     venueBadge: 'CSD CHAMPIONSHIP',
+    venueBadgeEs: 'CAMPEONATO CSD',
     venueName: 'CSD District Host Gym TBD',
     address: '3501 E. Osborn Rd., Phoenix, AZ 85018',
     filterGroup: 'post',
     scoreboardRole: 'District Championship',
+    scoreboardRoleEs: 'Campeonato del Distrito',
   },
   {
     id: 'p3',
     gameOrder: 'Postseason',
+    gameOrderEs: 'Postemporada',
     isoDate: '2027-03-01',
     dateLabel: '2027 Dates TBD',
+    dateLabelEs: 'Fechas 2027 por confirmar',
     matchup: '2-Day iDAC Boys Tournament @ Carl Hayden HS',
+    matchupEs: 'Torneo Varonil iDAC (2 Días) en Carl Hayden HS',
     boysTipoff: 'TBD',
     gameSlotNote: 'District-wide 2-day tournament',
+    gameSlotNoteEs: 'Torneo distrital de 2 días',
     venueBadge: 'iDAC TOURNAMENT',
+    venueBadgeEs: 'TORNEO iDAC',
     venueName: 'Carl Hayden Community High School',
     address: '3333 W. Roosevelt St., Phoenix, AZ 85009',
     filterGroup: 'post',
     scoreboardRole: 'End-of-Season Tournament',
+    scoreboardRoleEs: 'Torneo de Cierre de Temporada',
   },
 ];
+
+/**
+ * Single source-of-truth resolver combining BASE_SCHEDULE with Game 1 date lock
+ * and live recorded scores.
+ */
+export function buildResolvedSchedule(
+  game1Date: Game1DateOption,
+  game1Confirmed: boolean,
+  scores: Record<string, GameScore>
+): ScheduleGame[] {
+  return BASE_SCHEDULE.map((g) => {
+    const score = scores[g.id];
+    const baseWithScore: ScheduleGame = {
+      ...g,
+      mvScore: score?.mvScore,
+      oppScore: score?.oppScore,
+    };
+
+    if (g.id !== 'g1') return baseWithScore;
+
+    const isJan7 = game1Date === '2027-01-07';
+    const star = game1Confirmed ? '' : '*';
+    return {
+      ...baseWithScore,
+      isoDate: game1Date,
+      startIso: `${game1Date}T17:30:00-07:00`,
+      dateLabel: isJan7 ? `Thu, Jan 7, 2027${star}` : `Tue, Jan 5, 2027${star}`,
+      dateLabelEs: isJan7 ? `Jue, 7 de ene de 2027${star}` : `Mar, 5 de ene de 2027${star}`,
+      isGame1Pending: !game1Confirmed,
+      note: game1Confirmed
+        ? `Opening Night — Official date confirmed (${isJan7 ? 'Thu, Jan 7, 2027' : 'Tue, Jan 5, 2027'}).`
+        : 'Date pending final AD confirmation: Jan 5 vs. Jan 7.',
+      noteEs: game1Confirmed
+        ? `Noche Inaugural — Fecha oficial confirmada (${isJan7 ? 'Jue, 7 de ene de 2027' : 'Mar, 5 de ene de 2027'}).`
+        : 'Fecha pendiente de confirmación final del AD: 5 ene vs. 7 ene.',
+    };
+  });
+}
+
+export const OFFICIAL_SCHEDULE = BASE_SCHEDULE;
 
 export const DISTRICT_VENUES: VenueDirectoryEntry[] = [
   {
@@ -305,6 +508,7 @@ export const COLOR_PLATOONS: ColorPlatoon[] = [
   {
     id: 'red',
     name: 'Red Squad',
+    nameEs: 'Escuadra Roja',
     cssClass: 'squad-red',
     hex: '#dc2626',
     focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
@@ -312,6 +516,7 @@ export const COLOR_PLATOONS: ColorPlatoon[] = [
   {
     id: 'yellow',
     name: 'Yellow Squad',
+    nameEs: 'Escuadra Amarilla',
     cssClass: 'squad-yellow',
     hex: '#facc15',
     focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
@@ -319,6 +524,7 @@ export const COLOR_PLATOONS: ColorPlatoon[] = [
   {
     id: 'blue',
     name: 'Blue Squad',
+    nameEs: 'Escuadra Azul',
     cssClass: 'squad-blue',
     hex: '#2563eb',
     focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
@@ -326,6 +532,7 @@ export const COLOR_PLATOONS: ColorPlatoon[] = [
   {
     id: 'black',
     name: 'Black Squad',
+    nameEs: 'Escuadra Negra',
     cssClass: 'squad-black',
     hex: '#1e293b',
     focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
@@ -333,6 +540,7 @@ export const COLOR_PLATOONS: ColorPlatoon[] = [
   {
     id: 'green',
     name: 'Green Squad',
+    nameEs: 'Escuadra Verde',
     cssClass: 'squad-green',
     hex: '#16a34a',
     focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
@@ -346,6 +554,8 @@ export const UNIT_POSITIONS: UnitPosition[] = [
     offense: 'Pushes pace with eyes up, passes ahead to wings, and cuts hard to open floor spacing.',
     defense: 'Top of pressure/zone; contains the ball and directs drives toward the sideline.',
     callout: '"EYES UP! BALL!"',
+    courtX: 160,
+    courtY: 168,
   },
   {
     num: '#2',
@@ -353,6 +563,8 @@ export const UNIT_POSITIONS: UnitPosition[] = [
     offense: 'Holds wide 3-point spacing, catches in triple-threat, attacks gaps, or fires the extra pass.',
     defense: 'Denies high-post entries and closes out on wing shooters with high hands.',
     callout: '"WING! ONE MORE!"',
+    courtX: 54,
+    courtY: 118,
   },
   {
     num: '#3',
@@ -360,6 +572,8 @@ export const UNIT_POSITIONS: UnitPosition[] = [
     offense: 'Mirrors the left wing, fills behind every basket cut, and stays an open outlet target.',
     defense: 'Protects weak-side corner, bumps cutters, and locks in 3-second box-outs.',
     callout: '"HELP SIDE! BOX OUT!"',
+    courtX: 266,
+    courtY: 118,
   },
   {
     num: '#4',
@@ -367,6 +581,8 @@ export const UNIT_POSITIONS: UnitPosition[] = [
     offense: 'Attacks paint lanes off the catch, finishes off two feet, or kicks out to open shooters.',
     defense: 'Patrols baseline & short corner; helps on rim drives and crashes weak-side boards.',
     callout: '"BASELINE! SHOT UP!"',
+    courtX: 46,
+    courtY: 46,
   },
   {
     num: '#5',
@@ -374,6 +590,8 @@ export const UNIT_POSITIONS: UnitPosition[] = [
     offense: 'Sets solid stationary screens, rim-runs hard in transition, and battles for second-chance boards.',
     defense: 'Vocal defensive quarterback in the middle; calls every cutter and secures two-hand rebounds.',
     callout: '"MIDDLE LOCKED! OUTLET!"',
+    courtX: 274,
+    courtY: 46,
   },
 ];
 
@@ -510,6 +728,164 @@ export const COACH_HOSTING_CHECKLIST: CoachChecklistItem[] = [
     detail: 'All unique player jersey numbers entered (NFHS 0–5 digits preferred; zero duplicates or swapping).',
   },
 ];
+
+/* ============================================================================
+   GLOBAL SHELL, NAV, SCHEDULE & FOOTER BILINGUAL COPY
+   ============================================================================ */
+export const SHELL_COPY = {
+  en: {
+    brandSub: 'mvteam.win · Boys Basketball (6–8)',
+    skipToContent: 'Skip to main content',
+    tabs: {
+      today: { label: 'Today & Schedule', short: 'Schedule' },
+      parents: { label: 'Parents & Families', short: 'Parents' },
+      players: { label: 'Players & Brigade', short: 'Players' },
+      coach: { label: 'Coach Toolkit', short: 'Coach' },
+    },
+    footerPrintEligibility: 'Print Eligibility Form',
+    footerPrintFamilyRules: 'Print Family Rules Guide',
+    today: {
+      phoenixTime: 'Phoenix Time (MST)',
+      boysHeadCoach: 'Boys Head Coach',
+      homeCampusGirls: 'Home Campus & Girls Program',
+      girlsCoachLabel: 'Girls Coach:',
+      textBtn: 'Text',
+      mvGymMap: 'Monte Vista Gym Map',
+      parentRulesBtn: 'Español / Parent Rules',
+      gameDayBadge: 'GAME DAY TODAY',
+      preseasonBadge: 'Preseason Window (Dec 3 – Jan 4)',
+      nextGameBadge: 'Next Scheduled Game',
+      untilTipoff: 'until tip-off',
+      preseasonFocusTitle: 'Preseason Focus:',
+      preseasonFocusBody:
+        'Building conditioning, 5-Color Platoon chemistry, and Room C105 weekly eligibility. Mon, Jan 4, 2027 is our first day back from winter break (practice only — no games).',
+      boysTipoffLabel: 'Boys Tip-Off:',
+      todayStatusLabel: 'Today’s Practice & Bus Status',
+      monFriShort: 'Mon/Tue/Thu/Fri:',
+      monFriDetail: '2:38 PM dismissal → 3:00–3:55 PM practice → 4:00 PM Bus / Pick-Up.',
+      wedShort: 'Wednesdays:',
+      wedDetail: 'NO practice, NO 4:00 PM activity bus, NO after-school tutoring.',
+      homeAdvTitle: '6 of 8 Regular-Season Games Are Played Inside Monte Vista’s Gym!',
+      homeAdvBody:
+        'In addition to our 4 official home games, Machan (Tue, Jan 19) and Loma Linda (Mon, Feb 22) play at Monte Vista (MV is listed as the Visiting team on the scoreboard). We have only 2 true road trips all regular season (Biltmore Prep 1/26 & Excelencia @ TCA 1/28).',
+      weeklyEligBtn: 'Weekly Eligibility Form',
+      standingsTitle: '2026–27 Season Record & CSD Standings',
+      overallRecord: 'Overall Record (W–L–T)',
+      csdPoints: 'CSD League Points',
+      csdPointsFormula: 'Win = 3 · Tie = 1 · Loss = 0',
+      pointsAllowed: 'Points Allowed',
+      perGame: 'per game',
+      tiebreakerBadge: 'CSD Playoff Tiebreaker #2 · Defense Wins Tiebreakers',
+      scheduleTitle: '2026–27 Official Boys Basketball Schedule',
+      scheduleSub: '1st Game Tip-Off = 4:30 PM · 2nd Game Tip-Off = 5:30 PM · Tap any address for Google Maps.',
+      addCalendarBtn: 'Add Schedule to Phone Calendar (.ics)',
+      calendarFallbackLink: 'Iframe download blocked? Copy dates',
+      filters: {
+        all: 'All Games (11)',
+        mv: 'At Monte Vista Gym (6)',
+        road: 'True Road Trips (2)',
+        post: 'Postseason (3)',
+      },
+      nextUpPill: 'Next Up',
+      pendingGame1Pill: 'Date pending final AD confirmation: Jan 5 vs. Jan 7',
+      googleMapsBtn: 'Google Maps',
+      copyAddrBtn: 'Copy Address',
+      copiedBtn: 'Copied!',
+      finalLabel: 'Final',
+      winLetter: 'W',
+      lossLetter: 'L',
+      tieLetter: 'T',
+      highlightsTitle: 'Practice & Season Highlights',
+      highlightsSub: 'FERPA-safe wide-angle court spacing, drill setups, and team moments hosted via Google Drive.',
+      openFolderBtn: 'Open Shared Practice Photos Folder',
+      unlockFamilyLabel: 'Family PIN Unlock',
+      unlockFamilyPlaceholder: '4-digit PIN',
+      unlockFamilyBtn: 'Unlock Team Photos',
+      lockFamilyBtn: 'Hide Family Photos',
+      familyUnlockedBadge: 'Family Photos Unlocked',
+      publicEmpty:
+        'No highlight photos posted yet — Coach Green can upload practice spacing & scoreboard shots from Coach Toolkit.',
+      liveAlertLabel: 'Live Team Alert',
+      dismissAlert: 'Dismiss alert',
+    },
+  },
+  es: {
+    brandSub: 'mvteam.win · Básquetbol Varonil (6–8)',
+    skipToContent: 'Ir al contenido principal',
+    tabs: {
+      today: { label: 'Hoy y Calendario', short: 'Calendario' },
+      parents: { label: 'Padres y Familias', short: 'Padres' },
+      players: { label: 'Jugadores y Brigada', short: 'Jugadores' },
+      coach: { label: 'Panel del Coach', short: 'Coach' },
+    },
+    footerPrintEligibility: 'Imprimir Hoja de Elegibilidad',
+    footerPrintFamilyRules: 'Imprimir Guía Familiar CSD',
+    today: {
+      phoenixTime: 'Hora de Phoenix (MST)',
+      boysHeadCoach: 'Entrenador Principal Varonil',
+      homeCampusGirls: 'Gimnasio Local y Equipo Femenil',
+      girlsCoachLabel: 'Entrenadora Femenil:',
+      textBtn: 'Texto',
+      mvGymMap: 'Mapa del Gimnasio MV',
+      parentRulesBtn: 'Reglas para Padres',
+      gameDayBadge: 'DÍA DE JUEGO HOY',
+      preseasonBadge: 'Pretemporada (3 dic – 4 ene)',
+      nextGameBadge: 'Próximo Juego Programado',
+      untilTipoff: 'para el inicio',
+      preseasonFocusTitle: 'Enfoque de Pretemporada:',
+      preseasonFocusBody:
+        'Acondicionamiento, química en los 5 grupos de colores y elegibilidad semanal del Salón C105. El lun 4 de ene de 2027 es el regreso de vacaciones (solo práctica, sin juegos).',
+      boysTipoffLabel: 'Inicio Varonil:',
+      todayStatusLabel: 'Estado de Práctica y Camión de Hoy',
+      monFriShort: 'Lun/Mar/Jue/Vie:',
+      monFriDetail: 'Salida 2:38 PM → Práctica 3:00–3:55 PM → Camión / Recogida 4:00 PM.',
+      wedShort: 'Miércoles:',
+      wedDetail: 'NO hay práctica, NO hay camión escolar de 4:00 PM y NO hay tutoría.',
+      homeAdvTitle: '¡6 de los 8 Juegos de Temporada Regular Se Juegan en Monte Vista!',
+      homeAdvBody:
+        'Además de nuestros 4 juegos de local, Machan (mar 19 ene) y Loma Linda (lun 22 feb) se juegan aquí en el gimnasio de Monte Vista (MV figura como Visitante en el marcador). Solo hay 2 viajes fuera en toda la temporada (Biltmore Prep 26 ene y Excelencia en TCA 28 ene).',
+      weeklyEligBtn: 'Hoja de Elegibilidad',
+      standingsTitle: 'Récord 2026–27 y Posiciones CSD',
+      overallRecord: 'Récord General (G–P–E)',
+      csdPoints: 'Puntos de Liga CSD',
+      csdPointsFormula: 'Victoria = 3 · Empate = 1 · Derrota = 0',
+      pointsAllowed: 'Puntos Permitidos',
+      perGame: 'por juego',
+      tiebreakerBadge: 'Desempate Playoffs CSD #2 · La Defensa Gana Desempates',
+      scheduleTitle: 'Calendario Oficial Varonil 2026–27',
+      scheduleSub: '1.er Juego = 4:30 PM · 2.º Juego = 5:30 PM · Toca cualquier dirección para abrir Google Maps.',
+      addCalendarBtn: 'Agregar Calendario al Teléfono (.ics)',
+      calendarFallbackLink: '¿Descarga bloqueada? Copiar fechas',
+      filters: {
+        all: 'Todos los Juegos (11)',
+        mv: 'En Monte Vista (6)',
+        road: 'Viajes Fuera (2)',
+        post: 'Postemporada (3)',
+      },
+      nextUpPill: 'Siguiente',
+      pendingGame1Pill: 'Fecha pendiente de confirmación AD: 5 ene vs. 7 ene',
+      googleMapsBtn: 'Google Maps',
+      copyAddrBtn: 'Copiar Dirección',
+      copiedBtn: '¡Copiada!',
+      finalLabel: 'Final',
+      winLetter: 'G',
+      lossLetter: 'P',
+      tieLetter: 'E',
+      highlightsTitle: 'Galería de Prácticas y Temporada',
+      highlightsSub: 'Fotos seguras (FERPA) de cancha, ejercicios y marcadores alojadas en Google Drive.',
+      openFolderBtn: 'Abrir Carpeta Compartida de Fotos',
+      unlockFamilyLabel: 'PIN Familiar',
+      unlockFamilyPlaceholder: 'PIN de 4 dígitos',
+      unlockFamilyBtn: 'Desbloquear Fotos del Equipo',
+      lockFamilyBtn: 'Ocultar Fotos Familiares',
+      familyUnlockedBadge: 'Fotos Familiares Desbloqueadas',
+      publicEmpty:
+        'Aún no hay fotos publicadas — el Coach Green puede subir momentos de práctica desde el Panel del Coach.',
+      liveAlertLabel: 'Aviso en Vivo del Equipo',
+      dismissAlert: 'Cerrar aviso',
+    },
+  },
+} as const;
 
 /* ============================================================================
    BILINGUAL PARENTS & FAMILIES CONTENT (English & Natural Arizona/Mexican Spanish)

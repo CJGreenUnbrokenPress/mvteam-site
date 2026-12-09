@@ -1,30 +1,73 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
+  CalendarCheck2,
+  Camera,
   CheckCircle2,
   Circle,
   ClipboardList,
   HeartPulse,
+  ImagePlus,
+  KeyRound,
+  Link2,
+  Lock,
+  Megaphone,
   Minus,
   Plus,
   RefreshCw,
   RotateCcw,
+  Save,
   ShieldAlert,
+  Smartphone,
   Timer,
+  Trash2,
+  Trophy,
+  Unlock,
   Users,
 } from 'lucide-react';
 import {
+  AnnouncementTone,
   COACH_HOSTING_CHECKLIST,
   COLOR_PLATOONS,
+  Game1DateOption,
+  GameScore,
+  LiveAnnouncement,
+  PhotoVisibility,
+  PublicProgramState,
+  ScheduleGame,
+  TeamPhoto,
 } from '../data/programData';
-import { safeGetStorage, safeSetStorage } from '../utils/helpers';
+import {
+  buildDriveThumbnailUrl,
+  compressImageToJpegBase64,
+  extractDriveFileId,
+  getPhoenixNow,
+  safeGetStorage,
+  safeSetStorage,
+} from '../utils/helpers';
+import {
+  getAppsScriptUrl,
+  loadCachedFamilyPhotos,
+  publishAnnouncementToCloud,
+  publishGame1DateToCloud,
+  publishGameScoreToCloud,
+  saveCachedFamilyPhotos,
+  setCustomAppsScriptUrl,
+  uploadPhotoToCloud,
+} from '../utils/appsScript';
 
 type PeriodKey = 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'OT';
 
 interface PeriodFouls {
   mv: number;
   opp: number;
+}
+
+interface CoachToolkitTabProps {
+  publicState: PublicProgramState;
+  resolvedSchedule: ScheduleGame[];
+  onUpdatePublicState: (updater: (prev: PublicProgramState) => PublicProgramState) => void;
 }
 
 const CHECKLIST_STORAGE_KEY = 'mv_coach_hosting_checklist_v1';
@@ -44,7 +87,23 @@ const QUEUE_MARKS = [
   { shift: 'Shift 4', clock: '2:00 – 0:00', queueAt: 'Finish Qtr' },
 ];
 
-export const CoachToolkitTab: React.FC = () => {
+type WakeLockSentinelLike = {
+  released: boolean;
+  release: () => Promise<void>;
+  addEventListener: (type: 'release', listener: () => void) => void;
+};
+
+type NavigatorWithWakeLock = Navigator & {
+  wakeLock?: {
+    request: (type: 'screen') => Promise<WakeLockSentinelLike>;
+  };
+};
+
+export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
+  publicState,
+  resolvedSchedule,
+  onUpdatePublicState,
+}) => {
   // 1. Pre-Game & Home-Gym Hosting Checklist (persisted in localStorage)
   const [checkedIds, setCheckedIds] = useState<string[]>(() => {
     const raw = safeGetStorage(CHECKLIST_STORAGE_KEY, '[]');
@@ -66,19 +125,106 @@ export const CoachToolkitTab: React.FC = () => {
     );
   };
 
-  // 2. Live Court-Side Game Helper State
+  // 2. Two-Tap Confirmation State (3-second auto-revert for destructive resets)
+  const [armedResetKey, setArmedResetKey] = useState<string | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleTwoTapReset = (key: string, action: () => void) => {
+    if (armedResetKey === key) {
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+        resetTimerRef.current = null;
+      }
+      setArmedResetKey(null);
+      action();
+      return;
+    }
+
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+    }
+    setArmedResetKey(key);
+    resetTimerRef.current = window.setTimeout(() => {
+      setArmedResetKey(null);
+      resetTimerRef.current = null;
+    }, 3000);
+  };
+
+  // 3. Screen Wake Lock (Bench Mode)
+  const wakeLockSupported =
+    typeof navigator !== 'undefined' &&
+    Boolean((navigator as NavigatorWithWakeLock).wakeLock?.request);
+  const [wakeLockDesired, setWakeLockDesired] = useState<boolean>(false);
+  const [wakeLockActive, setWakeLockActive] = useState<boolean>(false);
+  const [wakeLockError, setWakeLockError] = useState<string | null>(null);
+  const wakeSentinelRef = useRef<WakeLockSentinelLike | null>(null);
+
+  const requestWakeLock = useCallback(async () => {
+    const nav = navigator as NavigatorWithWakeLock;
+    if (!nav.wakeLock?.request) return;
+    try {
+      const sentinel = await nav.wakeLock.request('screen');
+      wakeSentinelRef.current = sentinel;
+      setWakeLockActive(true);
+      setWakeLockError(null);
+      sentinel.addEventListener('release', () => {
+        setWakeLockActive(false);
+      });
+    } catch {
+      setWakeLockActive(false);
+      setWakeLockError('Blocked by browser battery or iframe policy.');
+    }
+  }, []);
+
+  const releaseWakeLock = useCallback(async () => {
+    if (wakeSentinelRef.current) {
+      try {
+        await wakeSentinelRef.current.release();
+      } catch {
+        // Ignore release errors
+      }
+      wakeSentinelRef.current = null;
+    }
+    setWakeLockActive(false);
+  }, []);
+
+  useEffect(() => {
+    if (!wakeLockDesired) {
+      void releaseWakeLock();
+      return;
+    }
+    void requestWakeLock();
+
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible' && wakeLockDesired) {
+        void requestWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisChange);
+      void releaseWakeLock();
+    };
+  }, [wakeLockDesired, requestWakeLock, releaseWakeLock]);
+
+  // 4. Live Court-Side Game Helper State
   const [period, setPeriod] = useState<PeriodKey>('Q1');
   const [activeSquadIdx, setActiveSquadIdx] = useState<number>(0);
   const [activeShiftIdx, setActiveShiftIdx] = useState<number>(0);
   const [foulsByPeriod, setFoulsByPeriod] = useState<Record<PeriodKey, PeriodFouls>>(INITIAL_FOULS);
 
-  // Timeouts: 2 Full (1-min) per Half, 3 Twenty-Second per Game, +1 in 3-min OT
   const [fullH1, setFullH1] = useState<[boolean, boolean]>([false, false]);
   const [fullH2, setFullH2] = useState<[boolean, boolean]>([false, false]);
   const [twentySec, setTwentySec] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [otTimeout, setOtTimeout] = useState<boolean>(false);
-
-  // +10 Point Lead Press Cap Alert Toggle
   const [tenPtLeadActive, setTenPtLeadActive] = useState<boolean>(false);
 
   const currentSquad = COLOR_PLATOONS[activeSquadIdx];
@@ -123,19 +269,345 @@ export const CoachToolkitTab: React.FC = () => {
     setTenPtLeadActive(false);
   };
 
+  // 5. Coach PIN Publishing Suite State (Announcement, Game 1 Lock, Scores, Photos)
+  const [coachPin, setCoachPin] = useState<string>('');
+  const [coachUnlocked, setCoachUnlocked] = useState<boolean>(false);
+  const [endpointInput, setEndpointInput] = useState<string>(() => getAppsScriptUrl());
+  const [showEndpointField, setShowEndpointField] = useState<boolean>(false);
+  const [endpointSavedMsg, setEndpointSavedMsg] = useState<string | null>(null);
+
+  // Announcement Publisher Form
+  const [annTextEn, setAnnTextEn] = useState<string>(publicState.announcement?.textEn || '');
+  const [annTextEs, setAnnTextEs] = useState<string>(publicState.announcement?.textEs || '');
+  const [annTone, setAnnTone] = useState<AnnouncementTone>(
+    publicState.announcement?.tone || 'important'
+  );
+  const [annExpires, setAnnExpires] = useState<string>(publicState.announcement?.expiresIso || '');
+  const [annStatus, setAnnStatus] = useState<string | null>(null);
+  const [annSaving, setAnnSaving] = useState<boolean>(false);
+
+  // Game 1 Date Lock Form
+  const [g1DateDraft, setG1DateDraft] = useState<Game1DateOption>(publicState.game1Date);
+  const [g1ConfirmedDraft, setG1ConfirmedDraft] = useState<boolean>(publicState.game1Confirmed);
+  const [g1Status, setG1Status] = useState<string | null>(null);
+  const [g1Saving, setG1Saving] = useState<boolean>(false);
+
+  // Score Editor Form
+  const scoreableGames = resolvedSchedule.filter((g) => Boolean(g.startIso));
+  const [selectedGameId, setSelectedGameId] = useState<string>('g1');
+  const [mvScoreInput, setMvScoreInput] = useState<string>('');
+  const [oppScoreInput, setOppScoreInput] = useState<string>('');
+  const [scoreStatus, setScoreStatus] = useState<string | null>(null);
+  const [scoreSaving, setScoreSaving] = useState<boolean>(false);
+
+  useEffect(() => {
+    const existing = publicState.scores[selectedGameId];
+    setMvScoreInput(existing ? String(existing.mvScore) : '');
+    setOppScoreInput(existing ? String(existing.oppScore) : '');
+  }, [selectedGameId, publicState.scores]);
+
+  // Practice Photo Uploader Form
+  const [photoCaption, setPhotoCaption] = useState<string>('');
+  const [photoCaptionEs, setPhotoCaptionEs] = useState<string>('');
+  const [photoDate, setPhotoDate] = useState<string>(() => getPhoenixNow().isoDate);
+  const [photoVisibility, setPhotoVisibility] = useState<PhotoVisibility>('public');
+  const [photoDriveInput, setPhotoDriveInput] = useState<string>('');
+  const [compressedPreview, setCompressedPreview] = useState<{
+    dataUrl: string;
+    base64: string;
+    width: number;
+    height: number;
+    approxKb: number;
+  } | null>(null);
+  const [photoStatus, setPhotoStatus] = useState<string | null>(null);
+  const [photoSaving, setPhotoSaving] = useState<boolean>(false);
+
+  const parsedDriveId = extractDriveFileId(photoDriveInput);
+
+  const handleCoachUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (coachPin.trim().length < 4) return;
+    setCoachUnlocked(true);
+  };
+
+  const handleSaveEndpoint = () => {
+    setCustomAppsScriptUrl(endpointInput);
+    setEndpointSavedMsg(
+      endpointInput.trim()
+        ? 'Apps Script Web App URL saved on this device.'
+        : 'Cleared custom URL (running in local mode).'
+    );
+    window.setTimeout(() => setEndpointSavedMsg(null), 3000);
+  };
+
+  const handlePublishAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!annTextEn.trim()) return;
+    setAnnSaving(true);
+    setAnnStatus(null);
+    const nextAnn: LiveAnnouncement = {
+      id: `ann-${Date.now()}`,
+      textEn: annTextEn.trim(),
+      textEs: annTextEs.trim() || undefined,
+      tone: annTone,
+      expiresIso: annExpires.trim() || undefined,
+      updatedAt: new Date().toISOString(),
+    };
+    const res = await publishAnnouncementToCloud(coachPin.trim(), nextAnn);
+    setAnnSaving(false);
+    if (!res.ok && res.syncedToCloud) {
+      setAnnStatus(res.error || 'Rejected by Apps Script (check Coach PIN).');
+      return;
+    }
+    onUpdatePublicState((prev) => ({
+      ...prev,
+      announcement: nextAnn,
+      updatedAt: new Date().toISOString(),
+    }));
+    setAnnStatus(
+      res.syncedToCloud
+        ? 'Published live to all families via Apps Script!'
+        : res.error || 'Published locally on this device (connect Apps Script URL to broadcast).'
+    );
+  };
+
+  const handleClearAnnouncement = async () => {
+    setAnnSaving(true);
+    setAnnStatus(null);
+    const res = await publishAnnouncementToCloud(coachPin.trim(), null);
+    setAnnSaving(false);
+    if (!res.ok && res.syncedToCloud) {
+      setAnnStatus(res.error || 'Rejected by Apps Script (check Coach PIN).');
+      return;
+    }
+    setAnnTextEn('');
+    setAnnTextEs('');
+    setAnnExpires('');
+    onUpdatePublicState((prev) => ({
+      ...prev,
+      announcement: null,
+      updatedAt: new Date().toISOString(),
+    }));
+    setAnnStatus(res.syncedToCloud ? 'Live alert cleared.' : 'Cleared locally on this device.');
+  };
+
+  const handleSaveGame1Lock = async () => {
+    setG1Saving(true);
+    setG1Status(null);
+    const res = await publishGame1DateToCloud(coachPin.trim(), g1DateDraft, g1ConfirmedDraft);
+    setG1Saving(false);
+    if (!res.ok && res.syncedToCloud) {
+      setG1Status(res.error || 'Rejected by Apps Script (check Coach PIN).');
+      return;
+    }
+    onUpdatePublicState((prev) => ({
+      ...prev,
+      game1Date: g1DateDraft,
+      game1Confirmed: g1ConfirmedDraft,
+      updatedAt: new Date().toISOString(),
+    }));
+    setG1Status(
+      res.syncedToCloud
+        ? 'Game 1 date synced across countdown, schedule, Game Day banner & .ics export!'
+        : 'Game 1 date updated locally across countdown, schedule & .ics export.'
+    );
+  };
+
+  const handleSaveScore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const mvNum = Number(mvScoreInput);
+    const oppNum = Number(oppScoreInput);
+    if (
+      mvScoreInput.trim() === '' ||
+      oppScoreInput.trim() === '' ||
+      !Number.isFinite(mvNum) ||
+      !Number.isFinite(oppNum) ||
+      mvNum < 0 ||
+      oppNum < 0
+    ) {
+      setScoreStatus('Enter valid non-negative scores for both teams.');
+      return;
+    }
+    const score: GameScore = { mvScore: Math.round(mvNum), oppScore: Math.round(oppNum) };
+    setScoreSaving(true);
+    setScoreStatus(null);
+    const res = await publishGameScoreToCloud(coachPin.trim(), selectedGameId, score);
+    setScoreSaving(false);
+    if (!res.ok && res.syncedToCloud) {
+      setScoreStatus(res.error || 'Rejected by Apps Script (check Coach PIN).');
+      return;
+    }
+    onUpdatePublicState((prev) => ({
+      ...prev,
+      scores: {
+        ...prev.scores,
+        [selectedGameId]: score,
+      },
+      updatedAt: new Date().toISOString(),
+    }));
+    setScoreStatus(
+      res.syncedToCloud
+        ? 'Final score saved & CSD standings updated for all visitors!'
+        : 'Final score saved locally & CSD standings updated.'
+    );
+  };
+
+  const handleClearScore = async () => {
+    setScoreSaving(true);
+    setScoreStatus(null);
+    const res = await publishGameScoreToCloud(coachPin.trim(), selectedGameId, null);
+    setScoreSaving(false);
+    if (!res.ok && res.syncedToCloud) {
+      setScoreStatus(res.error || 'Rejected by Apps Script (check Coach PIN).');
+      return;
+    }
+    onUpdatePublicState((prev) => {
+      const nextScores = { ...prev.scores };
+      delete nextScores[selectedGameId];
+      return {
+        ...prev,
+        scores: nextScores,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    setMvScoreInput('');
+    setOppScoreInput('');
+    setScoreStatus('Score cleared.');
+  };
+
+  const handleSelectPhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoStatus(null);
+    try {
+      const result = await compressImageToJpegBase64(file, 1280, 0.78);
+      setCompressedPreview(result);
+    } catch (err) {
+      setCompressedPreview(null);
+      setPhotoStatus(err instanceof Error ? err.message : 'Unable to process image.');
+    }
+  };
+
+  const handlePostPhoto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!photoCaption.trim()) {
+      setPhotoStatus('Please add a short caption.');
+      return;
+    }
+    if (!compressedPreview && !parsedDriveId) {
+      setPhotoStatus('Choose a photo from your device OR paste a Google Drive link / file ID.');
+      return;
+    }
+
+    setPhotoSaving(true);
+    setPhotoStatus(null);
+
+    const res = await uploadPhotoToCloud({
+      coachPin: coachPin.trim(),
+      caption: photoCaption.trim(),
+      captionEs: photoCaptionEs.trim() || undefined,
+      dateIso: photoDate || getPhoenixNow().isoDate,
+      visibility: photoVisibility,
+      imageBase64: compressedPreview?.base64,
+      mimeType: compressedPreview ? 'image/jpeg' : undefined,
+      driveFileId: parsedDriveId || undefined,
+    });
+
+    setPhotoSaving(false);
+
+    if (!res.ok && res.syncedToCloud) {
+      setPhotoStatus(res.error || 'Upload rejected by Apps Script (check Coach PIN).');
+      return;
+    }
+
+    const finalDriveId = res.data?.driveFileId || res.data?.photo?.driveFileId || parsedDriveId;
+
+    if (finalDriveId) {
+      const newPhoto: TeamPhoto = res.data?.photo ?? {
+        id: `photo-${Date.now()}`,
+        driveFileId: finalDriveId,
+        caption: photoCaption.trim(),
+        captionEs: photoCaptionEs.trim() || undefined,
+        dateIso: photoDate || getPhoenixNow().isoDate,
+        visibility: photoVisibility,
+      };
+
+      if (newPhoto.visibility === 'public') {
+        onUpdatePublicState((prev) => ({
+          ...prev,
+          publicPhotos: [newPhoto, ...prev.publicPhotos.filter((p) => p.id !== newPhoto.id)],
+          updatedAt: new Date().toISOString(),
+        }));
+      } else {
+        const existingFamily = loadCachedFamilyPhotos();
+        saveCachedFamilyPhotos([
+          newPhoto,
+          ...existingFamily.filter((p) => p.id !== newPhoto.id),
+        ]);
+      }
+
+      setPhotoCaption('');
+      setPhotoCaptionEs('');
+      setPhotoDriveInput('');
+      setCompressedPreview(null);
+      setPhotoStatus(
+        res.syncedToCloud
+          ? `Photo posted to ${photoVisibility === 'public' ? 'Public FERPA-Safe' : 'Family PIN'} gallery!`
+          : `Drive photo added locally to ${photoVisibility === 'public' ? 'Public' : 'Family PIN'} gallery.`
+      );
+    } else {
+      setPhotoStatus(
+        'Compressed JPEG is ready — connect your Apps Script Web App URL to save camera uploads directly to Google Drive, or paste an existing Drive link.'
+      );
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* HEADER */}
+      {/* HEADER + BENCH MODE SCREEN WAKE LOCK */}
       <section className="rounded-2xl bg-[#172554] text-white p-5 sm:p-6 shadow-sm">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-          Coach Mr. Cameron Green · Bench &amp; Home-Gym Operations
-        </p>
-        <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-1">
-          Coach Toolkit &amp; Live Court-Side Tracker
-        </h1>
-        <p className="text-sm sm:text-base text-blue-100 mt-1">
-          Pre-game CSD hosting checklist, 2-minute 5-Color Platoon shifter, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and emergency protocols.
-        </p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+              Coach Mr. Cameron Green · Bench &amp; Home-Gym Operations
+            </p>
+            <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-1">
+              Coach Toolkit &amp; Live Court-Side Tracker
+            </h1>
+            <p className="text-sm sm:text-base text-blue-100 mt-1">
+              Pre-game CSD hosting checklist, 2-minute 5-Color Platoon shifter, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and Coach PIN publishing tools.
+            </p>
+          </div>
+
+          {/* Screen Wake Lock Toggle (Bench Mode) */}
+          <div className="shrink-0 flex flex-col items-start md:items-end gap-1.5">
+            <button
+              type="button"
+              disabled={!wakeLockSupported}
+              aria-pressed={wakeLockDesired}
+              onClick={() => setWakeLockDesired((v) => !v)}
+              className={`inline-flex items-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl font-extrabold text-sm border-2 transition-colors ${
+                !wakeLockSupported
+                  ? 'bg-white/10 border-white/20 text-blue-200 cursor-not-allowed'
+                  : wakeLockActive
+                    ? 'bg-emerald-400 border-emerald-200 text-slate-950 shadow-xs'
+                    : 'bg-white/15 hover:bg-white/25 border-amber-300/70 text-white'
+              }`}
+            >
+              <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Keep Screen Awake (Bench Mode)</span>
+            </button>
+            <span className="text-xs font-bold text-blue-200">
+              {!wakeLockSupported
+                ? 'Not supported on this browser'
+                : wakeLockActive
+                  ? 'Screen Awake ON (auto-reacquires when tab returns)'
+                  : wakeLockError
+                    ? wakeLockError
+                    : 'Screen Awake OFF'}
+            </span>
+          </div>
+        </div>
       </section>
 
       {/* 1. INTERACTIVE PRE-GAME & HOME-GYM HOSTING CHECKLIST */}
@@ -151,7 +623,7 @@ export const CoachToolkitTab: React.FC = () => {
                 Pre-Game &amp; Home-Gym Hosting Checklist
               </h2>
               <p className="text-sm text-slate-600">
-                Saved automatically on this device · Reset before each game night.
+                Saved automatically on this device · Protected with two-tap reset.
               </p>
             </div>
           </div>
@@ -168,11 +640,15 @@ export const CoachToolkitTab: React.FC = () => {
             </span>
             <button
               type="button"
-              onClick={() => setCheckedIds([])}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 font-bold text-sm transition-colors"
+              onClick={() => handleTwoTapReset('checklist', () => setCheckedIds([]))}
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg font-bold text-sm border transition-colors ${
+                armedResetKey === 'checklist'
+                  ? 'bg-red-600 hover:bg-red-700 text-white border-red-800'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-900 border-slate-300'
+              }`}
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              Reset
+              {armedResetKey === 'checklist' ? 'Tap Again to Confirm' : 'Reset'}
             </button>
           </div>
         </div>
@@ -202,7 +678,11 @@ export const CoachToolkitTab: React.FC = () => {
                   <Circle className="w-6 h-6 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
                 )}
                 <div>
-                  <p className={`font-bold text-base ${done ? 'line-through text-slate-600' : 'text-slate-950'}`}>
+                  <p
+                    className={`font-bold text-base ${
+                      done ? 'line-through text-slate-600' : 'text-slate-950'
+                    }`}
+                  >
                     {item.label}
                   </p>
                   <p className="text-sm text-slate-700 mt-0.5">{item.detail}</p>
@@ -229,11 +709,15 @@ export const CoachToolkitTab: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={resetFullGameTracker}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 font-bold text-sm transition-colors"
+            onClick={() => handleTwoTapReset('new-game', resetFullGameTracker)}
+            className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg font-bold text-sm border transition-colors ${
+              armedResetKey === 'new-game'
+                ? 'bg-red-600 hover:bg-red-700 text-white border-red-800'
+                : 'bg-slate-100 hover:bg-slate-200 text-slate-900 border-slate-300'
+            }`}
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            New Game Reset
+            {armedResetKey === 'new-game' ? 'Tap Again to Confirm' : 'New Game Reset'}
           </button>
         </div>
 
@@ -300,7 +784,6 @@ export const CoachToolkitTab: React.FC = () => {
               </button>
             </div>
 
-            {/* Active vs On-Deck */}
             <div className="grid grid-cols-2 gap-3">
               <div className={`${currentSquad.cssClass} rounded-xl p-3.5 shadow-xs`}>
                 <p className="text-xs font-extrabold uppercase tracking-wider opacity-90">
@@ -318,7 +801,6 @@ export const CoachToolkitTab: React.FC = () => {
               </div>
             </div>
 
-            {/* Direct Squad Selector */}
             <div className="grid grid-cols-5 gap-1.5">
               {COLOR_PLATOONS.map((sq, i) => (
                 <button
@@ -337,7 +819,6 @@ export const CoachToolkitTab: React.FC = () => {
               ))}
             </div>
 
-            {/* Target Score-Table Queue Marks */}
             <div className="space-y-1.5">
               <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                 8:00 Running Clock Queue Marks (20–30s Early Check-In)
@@ -376,14 +857,21 @@ export const CoachToolkitTab: React.FC = () => {
               </h3>
               <button
                 type="button"
-                onClick={resetCurrentQuarterFouls}
-                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold"
+                onClick={() =>
+                  handleTwoTapReset(`quarter-${period}`, resetCurrentQuarterFouls)
+                }
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                  armedResetKey === `quarter-${period}`
+                    ? 'bg-red-600 hover:bg-red-700 text-white border-red-800'
+                    : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+                }`}
               >
-                Reset {period}
+                {armedResetKey === `quarter-${period}`
+                  ? 'Tap Again to Confirm'
+                  : `Reset ${period}`}
               </button>
             </div>
 
-            {/* Period Selector */}
             <div
               role="group"
               aria-label="Select game quarter or overtime"
@@ -406,22 +894,17 @@ export const CoachToolkitTab: React.FC = () => {
               ))}
             </div>
 
-            {/* MV vs Opponent Foul Counters */}
             <div className="grid grid-cols-2 gap-3">
-              {(
-                [
-                  { key: 'mv' as const, label: 'Monte Vista', count: currentFouls.mv },
-                  { key: 'opp' as const, label: 'Opponent', count: currentFouls.opp },
-                ]
-              ).map((side) => {
+              {[
+                { key: 'mv' as const, label: 'Monte Vista', count: currentFouls.mv },
+                { key: 'opp' as const, label: 'Opponent', count: currentFouls.opp },
+              ].map((side) => {
                 const inBonus = side.count >= 5;
                 return (
                   <div
                     key={side.key}
                     className={`rounded-xl p-3.5 border-2 flex flex-col justify-between ${
-                      inBonus
-                        ? 'bg-red-50 border-red-600'
-                        : 'bg-white border-slate-300'
+                      inBonus ? 'bg-red-50 border-red-600' : 'bg-white border-slate-300'
                     }`}
                   >
                     <div>
@@ -476,7 +959,6 @@ export const CoachToolkitTab: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {/* Full 1-Min per Half */}
             <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5">
               <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
                 Full (1-Min) — 2 Per Half
@@ -533,7 +1015,6 @@ export const CoachToolkitTab: React.FC = () => {
               </div>
             </div>
 
-            {/* 3 Twenty-Second per Game */}
             <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5">
               <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
                 Twenty-Second (20s) — 3 Per Game
@@ -563,7 +1044,6 @@ export const CoachToolkitTab: React.FC = () => {
               </div>
             </div>
 
-            {/* +1 Extra Overtime Timeout */}
             <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5">
               <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
                 3-Min Overtime — +1 Extra
@@ -585,7 +1065,458 @@ export const CoachToolkitTab: React.FC = () => {
         </div>
       </section>
 
-      {/* 3. QUICK-REFERENCE EMERGENCY PROTOCOLS CARD */}
+      {/* 3. COACH PIN LIVE PUBLISHING SUITE (ALERTS, GAME 1 LOCK, SCORES, PHOTOS) */}
+      <section
+        aria-label="Coach PIN Live Publishing Tools"
+        className="rounded-2xl bg-white border-2 border-[#172554] p-5 sm:p-6 shadow-sm space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#1e3a8a]">
+              Coach Green Mobile Command · Google Apps Script Sync
+            </p>
+            <h2 className="font-athletic text-2xl font-black text-[#172554]">
+              Live Alerts, Game 1 Date Lock, Final Scores &amp; Photo Uploader
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowEndpointField((v) => !v)}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-800"
+            >
+              <Link2 className="w-4 h-4" aria-hidden="true" />
+              Apps Script URL
+            </button>
+            {coachUnlocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCoachUnlocked(false);
+                  setCoachPin('');
+                }}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-400 text-xs font-extrabold text-amber-950"
+              >
+                <Lock className="w-4 h-4" aria-hidden="true" />
+                Lock Tools
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Optional Apps Script Endpoint Config */}
+        {showEndpointField && (
+          <div className="rounded-xl bg-slate-50 border border-slate-300 p-3.5 space-y-2">
+            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
+              Google Apps Script Web App URL (ends in /exec)
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="url"
+                value={endpointInput}
+                onChange={(e) => setEndpointInput(e.target.value)}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="flex-1 min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
+              />
+              <button
+                type="button"
+                onClick={handleSaveEndpoint}
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] text-white font-bold text-sm"
+              >
+                Save URL
+              </button>
+            </div>
+            {endpointSavedMsg && (
+              <p className="text-xs font-bold text-emerald-800">{endpointSavedMsg}</p>
+            )}
+          </div>
+        )}
+
+        {/* Coach PIN Gate */}
+        {!coachUnlocked ? (
+          <form
+            onSubmit={handleCoachUnlock}
+            className="rounded-xl bg-blue-50 border-2 border-[#1e3a8a] p-4 flex flex-col sm:flex-row sm:items-center gap-3"
+          >
+            <div className="flex items-center gap-2 text-[#172554]">
+              <KeyRound className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="font-extrabold text-sm">
+                Enter Coach PIN to unlock publishing tools:
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                value={coachPin}
+                onChange={(e) => setCoachPin(e.target.value)}
+                placeholder="Coach PIN"
+                aria-label="Coach PIN"
+                className="w-40 min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
+              />
+              <button
+                type="submit"
+                disabled={coachPin.trim().length < 4}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] disabled:opacity-50 text-white font-extrabold text-sm"
+              >
+                <Unlock className="w-4 h-4" aria-hidden="true" />
+                Unlock Coach Tools
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* A. LIVE ANNOUNCEMENT PUBLISHER */}
+            <form
+              onSubmit={handlePublishAnnouncement}
+              className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3"
+            >
+              <div className="flex items-center gap-2 text-[#172554]">
+                <Megaphone className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
+                <h3 className="font-athletic text-lg font-black">Live Announcement Publisher</h3>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-extrabold uppercase text-slate-700">
+                  English Message (1-line team alert)
+                  <input
+                    type="text"
+                    required
+                    value={annTextEn}
+                    onChange={(e) => setAnnTextEn(e.target.value)}
+                    placeholder="e.g., Bus leaves at 4:00 PM sharp — gym doors open 4:15 PM!"
+                    className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-normal text-slate-900"
+                  />
+                </label>
+
+                <label className="block text-xs font-extrabold uppercase text-slate-700">
+                  Spanish Translation (Optional)
+                  <input
+                    type="text"
+                    value={annTextEs}
+                    onChange={(e) => setAnnTextEs(e.target.value)}
+                    placeholder="Opcional: Mensaje en español para familias"
+                    className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-normal text-slate-900"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-xs font-extrabold uppercase text-slate-700">
+                    Alert Style
+                    <select
+                      value={annTone}
+                      onChange={(e) => setAnnTone(e.target.value as AnnouncementTone)}
+                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
+                    >
+                      <option value="info">Info (Navy)</option>
+                      <option value="important">Important (Amber)</option>
+                      <option value="urgent">Urgent (Red)</option>
+                    </select>
+                  </label>
+
+                  <label className="block text-xs font-extrabold uppercase text-slate-700">
+                    Expires After (Optional)
+                    <input
+                      type="date"
+                      value={annExpires}
+                      onChange={(e) => setAnnExpires(e.target.value)}
+                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={annSaving}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-sm"
+                >
+                  <Save className="w-4 h-4" aria-hidden="true" />
+                  {annSaving ? 'Publishing...' : 'Publish Alert'}
+                </button>
+                <button
+                  type="button"
+                  disabled={annSaving}
+                  onClick={handleClearAnnouncement}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-300 font-bold text-sm"
+                >
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  Clear
+                </button>
+              </div>
+              {annStatus && <p className="text-xs font-bold text-[#172554]">{annStatus}</p>}
+            </form>
+
+            {/* B. GAME 1 DATE LOCK SWITCH + ENTER FINAL SCORE */}
+            <div className="space-y-5">
+              {/* Game 1 Date Lock */}
+              <div className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-[#172554]">
+                  <CalendarCheck2 className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
+                  <h3 className="font-athletic text-lg font-black">
+                    Game 1 Date Lock (Gateway @ MV)
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { value: '2027-01-05', label: 'Tue, Jan 5, 2027' },
+                      { value: '2027-01-07', label: 'Thu, Jan 7, 2027' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={g1DateDraft === opt.value}
+                      onClick={() => setG1DateDraft(opt.value)}
+                      className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-extrabold border transition-colors ${
+                        g1DateDraft === opt.value
+                          ? 'bg-[#172554] text-white border-[#172554]'
+                          : 'bg-white text-slate-900 border-slate-300 hover:bg-blue-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={g1ConfirmedDraft}
+                    onChange={(e) => setG1ConfirmedDraft(e.target.checked)}
+                    className="w-5 h-5 accent-[#172554]"
+                  />
+                  <span className="text-sm font-bold text-slate-900">
+                    Confirmed by AD (hides pending amber badge)
+                  </span>
+                </label>
+
+                <button
+                  type="button"
+                  disabled={g1Saving}
+                  onClick={handleSaveGame1Lock}
+                  className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
+                >
+                  {g1Saving ? 'Saving...' : 'Apply Game 1 Date Across App & .ics'}
+                </button>
+                {g1Status && <p className="text-xs font-bold text-[#172554]">{g1Status}</p>}
+              </div>
+
+              {/* Enter Final Score */}
+              <form
+                onSubmit={handleSaveScore}
+                className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3"
+              >
+                <div className="flex items-center gap-2 text-[#172554]">
+                  <Trophy className="w-5 h-5 text-amber-600" aria-hidden="true" />
+                  <h3 className="font-athletic text-lg font-black">
+                    Enter Final Score (CSD 3-1-0 Standings)
+                  </h3>
+                </div>
+
+                <label className="block text-xs font-extrabold uppercase text-slate-700">
+                  Select Game
+                  <select
+                    value={selectedGameId}
+                    onChange={(e) => setSelectedGameId(e.target.value)}
+                    className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
+                  >
+                    {scoreableGames.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.gameOrder}: {g.matchup} ({g.dateLabel})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block text-xs font-extrabold uppercase text-slate-700">
+                    Monte Vista Score
+                    <input
+                      type="number"
+                      min={0}
+                      max={199}
+                      value={mvScoreInput}
+                      onChange={(e) => setMvScoreInput(e.target.value)}
+                      placeholder="e.g. 42"
+                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-base font-black text-slate-900"
+                    />
+                  </label>
+                  <label className="block text-xs font-extrabold uppercase text-slate-700">
+                    Opponent Score (Pts Allowed)
+                    <input
+                      type="number"
+                      min={0}
+                      max={199}
+                      value={oppScoreInput}
+                      onChange={(e) => setOppScoreInput(e.target.value)}
+                      placeholder="e.g. 31"
+                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-base font-black text-slate-900"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={scoreSaving}
+                    className="flex-1 min-h-[44px] px-4 py-2 rounded-lg bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-sm"
+                  >
+                    {scoreSaving ? 'Saving...' : 'Save Final Score'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={scoreSaving}
+                    onClick={handleClearScore}
+                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-300 font-bold text-sm"
+                  >
+                    Clear
+                  </button>
+                </div>
+                {scoreStatus && <p className="text-xs font-bold text-[#172554]">{scoreStatus}</p>}
+              </form>
+            </div>
+
+            {/* C. POST PRACTICE PHOTO (HTML5 CANVAS RESIZE + DRIVE LINK) */}
+            <form
+              onSubmit={handlePostPhoto}
+              className="lg:col-span-2 rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3.5"
+            >
+              <div className="flex items-center gap-2 text-[#172554]">
+                <Camera className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
+                <h3 className="font-athletic text-lg font-black">
+                  Post Practice Photo (Google Drive &amp; School-iPad Safe)
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2.5">
+                  <label className="block text-xs font-extrabold uppercase text-slate-700">
+                    Option 1: Upload from Phone Camera / Library (Auto-Resizes to 1280px JPEG)
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleSelectPhotoFile}
+                      className="mt-1 block w-full text-sm text-slate-700 file:mr-3 file:min-h-[44px] file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-[#172554] file:text-white file:font-bold hover:file:bg-[#1e3a8a]"
+                    />
+                  </label>
+
+                  <label className="block text-xs font-extrabold uppercase text-slate-700">
+                    Option 2: Paste Existing Google Drive Share Link or File ID
+                    <input
+                      type="text"
+                      value={photoDriveInput}
+                      onChange={(e) => setPhotoDriveInput(e.target.value)}
+                      placeholder="https://drive.google.com/file/d/<ID>/view or file ID"
+                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
+                    />
+                  </label>
+
+                  {parsedDriveId && (
+                    <p className="text-xs font-bold text-emerald-800">
+                      Detected Drive File ID: <span className="font-mono">{parsedDriveId}</span>
+                    </p>
+                  )}
+
+                  {(compressedPreview || parsedDriveId) && (
+                    <div className="rounded-lg bg-white border border-slate-300 p-2 flex items-center gap-3">
+                      <img
+                        src={
+                          compressedPreview
+                            ? compressedPreview.dataUrl
+                            : buildDriveThumbnailUrl(parsedDriveId!)
+                        }
+                        alt="Selected preview"
+                        className="w-24 h-16 object-cover rounded border border-slate-200 bg-slate-100"
+                      />
+                      <div className="text-xs text-slate-700">
+                        {compressedPreview ? (
+                          <>
+                            <p className="font-bold text-slate-900">
+                              Compressed JPEG Ready ({compressedPreview.approxKb} KB)
+                            </p>
+                            <p>
+                              {compressedPreview.width} × {compressedPreview.height}px (Quality 0.78)
+                            </p>
+                          </>
+                        ) : (
+                          <p className="font-bold text-slate-900">
+                            Google Drive Thumbnail Preview
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="block text-xs font-extrabold uppercase text-slate-700">
+                    Caption (English)
+                    <input
+                      type="text"
+                      required
+                      value={photoCaption}
+                      onChange={(e) => setPhotoCaption(e.target.value)}
+                      placeholder="e.g., 5-Out spacing scrimmage — Blue vs. Red Squad"
+                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
+                    />
+                  </label>
+
+                  <label className="block text-xs font-extrabold uppercase text-slate-700">
+                    Caption in Spanish (Optional)
+                    <input
+                      type="text"
+                      value={photoCaptionEs}
+                      onChange={(e) => setPhotoCaptionEs(e.target.value)}
+                      placeholder="Opcional: Descripción en español"
+                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block text-xs font-extrabold uppercase text-slate-700">
+                      Date
+                      <input
+                        type="date"
+                        value={photoDate}
+                        onChange={(e) => setPhotoDate(e.target.value)}
+                        className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
+                      />
+                    </label>
+                    <label className="block text-xs font-extrabold uppercase text-slate-700">
+                      Privacy Tier
+                      <select
+                        value={photoVisibility}
+                        onChange={(e) => setPhotoVisibility(e.target.value as PhotoVisibility)}
+                        className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
+                      >
+                        <option value="public">Public (FERPA-Safe)</option>
+                        <option value="family">Family PIN Only</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={photoSaving}
+                    className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2 rounded-lg bg-[#1e3a8a] hover:bg-[#172554] text-white font-extrabold text-sm"
+                  >
+                    <ImagePlus className="w-4 h-4" aria-hidden="true" />
+                    {photoSaving ? 'Uploading Photo...' : 'Post Practice Photo'}
+                  </button>
+                </div>
+              </div>
+              {photoStatus && <p className="text-xs font-bold text-[#172554]">{photoStatus}</p>}
+            </form>
+          </div>
+        )}
+      </section>
+
+      {/* 4. QUICK-REFERENCE EMERGENCY PROTOCOLS CARD */}
       <section aria-label="Quick-Reference Emergency Protocols" className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <article className="rounded-2xl bg-amber-50 border-2 border-amber-500 p-5 space-y-2">
           <div className="flex items-center gap-2 text-amber-900">

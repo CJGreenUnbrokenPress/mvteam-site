@@ -12,24 +12,20 @@ import {
 import {
   COLOR_PLATOONS,
   COURT_BRIGADE_ROLES,
+  ParentLang,
   PLAYER_CSD_RULES,
   UNIT_POSITIONS,
 } from '../data/programData';
 import {
+  getPhoenixNow,
   getSchoolWeekBounds,
   triggerPrintDocument,
 } from '../utils/helpers';
 
 interface PlayersBrigadeTabProps {
+  lang: ParentLang;
   selectedWeekDate: string;
   onChangeWeekDate: (isoDate: string) => void;
-}
-
-function getTodayIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-    now.getDate()
-  ).padStart(2, '0')}`;
 }
 
 function addDaysIso(iso: string, days: number): string {
@@ -42,10 +38,12 @@ function addDaysIso(iso: string, days: number): string {
 }
 
 export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
+  lang,
   selectedWeekDate,
   onChangeWeekDate,
 }) => {
   const [activePosIdx, setActivePosIdx] = useState<number>(0);
+  const [activeSquadIdx, setActiveSquadIdx] = useState<number>(2); // default Blue
   const [brigadeQuery, setBrigadeQuery] = useState<string>('');
   const [brigadeFilter, setBrigadeFilter] = useState<'all' | 'ops' | 'court' | 'analytics'>('all');
   const [expandedRole, setExpandedRole] = useState<number | null>(1);
@@ -56,6 +54,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
   );
 
   const activePosition = UNIT_POSITIONS[activePosIdx];
+  const activeSquad = COLOR_PLATOONS[activeSquadIdx];
 
   const filteredBrigade = useMemo(() => {
     const q = brigadeQuery.trim().toLowerCase();
@@ -72,14 +71,18 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 1. 5-COLOR PLATOON SYSTEM */}
+      {/* 1. 5-COLOR PLATOON SYSTEM + INTERACTIVE #1-#5 SPACER DIAGRAM */}
       <section className="rounded-2xl bg-white border-2 border-[#1e3a8a] p-5 sm:p-6 shadow-sm space-y-5">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-wider text-[#1e3a8a]">
-            Blue Devils Playing System · Zero Scripted Plays
+            {lang === 'es'
+              ? 'Sistema de Juego Blue Devils · Sin Jugadas Memorizadas'
+              : 'Blue Devils Playing System · Zero Scripted Plays'}
           </p>
           <h1 className="font-athletic text-2xl sm:text-3xl font-black text-[#172554] mt-1">
-            5-Color Platoon System &amp; Unit Positions
+            {lang === 'es'
+              ? 'Sistema de 5 Escuadras de Colores y Posiciones #1–#5'
+              : '5-Color Platoon System & Unit Positions'}
           </h1>
           <p className="text-base text-slate-700 mt-1">
             Every player competes in a 5-man Color Squad running relentless{' '}
@@ -87,74 +90,170 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
           </p>
         </div>
 
-        {/* Official 5 Shirt Colors */}
+        {/* Official 5 Shirt Colors (clickable to preview squad jersey color on court diagram) */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          {COLOR_PLATOONS.map((squad) => (
-            <div
+          {COLOR_PLATOONS.map((squad, idx) => (
+            <button
               key={squad.id}
-              className={`${squad.cssClass} rounded-xl p-3.5 shadow-xs border border-black/10 flex flex-col justify-between min-h-[88px]`}
+              type="button"
+              aria-pressed={idx === activeSquadIdx}
+              onClick={() => setActiveSquadIdx(idx)}
+              className={`${squad.cssClass} text-left rounded-xl p-3.5 shadow-xs border border-black/10 flex flex-col justify-between min-h-[88px] transition-transform ${
+                idx === activeSquadIdx ? 'ring-2 ring-offset-2 ring-[#172554] scale-[1.01]' : 'opacity-90 hover:opacity-100'
+              }`}
             >
               <span className="font-athletic text-lg font-black leading-tight">
-                {squad.name}
+                {lang === 'es' ? squad.nameEs : squad.name}
               </span>
               <span className="text-xs font-semibold opacity-90 mt-1">
                 2-Min 5-Man Shift
               </span>
-            </div>
+            </button>
           ))}
         </div>
 
-        {/* Interactive #1-#5 Position Selector */}
-        <div className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3">
+        {/* Interactive #1-#5 Half-Court Spacer Diagram + Selector */}
+        <div className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-athletic text-lg font-black text-[#172554]">
               Know Your Spot (#1–#5) Inside Any 5-Man Unit
             </h2>
             <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Tap a position
+              Tap a spot on the court or buttons below
             </span>
           </div>
 
-          <div
-            role="group"
-            aria-label="Select basketball unit position 1 through 5"
-            className="grid grid-cols-5 gap-2"
-          >
-            {UNIT_POSITIONS.map((pos, idx) => {
-              const selected = idx === activePosIdx;
-              return (
-                <button
-                  key={pos.num}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setActivePosIdx(idx)}
-                  className={`min-h-[48px] rounded-xl font-athletic font-black text-base sm:text-lg border transition-colors ${
-                    selected
-                      ? 'bg-[#172554] text-white border-[#172554] shadow-xs'
-                      : 'bg-white text-slate-900 border-slate-300 hover:bg-blue-50'
-                  }`}
-                >
-                  {pos.num}
-                </button>
-              );
-            })}
-          </div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            {/* Inline SVG 5-Out Half-Court Spacer Diagram */}
+            <div className="md:col-span-5">
+              <svg
+                viewBox="0 0 320 205"
+                role="img"
+                aria-label="Interactive 5-Out half-court spacing diagram for positions 1 through 5"
+                className="w-full h-auto rounded-xl border-2 border-[#172554] bg-[#fef3c7]"
+              >
+                {/* Court lines */}
+                <rect x="6" y="6" width="308" height="193" fill="#fef3c7" stroke="#172554" strokeWidth="2.5" />
+                {/* Paint / Key */}
+                <rect x="112" y="6" width="96" height="92" fill="#dbeafe" stroke="#172554" strokeWidth="2" />
+                {/* Free-throw circle */}
+                <circle cx="160" cy="98" r="28" fill="none" stroke="#172554" strokeWidth="2" strokeDasharray="4 4" />
+                {/* 3-Point Arc */}
+                <path
+                  d="M 28 6 L 28 68 A 132 118 0 0 0 292 68 L 292 6"
+                  fill="none"
+                  stroke="#172554"
+                  strokeWidth="2.2"
+                />
+                {/* Backboard & Rim */}
+                <line x1="138" y1="18" x2="182" y2="18" stroke="#172554" strokeWidth="3.5" />
+                <circle cx="160" cy="28" r="7" fill="none" stroke="#d97706" strokeWidth="3" />
 
-          <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-athletic text-lg font-black text-[#172554]">
-                {activePosition.num} · {activePosition.title}
-              </h3>
-              <span className="rounded-md bg-amber-100 border border-amber-300 px-2.5 py-1 text-xs font-extrabold text-amber-950">
-                Callout: {activePosition.callout}
-              </span>
+                {/* Spacing connectors */}
+                <polyline
+                  points="46,46 54,118 160,168 266,118 274,46"
+                  fill="none"
+                  stroke="#1e3a8a"
+                  strokeWidth="1.5"
+                  strokeDasharray="5 5"
+                  opacity="0.55"
+                />
+
+                {/* Clickable #1–#5 Player Nodes */}
+                {UNIT_POSITIONS.map((pos, idx) => {
+                  const selected = idx === activePosIdx;
+                  const fillColor = selected ? activeSquad.hex : '#ffffff';
+                  const textColor = selected
+                    ? activeSquad.id === 'yellow'
+                      ? '#0f172a'
+                      : '#ffffff'
+                    : '#172554';
+
+                  return (
+                    <g
+                      key={pos.num}
+                      onClick={() => setActivePosIdx(idx)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      {selected && (
+                        <circle
+                          cx={pos.courtX}
+                          cy={pos.courtY}
+                          r="22"
+                          fill="none"
+                          stroke="#172554"
+                          strokeWidth="2.5"
+                          strokeDasharray="3 3"
+                        />
+                      )}
+                      <circle
+                        cx={pos.courtX}
+                        cy={pos.courtY}
+                        r="16"
+                        fill={fillColor}
+                        stroke="#172554"
+                        strokeWidth="2.5"
+                      />
+                      <text
+                        x={pos.courtX}
+                        y={pos.courtY + 5}
+                        textAnchor="middle"
+                        fontSize="12"
+                        fontWeight="900"
+                        fill={textColor}
+                      >
+                        {pos.num}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
             </div>
-            <p className="text-sm sm:text-base text-slate-800">
-              <strong className="text-[#1e3a8a]">Offense:</strong> {activePosition.offense}
-            </p>
-            <p className="text-sm sm:text-base text-slate-800">
-              <strong className="text-[#1e3a8a]">Defense:</strong> {activePosition.defense}
-            </p>
+
+            {/* Position Buttons & Role Details */}
+            <div className="md:col-span-7 space-y-3">
+              <div
+                role="group"
+                aria-label="Select basketball unit position 1 through 5"
+                className="grid grid-cols-5 gap-2"
+              >
+                {UNIT_POSITIONS.map((pos, idx) => {
+                  const selected = idx === activePosIdx;
+                  return (
+                    <button
+                      key={pos.num}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setActivePosIdx(idx)}
+                      className={`min-h-[48px] rounded-xl font-athletic font-black text-base sm:text-lg border transition-colors ${
+                        selected
+                          ? 'bg-[#172554] text-white border-[#172554] shadow-xs'
+                          : 'bg-white text-slate-900 border-slate-300 hover:bg-blue-50'
+                      }`}
+                    >
+                      {pos.num}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-athletic text-lg font-black text-[#172554]">
+                    {activePosition.num} · {activePosition.title}
+                  </h3>
+                  <span className="rounded-md bg-amber-100 border border-amber-300 px-2.5 py-1 text-xs font-extrabold text-amber-950">
+                    Callout: {activePosition.callout}
+                  </span>
+                </div>
+                <p className="text-sm sm:text-base text-slate-800">
+                  <strong className="text-[#1e3a8a]">Offense:</strong> {activePosition.offense}
+                </p>
+                <p className="text-sm sm:text-base text-slate-800">
+                  <strong className="text-[#1e3a8a]">Defense:</strong> {activePosition.defense}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -206,7 +305,9 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
               Room C105 Academic &amp; Behavior Standard
             </span>
             <h2 className="font-athletic text-2xl font-black text-[#172554] mt-1.5">
-              Weekly Room C105 Eligibility Form
+              {lang === 'es'
+                ? 'Hoja Semanal de Elegibilidad (Salón C105)'
+                : 'Weekly Room C105 Eligibility Form'}
             </h2>
             <p className="text-sm sm:text-base text-slate-700 mt-1">
               Maintain a <strong>C or above</strong> in every class with satisfactory behavior. A failing grade or behavior flag triggers <strong>1 week of non-playing probation</strong> (practice allowed; unresolved after 1 week = removed from roster).
@@ -219,7 +320,9 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             className="shrink-0 inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-xs transition-colors"
           >
             <Printer className="w-5 h-5 shrink-0" aria-hidden="true" />
-            Print This Week’s Eligibility Form
+            {lang === 'es'
+              ? 'Imprimir Hoja de Esta Semana'
+              : 'Print This Week’s Eligibility Form'}
           </button>
         </div>
 
@@ -232,24 +335,24 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
               </p>
               <p className="font-athletic text-lg sm:text-xl font-black text-[#172554] flex items-center gap-2 mt-0.5">
                 <Calendar className="w-5 h-5 text-[#1e3a8a] shrink-0" aria-hidden="true" />
-                {weekBounds.rangeEn}
+                {lang === 'es' ? weekBounds.rangeEs : weekBounds.rangeEn}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => onChangeWeekDate(getTodayIso())}
+                onClick={() => onChangeWeekDate(getPhoenixNow().isoDate)}
                 className="min-h-[44px] px-3.5 py-2 rounded-lg bg-white hover:bg-blue-50 text-[#172554] border border-slate-300 font-bold text-sm transition-colors"
               >
-                This Week
+                {lang === 'es' ? 'Esta Semana' : 'This Week'}
               </button>
               <button
                 type="button"
                 onClick={() => onChangeWeekDate(addDaysIso(weekBounds.mondayIso, 7))}
                 className="min-h-[44px] px-3.5 py-2 rounded-lg bg-white hover:bg-blue-50 text-[#172554] border border-slate-300 font-bold text-sm transition-colors"
               >
-                Next Week
+                {lang === 'es' ? 'Próxima Semana' : 'Next Week'}
               </button>
               <label className="inline-flex items-center gap-2 min-h-[44px] px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-semibold text-slate-800">
                 <span className="sr-only">Pick any date in the target school week</span>
@@ -266,7 +369,6 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </div>
           </div>
 
-          {/* Preview summary of what prints */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs sm:text-sm text-slate-800 pt-1">
             <div className="rounded-lg bg-white border border-slate-200 px-3 py-2">
               <strong>Includes:</strong> Student Name, Grade (6–8), 5-Color Squad, &amp; Jersey #
@@ -281,7 +383,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
         </div>
       </section>
 
-      {/* 4. 10 "COURT BRIGADE" STUDENT OPERATIONS ROLES */}
+      {/* 4. 10 "COURT BRIGADE" STUDENT OPERATIONS ROLES (FIXED items-start GRID!) */}
       <section aria-label="Court Brigade Student Operations Roles" className="space-y-4">
         <div className="rounded-2xl bg-[#172554] text-white p-5 sm:p-6">
           <div className="flex items-center gap-2 text-amber-300 mb-1">
@@ -341,8 +443,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
           </div>
         </div>
 
-        {/* Expandable Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Expandable Cards — items-start prevents stretching adjacent unexpanded card */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
           {filteredBrigade.map((role) => {
             const isOpen = expandedRole === role.num;
             const catLabel =
