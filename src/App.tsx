@@ -5,7 +5,6 @@ import {
   HeartHandshake,
   Languages,
   Printer,
-  Shield,
   Users,
 } from 'lucide-react';
 import {
@@ -192,10 +191,14 @@ export function App() {
               <button
                 type="button"
                 onClick={() => switchTab('today')}
-                className="flex items-center gap-2 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg pr-1 min-w-0"
+                className="flex items-center gap-2.5 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg pr-1 min-w-0"
               >
-                <span className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500 text-slate-950 font-athletic font-black text-lg shrink-0">
-                  <Shield className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+                <span className="inline-flex items-center justify-center w-10 h-11 rounded-xl bg-white border-2 border-amber-400 p-0.5 shadow-xs shrink-0 overflow-hidden">
+                  <img
+                    src={PROGRAM_INFO.mascotLogoUrl}
+                    alt="Monte Vista Blue Devils mascot"
+                    className="w-full h-full object-contain"
+                  />
                 </span>
                 <div className="leading-tight min-w-0">
                   <span className="block font-athletic font-black text-sm sm:text-base tracking-tight text-white truncate">
@@ -351,16 +354,25 @@ export function App() {
         {/* CLEAN BILINGUAL FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS */}
         <footer className="bg-white border-t border-slate-200 mt-8">
           <div className="max-w-5xl mx-auto px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-slate-700">
-            <div>
-              <p className="font-extrabold text-[#172554]">
-                {lang === 'es' ? PROGRAM_INFO.schoolEs : PROGRAM_INFO.school} ·{' '}
-                {PROGRAM_INFO.domain}
-              </p>
-              <p className="text-xs text-slate-600 mt-0.5">
-                {lang === 'es' ? PROGRAM_INFO.rulebookEditionEs : PROGRAM_INFO.rulebookEdition} ·
-                Coach {PROGRAM_INFO.headCoach} ({lang === 'es' ? 'Salón C105' : 'Room C105'}) ·{' '}
-                {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}
-              </p>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center justify-center w-10 h-12 rounded-xl bg-slate-50 border border-slate-300 p-1 shrink-0">
+                <img
+                  src={PROGRAM_INFO.mascotLogoUrl}
+                  alt="Monte Vista Blue Devils mascot"
+                  className="w-full h-full object-contain"
+                />
+              </span>
+              <div>
+                <p className="font-extrabold text-[#172554]">
+                  {lang === 'es' ? PROGRAM_INFO.schoolEs : PROGRAM_INFO.school} ·{' '}
+                  {PROGRAM_INFO.domain}
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {lang === 'es' ? PROGRAM_INFO.rulebookEditionEs : PROGRAM_INFO.rulebookEdition} ·
+                  Coach {PROGRAM_INFO.headCoach} ({lang === 'es' ? 'Salón C105' : 'Room C105'}) ·{' '}
+                  {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <button

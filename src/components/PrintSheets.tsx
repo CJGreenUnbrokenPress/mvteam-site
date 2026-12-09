@@ -47,12 +47,19 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
               marginBottom: '10px',
             }}
           >
-            <div>
-              <div style={{ fontSize: '14pt', fontWeight: 900, color: '#172554', lineHeight: 1.15 }}>
-                MONTE VISTA BLUE DEVILS — ROOM C105 WEEKLY ELIGIBILITY FORM
-              </div>
-              <div style={{ fontSize: '9.5pt', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
-                {PROGRAM_INFO.seasonTitle} · {PROGRAM_INFO.district} · Head Coach {PROGRAM_INFO.headCoach} ({PROGRAM_INFO.coachEmail})
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <img
+                src={PROGRAM_INFO.mascotLogoUrl}
+                alt="Monte Vista Blue Devils mascot"
+                style={{ width: '38px', height: '48px', objectFit: 'contain' }}
+              />
+              <div>
+                <div style={{ fontSize: '14pt', fontWeight: 900, color: '#172554', lineHeight: 1.15 }}>
+                  MONTE VISTA BLUE DEVILS — ROOM C105 WEEKLY ELIGIBILITY FORM
+                </div>
+                <div style={{ fontSize: '9.5pt', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
+                  {PROGRAM_INFO.seasonTitle} · {PROGRAM_INFO.district} · Head Coach {PROGRAM_INFO.headCoach} ({PROGRAM_INFO.coachEmail})
+                </div>
               </div>
             </div>
             <div
@@ -181,14 +188,21 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
               alignItems: 'baseline',
             }}
           >
-            <div>
-              <div style={{ fontSize: '14pt', fontWeight: 900, color: '#172554', lineHeight: 1.15 }}>
-                {parentLang === 'en'
-                  ? 'MONTE VISTA BLUE DEVILS — 1-PAGE CSD FAMILY RULES GUIDE'
-                  : 'MONTE VISTA BLUE DEVILS — GUÍA FAMILIAR OFICIAL CSD (1 PÁGINA)'}
-              </div>
-              <div style={{ fontSize: '9.5pt', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
-                {PROGRAM_INFO.seasonTitle} · {PROGRAM_INFO.district} · {PROGRAM_INFO.schoolAddress}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <img
+                src={PROGRAM_INFO.mascotLogoUrl}
+                alt="Monte Vista Blue Devils mascot"
+                style={{ width: '34px', height: '44px', objectFit: 'contain' }}
+              />
+              <div>
+                <div style={{ fontSize: '14pt', fontWeight: 900, color: '#172554', lineHeight: 1.15 }}>
+                  {parentLang === 'en'
+                    ? 'MONTE VISTA BLUE DEVILS — 1-PAGE CSD FAMILY RULES GUIDE'
+                    : 'MONTE VISTA BLUE DEVILS — GUÍA FAMILIAR OFICIAL CSD (1 PÁGINA)'}
+                </div>
+                <div style={{ fontSize: '9.5pt', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
+                  {PROGRAM_INFO.seasonTitle} · {PROGRAM_INFO.district} · {PROGRAM_INFO.schoolAddress}
+                </div>
               </div>
             </div>
             <div style={{ fontSize: '9pt', fontWeight: 800, color: '#172554' }}>

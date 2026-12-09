@@ -425,12 +425,23 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
             </span>
           </div>
 
-          <h1 className="font-athletic text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight">
-            {lang === 'es' ? PROGRAM_INFO.schoolEs : PROGRAM_INFO.school}
-          </h1>
-          <p className="mt-1 text-base sm:text-lg font-bold text-amber-300">
-            {lang === 'es' ? PROGRAM_INFO.seasonTitleEs : PROGRAM_INFO.seasonTitle}
-          </p>
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-20 sm:w-[72px] sm:h-[88px] rounded-2xl bg-white border-2 border-amber-400 p-1.5 shadow-md shrink-0 flex items-center justify-center">
+              <img
+                src={PROGRAM_INFO.mascotLogoUrl}
+                alt="Monte Vista Elementary School Blue Devils mascot"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-athletic text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight">
+                {lang === 'es' ? PROGRAM_INFO.schoolEs : PROGRAM_INFO.school}
+              </h1>
+              <p className="mt-1 text-base sm:text-lg font-bold text-amber-300">
+                {lang === 'es' ? PROGRAM_INFO.seasonTitleEs : PROGRAM_INFO.seasonTitle}
+              </p>
+            </div>
+          </div>
 
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
             <div className="rounded-xl bg-white/10 border border-white/15 p-3.5 space-y-1.5">

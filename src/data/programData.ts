@@ -146,6 +146,7 @@ export const DEFAULT_PUBLIC_STATE: PublicProgramState = {
    ============================================================================ */
 export const PROGRAM_INFO = {
   domain: 'mvteam.win',
+  mascotLogoUrl: '/assets/aistudio/Screenshot_blue_devil_dd19c2ac.png',
   school: 'Monte Vista Elementary School Blue Devils',
   schoolEs: 'Escuela Primaria Monte Vista Blue Devils',
   seasonTitle: '2026–27 Boys Basketball (Grades 6–8)',
