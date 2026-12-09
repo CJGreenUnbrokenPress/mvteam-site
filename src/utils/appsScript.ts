@@ -4,6 +4,9 @@ import {
   APPS_SCRIPT_CONFIG,
   DEFAULT_ALBUM_SETTINGS,
   DEFAULT_APPS_SCRIPT_URL,
+  DEFAULT_BOYS_SLICE,
+  DEFAULT_GIRLS_ALBUM_SETTINGS,
+  DEFAULT_GIRLS_SLICE,
   DEFAULT_PUBLIC_STATE,
   Game1DateOption,
   GameScore,
@@ -13,18 +16,23 @@ import {
   PhotoSize,
   PhotoVisibility,
   PublicProgramState,
+  ScheduleTeam,
   TeamPhoto,
+  TeamProgramSlice,
 } from '../data/programData';
 import { getPhoenixNow, safeGetStorage, safeSetStorage } from './helpers';
 
-const PUBLIC_STATE_CACHE_KEY = 'mv_public_state_v3';
-const FAMILY_PHOTOS_CACHE_KEY = 'mv_family_photos_v3';
+const PUBLIC_STATE_CACHE_KEY = 'mv_public_state_v4';
+const FAMILY_PHOTOS_CACHE_PREFIX = 'mv_family_photos_v4_';
 const CUSTOM_ENDPOINT_KEY = 'mv_apps_script_url_v1';
 const VALID_APPS_SCRIPT_PREFIX = 'https://script.google.com/macros/s/';
 
 function isValidAppsScriptUrl(url: string): boolean {
   const trimmed = url.trim();
-  return trimmed.startsWith(VALID_APPS_SCRIPT_PREFIX) && trimmed.length > VALID_APPS_SCRIPT_PREFIX.length + 10;
+  return (
+    trimmed.startsWith(VALID_APPS_SCRIPT_PREFIX) &&
+    trimmed.length > VALID_APPS_SCRIPT_PREFIX.length + 10
+  );
 }
 
 /**
@@ -40,7 +48,6 @@ export function getAppsScriptUrl(): string {
   const fallback = isValidAppsScriptUrl(APPS_SCRIPT_CONFIG.webAppUrl)
     ? APPS_SCRIPT_CONFIG.webAppUrl
     : DEFAULT_APPS_SCRIPT_URL;
-  // Auto-overwrite bad/empty localStorage values with the live production endpoint
   if (stored !== fallback) {
     safeSetStorage(CUSTOM_ENDPOINT_KEY, fallback);
   }
@@ -76,8 +83,7 @@ export function normalizePhoto(item: unknown, fallbackIndex = 0): TeamPhoto | nu
   const tier: PhotoVisibility = rawTier === 'family' ? 'family' : 'public';
 
   const rawSize = p.size;
-  const size: PhotoSize =
-    rawSize === 'hero' || rawSize === 'wide' ? rawSize : 'normal';
+  const size: PhotoSize = rawSize === 'hero' || rawSize === 'wide' ? rawSize : 'normal';
 
   const rawFrame = p.frameStyle;
   const frameStyle: PhotoFrameStyle =
@@ -90,7 +96,9 @@ export function normalizePhoto(item: unknown, fallbackIndex = 0): TeamPhoto | nu
   const sortOrder =
     typeof p.sortOrder === 'number' && Number.isFinite(p.sortOrder)
       ? p.sortOrder
-      : typeof p.sortOrder === 'string' && p.sortOrder.trim() !== '' && Number.isFinite(Number(p.sortOrder))
+      : typeof p.sortOrder === 'string' &&
+          p.sortOrder.trim() !== '' &&
+          Number.isFinite(Number(p.sortOrder))
         ? Number(p.sortOrder)
         : fallbackIndex;
 
@@ -99,7 +107,8 @@ export function normalizePhoto(item: unknown, fallbackIndex = 0): TeamPhoto | nu
     fileId: rawFileId,
     driveFileId: rawFileId,
     caption: String(p.caption || 'Practice Highlight'),
-    captionEs: typeof p.captionEs === 'string' && p.captionEs.trim() ? p.captionEs.trim() : undefined,
+    captionEs:
+      typeof p.captionEs === 'string' && p.captionEs.trim() ? p.captionEs.trim() : undefined,
     date,
     dateIso: date,
     chapter:
@@ -122,23 +131,100 @@ export function sortPhotosByOrder(photos: TeamPhoto[]): TeamPhoto[] {
   });
 }
 
-function normalizeAlbumSettings(raw: unknown): AlbumSettings {
-  if (!raw || typeof raw !== 'object') return DEFAULT_ALBUM_SETTINGS;
+function normalizeAlbumSettings(
+  raw: unknown,
+  fallback: AlbumSettings = DEFAULT_ALBUM_SETTINGS
+): AlbumSettings {
+  if (!raw || typeof raw !== 'object') return fallback;
   const r = raw as Record<string, unknown>;
   const layout: AlbumLayout =
     r.layout === 'mosaic' || r.layout === 'grid' || r.layout === 'photobook'
       ? r.layout
-      : DEFAULT_ALBUM_SETTINGS.layout;
+      : fallback.layout;
   return {
     layout,
-    title:
-      typeof r.title === 'string' && r.title.trim()
-        ? r.title.trim()
-        : DEFAULT_ALBUM_SETTINGS.title,
+    title: typeof r.title === 'string' && r.title.trim() ? r.title.trim() : fallback.title,
     subtitle:
-      typeof r.subtitle === 'string' && r.subtitle.trim()
-        ? r.subtitle.trim()
-        : DEFAULT_ALBUM_SETTINGS.subtitle,
+      typeof r.subtitle === 'string' && r.subtitle.trim() ? r.subtitle.trim() : fallback.subtitle,
+  };
+}
+
+function normalizeAnnouncement(raw: unknown): LiveAnnouncement | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rawAnn = raw as Partial<LiveAnnouncement>;
+  if (!rawAnn.textEn) return null;
+  const tone =
+    rawAnn.tone === 'urgent' || rawAnn.tone === 'important' ? rawAnn.tone : 'info';
+  return {
+    id: String(rawAnn.id || 'alert'),
+    textEn: String(rawAnn.textEn),
+    textEs: rawAnn.textEs ? String(rawAnn.textEs) : undefined,
+    tone,
+    expiresIso: rawAnn.expiresIso ? String(rawAnn.expiresIso) : undefined,
+    updatedAt: rawAnn.updatedAt ? String(rawAnn.updatedAt) : undefined,
+  };
+}
+
+function normalizeScores(raw: unknown): Record<string, GameScore> {
+  const scores: Record<string, GameScore> = {};
+  if (!raw || typeof raw !== 'object') return scores;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const sc = v as Partial<GameScore> | null;
+    if (
+      sc &&
+      typeof sc === 'object' &&
+      typeof sc.mvScore === 'number' &&
+      typeof sc.oppScore === 'number' &&
+      Number.isFinite(sc.mvScore) &&
+      Number.isFinite(sc.oppScore)
+    ) {
+      scores[k] = { mvScore: sc.mvScore, oppScore: sc.oppScore };
+    }
+  }
+  return scores;
+}
+
+function normalizeTeamSlice(
+  raw: unknown,
+  team: ScheduleTeam,
+  rootFallback?: Record<string, unknown>
+): TeamProgramSlice {
+  const fallbackAlbum =
+    team === 'girls' ? DEFAULT_GIRLS_ALBUM_SETTINGS : DEFAULT_ALBUM_SETTINGS;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Record<string, unknown>)
+      : rootFallback ?? null;
+  if (!src) {
+    return team === 'girls' ? DEFAULT_GIRLS_SLICE : DEFAULT_BOYS_SLICE;
+  }
+
+  const rawPhotos = Array.isArray(src.publicPhotos)
+    ? src.publicPhotos
+    : Array.isArray(src.photos)
+      ? src.photos
+      : [];
+  const publicPhotos = sortPhotosByOrder(
+    rawPhotos
+      .map((item, idx) => normalizePhoto(item, idx))
+      .filter((p): p is TeamPhoto => Boolean(p) && p!.tier === 'public')
+  );
+
+  const sharedUrl =
+    typeof src.sharedDriveFolderUrl === 'string' && src.sharedDriveFolderUrl.trim()
+      ? src.sharedDriveFolderUrl.trim()
+      : rootFallback &&
+          typeof rootFallback.sharedDriveFolderUrl === 'string' &&
+          rootFallback.sharedDriveFolderUrl.trim()
+        ? rootFallback.sharedDriveFolderUrl.trim()
+        : APPS_SCRIPT_CONFIG.defaultSharedDriveFolderUrl;
+
+  return {
+    announcement: normalizeAnnouncement(src.announcement),
+    scores: normalizeScores(src.scores),
+    publicPhotos,
+    albumSettings: normalizeAlbumSettings(src.albumSettings, fallbackAlbum),
+    sharedDriveFolderUrl: sharedUrl,
   };
 }
 
@@ -152,60 +238,25 @@ function normalizePublicState(
     r.game1Date === '2027-01-07' ? '2027-01-07' : '2027-01-05';
   const game1Confirmed = Boolean(r.game1Confirmed);
 
-  let announcement: LiveAnnouncement | null = null;
-  const rawAnn = r.announcement as Partial<LiveAnnouncement> | undefined;
-  if (rawAnn && typeof rawAnn === 'object' && rawAnn.textEn) {
-    const tone =
-      rawAnn.tone === 'urgent' || rawAnn.tone === 'important' ? rawAnn.tone : 'info';
-    announcement = {
-      id: String(rawAnn.id || 'alert'),
-      textEn: String(rawAnn.textEn),
-      textEs: rawAnn.textEs ? String(rawAnn.textEs) : undefined,
-      tone,
-      expiresIso: rawAnn.expiresIso ? String(rawAnn.expiresIso) : undefined,
-      updatedAt: rawAnn.updatedAt ? String(rawAnn.updatedAt) : undefined,
-    };
-  }
+  const rawTeams =
+    r.teams && typeof r.teams === 'object' ? (r.teams as Record<string, unknown>) : null;
 
-  const scores: Record<string, GameScore> = {};
-  if (r.scores && typeof r.scores === 'object') {
-    for (const [k, v] of Object.entries(r.scores as Record<string, unknown>)) {
-      const sc = v as Partial<GameScore> | null;
-      if (
-        sc &&
-        typeof sc === 'object' &&
-        typeof sc.mvScore === 'number' &&
-        typeof sc.oppScore === 'number' &&
-        Number.isFinite(sc.mvScore) &&
-        Number.isFinite(sc.oppScore)
-      ) {
-        scores[k] = { mvScore: sc.mvScore, oppScore: sc.oppScore };
-      }
-    }
-  }
-
-  const rawPhotos = Array.isArray(r.publicPhotos)
-    ? r.publicPhotos
-    : Array.isArray(r.photos)
-      ? r.photos
-      : [];
-  const publicPhotos = sortPhotosByOrder(
-    rawPhotos
-      .map((item, idx) => normalizePhoto(item, idx))
-      .filter((p): p is TeamPhoto => Boolean(p) && p!.tier === 'public')
-  );
+  const boysSlice = normalizeTeamSlice(rawTeams?.boys, 'boys', r);
+  const girlsSlice = normalizeTeamSlice(rawTeams?.girls, 'girls');
 
   return {
-    announcement,
+    announcement: boysSlice.announcement,
     game1Date,
     game1Confirmed,
-    scores,
-    publicPhotos,
-    albumSettings: normalizeAlbumSettings(r.albumSettings),
+    scores: boysSlice.scores,
+    publicPhotos: boysSlice.publicPhotos,
+    albumSettings: boysSlice.albumSettings,
     sharedDriveFolderUrl:
-      typeof r.sharedDriveFolderUrl === 'string' && r.sharedDriveFolderUrl.trim()
-        ? r.sharedDriveFolderUrl.trim()
-        : APPS_SCRIPT_CONFIG.defaultSharedDriveFolderUrl,
+      boysSlice.sharedDriveFolderUrl || APPS_SCRIPT_CONFIG.defaultSharedDriveFolderUrl,
+    teams: {
+      boys: boysSlice,
+      girls: girlsSlice,
+    },
     updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : undefined,
   };
 }
@@ -224,8 +275,8 @@ export function saveCachedPublicState(state: PublicProgramState): void {
   safeSetStorage(PUBLIC_STATE_CACHE_KEY, JSON.stringify(state));
 }
 
-export function loadCachedFamilyPhotos(): TeamPhoto[] {
-  const raw = safeGetStorage(FAMILY_PHOTOS_CACHE_KEY, '[]');
+export function loadCachedFamilyPhotos(team: ScheduleTeam = 'boys'): TeamPhoto[] {
+  const raw = safeGetStorage(`${FAMILY_PHOTOS_CACHE_PREFIX}${team}`, '[]');
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -239,12 +290,15 @@ export function loadCachedFamilyPhotos(): TeamPhoto[] {
   }
 }
 
-export function saveCachedFamilyPhotos(photos: TeamPhoto[]): void {
-  safeSetStorage(FAMILY_PHOTOS_CACHE_KEY, JSON.stringify(photos));
+export function saveCachedFamilyPhotos(
+  photos: TeamPhoto[],
+  team: ScheduleTeam = 'boys'
+): void {
+  safeSetStorage(`${FAMILY_PHOTOS_CACHE_PREFIX}${team}`, JSON.stringify(photos));
 }
 
 /**
- * Fetch live public_state from Google Apps Script.
+ * Fetch live public_state (including teams.boys and teams.girls) from Google Apps Script.
  * Gracefully falls back to localStorage / defaults if offline or blocked.
  */
 export async function fetchPublicState(): Promise<{
@@ -274,10 +328,109 @@ export async function fetchPublicState(): Promise<{
   }
 }
 
+export interface VerifyCoachPinResult {
+  ok: boolean;
+  coachRole?: ScheduleTeam;
+  coachName?: string;
+  error?: string;
+  syncedFromCloud: boolean;
+}
+
 /**
- * Fetch family-tier (and/or all) photos unlocked by a 4-digit Family PIN or Coach PIN.
+ * Verify Coach PIN via Apps Script (?action=verify_pin&pin=...) and return coachRole ('boys' | 'girls').
+ * Supports offline fallback for C105 (Boys) and MVG27 (Girls) if network is temporarily unreachable.
  */
-export async function fetchFamilyPhotos(familyPin: string): Promise<{
+export async function verifyCoachPin(pin: string): Promise<VerifyCoachPinResult> {
+  const cleaned = pin.trim();
+  if (cleaned.length < 4) {
+    return {
+      ok: false,
+      error: 'Enter your Coach PIN (at least 4 characters).',
+      syncedFromCloud: false,
+    };
+  }
+
+  const url = getAppsScriptUrl();
+  try {
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(
+      `${url}${sep}action=verify_pin&pin=${encodeURIComponent(cleaned)}`,
+      {
+        method: 'GET',
+        redirect: 'follow',
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as {
+      ok?: boolean;
+      coachRole?: string;
+      role?: string;
+      team?: string;
+      coachName?: string;
+      error?: string;
+    };
+
+    if (data.ok === false) {
+      return {
+        ok: false,
+        error: data.error || 'Invalid Coach PIN. Please check your PIN and try again.',
+        syncedFromCloud: true,
+      };
+    }
+
+    const rawRole = String(data.coachRole || data.role || data.team || '').toLowerCase();
+    const coachRole: ScheduleTeam =
+      rawRole === 'girls' || (!rawRole && cleaned.toUpperCase() === 'MVG27')
+        ? 'girls'
+        : 'boys';
+    const coachName =
+      typeof data.coachName === 'string' && data.coachName.trim()
+        ? data.coachName.trim()
+        : coachRole === 'girls'
+          ? 'Ms. Savana Hoover'
+          : 'Mr. Cameron Green';
+
+    return {
+      ok: true,
+      coachRole,
+      coachName,
+      syncedFromCloud: true,
+    };
+  } catch {
+    // Graceful offline fallback for known team coach PINs
+    const upper = cleaned.toUpperCase();
+    if (upper === 'MVG27') {
+      return {
+        ok: true,
+        coachRole: 'girls',
+        coachName: 'Ms. Savana Hoover',
+        syncedFromCloud: false,
+      };
+    }
+    if (upper === 'C105') {
+      return {
+        ok: true,
+        coachRole: 'boys',
+        coachName: 'Mr. Cameron Green',
+        syncedFromCloud: false,
+      };
+    }
+    return {
+      ok: false,
+      error: 'Could not verify Coach PIN right now. Check your internet connection and try again.',
+      syncedFromCloud: false,
+    };
+  }
+}
+
+/**
+ * Fetch family-tier (and/or all) photos unlocked by a 4-digit Family PIN or Coach PIN, scoped to team.
+ */
+export async function fetchFamilyPhotos(
+  familyPin: string,
+  team: ScheduleTeam = 'boys'
+): Promise<{
   ok: boolean;
   photos: TeamPhoto[];
   sharedDriveFolderUrl?: string;
@@ -293,7 +446,7 @@ export async function fetchFamilyPhotos(familyPin: string): Promise<{
   try {
     const sep = url.includes('?') ? '&' : '?';
     const res = await fetch(
-      `${url}${sep}action=family_photos&familyPin=${encodeURIComponent(cleanedPin)}&pin=${encodeURIComponent(cleanedPin)}`,
+      `${url}${sep}action=family_photos&team=${encodeURIComponent(team)}&familyPin=${encodeURIComponent(cleanedPin)}&pin=${encodeURIComponent(cleanedPin)}`,
       { method: 'GET', redirect: 'follow', cache: 'no-store' }
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -323,7 +476,7 @@ export async function fetchFamilyPhotos(familyPin: string): Promise<{
         .filter((p): p is TeamPhoto => Boolean(p))
     );
     const familyOnly = valid.filter((p) => p.tier === 'family');
-    saveCachedFamilyPhotos(familyOnly.length > 0 ? familyOnly : valid);
+    saveCachedFamilyPhotos(familyOnly.length > 0 ? familyOnly : valid, team);
     return {
       ok: true,
       photos: valid,
@@ -331,7 +484,7 @@ export async function fetchFamilyPhotos(familyPin: string): Promise<{
       fromCloud: true,
     };
   } catch (err) {
-    const localPhotos = loadCachedFamilyPhotos();
+    const localPhotos = loadCachedFamilyPhotos(team);
     const detail = err instanceof Error ? err.message : 'Network error';
     return {
       ok: localPhotos.length > 0,
@@ -346,11 +499,12 @@ export async function fetchFamilyPhotos(familyPin: string): Promise<{
 }
 
 /**
- * Fetch ALL photos (public + family) for Coach Photo Book Studio.
+ * Fetch ALL photos (public + family) for Coach Photo Book Studio, scoped to team.
  */
 export async function fetchAllCoachPhotos(
   coachPin: string,
-  currentPublicPhotos: TeamPhoto[]
+  currentPublicPhotos: TeamPhoto[],
+  team: ScheduleTeam = 'boys'
 ): Promise<{
   ok: boolean;
   photos: TeamPhoto[];
@@ -358,7 +512,7 @@ export async function fetchAllCoachPhotos(
 }> {
   const map = new Map<string, TeamPhoto>();
   for (const p of currentPublicPhotos) map.set(p.id, p);
-  for (const p of loadCachedFamilyPhotos()) map.set(p.id, p);
+  for (const p of loadCachedFamilyPhotos(team)) map.set(p.id, p);
 
   const url = getAppsScriptUrl();
   try {
@@ -370,15 +524,17 @@ export async function fetchAllCoachPhotos(
         cache: 'no-store',
       }).catch(() => null),
       fetch(
-        `${url}${sep}action=family_photos&familyPin=${encodeURIComponent(coachPin.trim())}&pin=${encodeURIComponent(coachPin.trim())}`,
+        `${url}${sep}action=family_photos&team=${encodeURIComponent(team)}&familyPin=${encodeURIComponent(coachPin.trim())}&pin=${encodeURIComponent(coachPin.trim())}`,
         { method: 'GET', redirect: 'follow', cache: 'no-store' }
       ).catch(() => null),
     ]);
 
     if (pubRes && pubRes.ok) {
-      const pubData = (await pubRes.json()) as { state?: Record<string, unknown> } & Record<string, unknown>;
+      const pubData = (await pubRes.json()) as {
+        state?: Record<string, unknown>;
+      } & Record<string, unknown>;
       const normalized = normalizePublicState(pubData.state ?? pubData);
-      for (const p of normalized.publicPhotos) map.set(p.id, p);
+      for (const p of normalized.teams[team].publicPhotos) map.set(p.id, p);
     }
 
     if (famRes && famRes.ok) {
@@ -398,7 +554,10 @@ export async function fetchAllCoachPhotos(
           .map((item, idx) => normalizePhoto(item, idx))
           .filter((p): p is TeamPhoto => Boolean(p));
         for (const p of normalizedFam) map.set(p.id, p);
-        saveCachedFamilyPhotos(normalizedFam.filter((p) => p.tier === 'family'));
+        saveCachedFamilyPhotos(
+          normalizedFam.filter((p) => p.tier === 'family'),
+          team
+        );
       }
     }
 
@@ -468,12 +627,14 @@ async function postToAppsScript<T extends Record<string, unknown>>(
 
 export async function publishAnnouncementToCloud(
   coachPin: string,
-  announcement: LiveAnnouncement | null
+  announcement: LiveAnnouncement | null,
+  team: ScheduleTeam = 'boys'
 ) {
   return postToAppsScript<{ state?: Partial<PublicProgramState> }>({
     action: 'set_announcement',
     pin: coachPin,
     coachPin,
+    team,
     announcement,
   });
 }
@@ -481,12 +642,14 @@ export async function publishAnnouncementToCloud(
 export async function publishGameScoreToCloud(
   coachPin: string,
   gameId: string,
-  score: GameScore | null
+  score: GameScore | null,
+  team: ScheduleTeam = 'boys'
 ) {
   return postToAppsScript<{ state?: Partial<PublicProgramState> }>({
     action: 'set_game_score',
     pin: coachPin,
     coachPin,
+    team,
     gameId,
     mvScore: score ? score.mvScore : null,
     oppScore: score ? score.oppScore : null,
@@ -509,12 +672,14 @@ export async function publishGame1DateToCloud(
 
 export async function publishAlbumSettingsToCloud(
   coachPin: string,
-  albumSettings: AlbumSettings
+  albumSettings: AlbumSettings,
+  team: ScheduleTeam = 'boys'
 ) {
   return postToAppsScript<{ albumSettings?: AlbumSettings; state?: Partial<PublicProgramState> }>({
     action: 'set_album_settings',
     pin: coachPin,
     coachPin,
+    team,
     albumSettings,
     layout: albumSettings.layout,
     title: albumSettings.title,
@@ -524,6 +689,7 @@ export async function publishAlbumSettingsToCloud(
 
 export async function uploadPhotoToCloud(params: {
   coachPin: string;
+  team?: ScheduleTeam;
   caption: string;
   captionEs?: string;
   date: string;
@@ -541,6 +707,7 @@ export async function uploadPhotoToCloud(params: {
     action: 'upload_photo',
     pin: params.coachPin,
     coachPin: params.coachPin,
+    team: params.team || 'boys',
     caption: params.caption,
     captionEs: params.captionEs,
     date: params.date,
@@ -561,6 +728,7 @@ export async function uploadPhotoToCloud(params: {
 
 export async function updatePhotoInCloud(params: {
   coachPin: string;
+  team?: ScheduleTeam;
   id: string;
   caption: string;
   captionEs?: string;
@@ -575,6 +743,7 @@ export async function updatePhotoInCloud(params: {
     action: 'update_photo',
     pin: params.coachPin,
     coachPin: params.coachPin,
+    team: params.team || 'boys',
     id: params.id,
     caption: params.caption,
     captionEs: params.captionEs,
@@ -589,17 +758,23 @@ export async function updatePhotoInCloud(params: {
   });
 }
 
-export async function reorderPhotosInCloud(coachPin: string, orderedIds: string[]) {
+export async function reorderPhotosInCloud(
+  coachPin: string,
+  orderedIds: string[],
+  team: ScheduleTeam = 'boys'
+) {
   return postToAppsScript<{ ok?: boolean }>({
     action: 'reorder_photos',
     pin: coachPin,
     coachPin,
+    team,
     orderedIds,
   });
 }
 
 export async function deletePhotoInCloud(params: {
   coachPin: string;
+  team?: ScheduleTeam;
   id: string;
   fileId: string;
   trashDriveFile?: boolean;
@@ -608,6 +783,7 @@ export async function deletePhotoInCloud(params: {
     action: 'delete_photo',
     pin: params.coachPin,
     coachPin: params.coachPin,
+    team: params.team || 'boys',
     id: params.id,
     fileId: params.fileId,
     driveFileId: params.fileId,
@@ -648,4 +824,3 @@ export async function submitMediaPreferenceToCloud(params: MediaPreferencePayloa
         }),
   });
 }
-

@@ -31,8 +31,11 @@ import {
   Game1DateOption,
   GameScore,
   LiveAnnouncement,
+  PROGRAM_INFO,
   PublicProgramState,
   ScheduleGame,
+  ScheduleTeam,
+  updateTeamSlice,
 } from '../data/programData';
 import {
   safeGetStorage,
@@ -45,6 +48,7 @@ import {
   publishGameScoreToCloud,
   resetAppsScriptUrlToDefault,
   setCustomAppsScriptUrl,
+  verifyCoachPin,
 } from '../utils/appsScript';
 import { PhotoBookStudio } from './PhotoBookStudio';
 
@@ -56,12 +60,28 @@ interface PeriodFouls {
 }
 
 interface CoachToolkitTabProps {
+  activeTeam: ScheduleTeam;
   publicState: PublicProgramState;
-  resolvedSchedule: ScheduleGame[];
+  resolvedBoysSchedule: ScheduleGame[];
+  resolvedGirlsSchedule: ScheduleGame[];
   onUpdatePublicState: (updater: (prev: PublicProgramState) => PublicProgramState) => void;
+  autoScrollToPin?: boolean;
+  onConsumedAutoScroll?: () => void;
 }
 
-const CHECKLIST_STORAGE_KEY = 'mv_coach_hosting_checklist_v1';
+function getChecklistStorageKey(team: ScheduleTeam): string {
+  return `mv_coach_hosting_checklist_${team}_v2`;
+}
+
+function readChecklistForTeam(team: ScheduleTeam): string[] {
+  const raw = safeGetStorage(getChecklistStorageKey(team), '[]');
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 const INITIAL_FOULS: Record<PeriodKey, PeriodFouls> = {
   Q1: { mv: 0, opp: 0 },
@@ -91,30 +111,65 @@ type NavigatorWithWakeLock = Navigator & {
 };
 
 export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
+  activeTeam,
   publicState,
-  resolvedSchedule,
+  resolvedBoysSchedule,
+  resolvedGirlsSchedule,
   onUpdatePublicState,
+  autoScrollToPin = false,
+  onConsumedAutoScroll,
 }) => {
-  // 1. Pre-Game & Home-Gym Hosting Checklist (persisted in localStorage)
-  const [checkedIds, setCheckedIds] = useState<string[]>(() => {
-    const raw = safeGetStorage(CHECKLIST_STORAGE_KEY, '[]');
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-    } catch {
-      return [];
-    }
-  });
+  const isGirlsHub = activeTeam === 'girls';
+  const pinGateRef = useRef<HTMLElement | null>(null);
+
+  // Smooth scroll directly to Coach PIN gate when opened via ?tab=coach deep-link
+  useEffect(() => {
+    if (!autoScrollToPin) return;
+    const timer = window.setTimeout(() => {
+      pinGateRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      onConsumedAutoScroll?.();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [autoScrollToPin, onConsumedAutoScroll]);
+
+  // 1. Pre-Game & Home-Gym Hosting Checklist (namespaced by activeTeam in localStorage)
+  const [checkedIds, setCheckedIds] = useState<string[]>(() => readChecklistForTeam(activeTeam));
 
   useEffect(() => {
-    safeSetStorage(CHECKLIST_STORAGE_KEY, JSON.stringify(checkedIds));
-  }, [checkedIds]);
+    setCheckedIds(readChecklistForTeam(activeTeam));
+  }, [activeTeam]);
 
   const toggleCheck = (id: string) => {
-    setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    setCheckedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      safeSetStorage(getChecklistStorageKey(activeTeam), JSON.stringify(next));
+      return next;
+    });
   };
+
+  const resetChecklistForTeam = () => {
+    setCheckedIds([]);
+    safeSetStorage(getChecklistStorageKey(activeTeam), '[]');
+  };
+
+  // Team-specific Pre-Game Hosting Checklist (29.5" Boys vs. 28.5" Girls game ball)
+  const teamHostingChecklist = COACH_HOSTING_CHECKLIST.map((item) => {
+    if (item.id !== 'gameball') return item;
+    if (isGirlsHub) {
+      return {
+        ...item,
+        label: 'Official 28.5" Women’s Game Ball placed at table',
+        detail:
+          'Confirm official 28.5" regulation girls basketball with referees before tip-off.',
+      };
+    }
+    return {
+      ...item,
+      label: 'Official 29.5" Men’s Game Ball placed at table',
+      detail:
+        'Swap out 28.5" girls’ ball after 4:30 PM girls games — referees must verify before tip-off.',
+    };
+  });
 
   // 2. Two-Tap Confirmation State (3-second auto-revert for destructive resets)
   const [armedResetKey, setArmedResetKey] = useState<string | null>(null);
@@ -260,21 +315,46 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     setTenPtLeadActive(false);
   };
 
-  // 5. Coach PIN Publishing Suite State (Announcement, Game 1 Lock, Scores, Photos)
+  // 5. Coach PIN Publishing Suite State (Verified Role: Boys Mr. Green vs. Girls Ms. Hoover)
   const [coachPin, setCoachPin] = useState<string>('');
   const [coachUnlocked, setCoachUnlocked] = useState<boolean>(false);
+  const [coachRole, setCoachRole] = useState<ScheduleTeam | null>(null);
+  const [pinVerifying, setPinVerifying] = useState<boolean>(false);
+  const [pinError, setPinError] = useState<string | null>(null);
   const [endpointInput, setEndpointInput] = useState<string>(() => getAppsScriptUrl());
   const [endpointSavedMsg, setEndpointSavedMsg] = useState<string | null>(null);
 
+  // Publishing dashboard automatically scopes to the unlocked Coach's team ('boys' or 'girls')
+  const coachTeam: ScheduleTeam = coachRole ?? activeTeam;
+  const coachTeamSlice = publicState.teams?.[coachTeam];
+  const coachSchedule =
+    coachTeam === 'girls' ? resolvedGirlsSchedule : resolvedBoysSchedule;
+  const scoreableGames = coachSchedule.filter((g) => Boolean(g.startIso));
+
   // Announcement Publisher Form
-  const [annTextEn, setAnnTextEn] = useState<string>(publicState.announcement?.textEn || '');
-  const [annTextEs, setAnnTextEs] = useState<string>(publicState.announcement?.textEs || '');
-  const [annTone, setAnnTone] = useState<AnnouncementTone>(
-    publicState.announcement?.tone || 'important'
+  const [annTextEn, setAnnTextEn] = useState<string>(
+    coachTeamSlice?.announcement?.textEn || ''
   );
-  const [annExpires, setAnnExpires] = useState<string>(publicState.announcement?.expiresIso || '');
+  const [annTextEs, setAnnTextEs] = useState<string>(
+    coachTeamSlice?.announcement?.textEs || ''
+  );
+  const [annTone, setAnnTone] = useState<AnnouncementTone>(
+    coachTeamSlice?.announcement?.tone || 'important'
+  );
+  const [annExpires, setAnnExpires] = useState<string>(
+    coachTeamSlice?.announcement?.expiresIso || ''
+  );
   const [annStatus, setAnnStatus] = useState<string | null>(null);
   const [annSaving, setAnnSaving] = useState<boolean>(false);
+
+  // Sync announcement draft when switching unlocked team role
+  useEffect(() => {
+    const ann = publicState.teams?.[coachTeam]?.announcement ?? null;
+    setAnnTextEn(ann?.textEn || '');
+    setAnnTextEs(ann?.textEs || '');
+    setAnnTone(ann?.tone || 'important');
+    setAnnExpires(ann?.expiresIso || '');
+  }, [coachTeam, publicState.teams]);
 
   // Game 1 Date Lock Form
   const [g1DateDraft, setG1DateDraft] = useState<Game1DateOption>(publicState.game1Date);
@@ -282,24 +362,45 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
   const [g1Status, setG1Status] = useState<string | null>(null);
   const [g1Saving, setG1Saving] = useState<boolean>(false);
 
-  // Score Editor Form
-  const scoreableGames = resolvedSchedule.filter((g) => Boolean(g.startIso));
-  const [selectedGameId, setSelectedGameId] = useState<string>('g1');
+  // Score Editor Form (scoped to unlocked coach's schedule)
+  const [selectedGameId, setSelectedGameId] = useState<string>(() =>
+    coachTeam === 'girls' ? 'gg1' : 'g1'
+  );
   const [mvScoreInput, setMvScoreInput] = useState<string>('');
   const [oppScoreInput, setOppScoreInput] = useState<string>('');
   const [scoreStatus, setScoreStatus] = useState<string | null>(null);
   const [scoreSaving, setScoreSaving] = useState<boolean>(false);
 
   useEffect(() => {
-    const existing = publicState.scores[selectedGameId];
+    const firstId = scoreableGames[0]?.id || (coachTeam === 'girls' ? 'gg1' : 'g1');
+    if (!scoreableGames.some((g) => g.id === selectedGameId)) {
+      setSelectedGameId(firstId);
+    }
+  }, [coachTeam, scoreableGames, selectedGameId]);
+
+  useEffect(() => {
+    const teamScores = publicState.teams?.[coachTeam]?.scores ?? {};
+    const existing = teamScores[selectedGameId];
     setMvScoreInput(existing ? String(existing.mvScore) : '');
     setOppScoreInput(existing ? String(existing.oppScore) : '');
-  }, [selectedGameId, publicState.scores]);
+  }, [selectedGameId, coachTeam, publicState.teams]);
 
-  const handleCoachUnlock = (e: React.FormEvent) => {
+  const handleCoachUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     if (coachPin.trim().length < 4) return;
+    setPinVerifying(true);
+    setPinError(null);
+    const res = await verifyCoachPin(coachPin.trim());
+    setPinVerifying(false);
+    if (!res.ok || !res.coachRole) {
+      setCoachUnlocked(false);
+      setCoachRole(null);
+      setPinError(res.error || 'Invalid Coach PIN. Please try again.');
+      return;
+    }
+    setCoachRole(res.coachRole);
     setCoachUnlocked(true);
+    setSelectedGameId(res.coachRole === 'girls' ? 'gg1' : 'g1');
   };
 
   const handleSaveEndpoint = () => {
@@ -333,20 +434,21 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
       expiresIso: annExpires.trim() || undefined,
       updatedAt: new Date().toISOString(),
     };
-    const res = await publishAnnouncementToCloud(coachPin.trim(), nextAnn);
+    const res = await publishAnnouncementToCloud(coachPin.trim(), nextAnn, coachTeam);
     setAnnSaving(false);
     if (!res.ok && res.syncedToCloud) {
       setAnnStatus(res.error || 'Rejected by Apps Script (check Coach PIN).');
       return;
     }
-    onUpdatePublicState((prev) => ({
-      ...prev,
-      announcement: nextAnn,
-      updatedAt: new Date().toISOString(),
-    }));
+    onUpdatePublicState((prev) =>
+      updateTeamSlice(prev, coachTeam, (slice) => ({
+        ...slice,
+        announcement: nextAnn,
+      }))
+    );
     setAnnStatus(
       res.syncedToCloud
-        ? 'Published live to all families via Apps Script!'
+        ? `Published live to all ${coachTeam === 'girls' ? 'Girls' : 'Boys'} families via Apps Script!`
         : res.error || 'Published locally on this device (connect Apps Script URL to broadcast).'
     );
   };
@@ -354,7 +456,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
   const handleClearAnnouncement = async () => {
     setAnnSaving(true);
     setAnnStatus(null);
-    const res = await publishAnnouncementToCloud(coachPin.trim(), null);
+    const res = await publishAnnouncementToCloud(coachPin.trim(), null, coachTeam);
     setAnnSaving(false);
     if (!res.ok && res.syncedToCloud) {
       setAnnStatus(res.error || 'Rejected by Apps Script (check Coach PIN).');
@@ -363,11 +465,12 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     setAnnTextEn('');
     setAnnTextEs('');
     setAnnExpires('');
-    onUpdatePublicState((prev) => ({
-      ...prev,
-      announcement: null,
-      updatedAt: new Date().toISOString(),
-    }));
+    onUpdatePublicState((prev) =>
+      updateTeamSlice(prev, coachTeam, (slice) => ({
+        ...slice,
+        announcement: null,
+      }))
+    );
     setAnnStatus(res.syncedToCloud ? 'Live alert cleared.' : 'Cleared locally on this device.');
   };
 
@@ -411,23 +514,24 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     const score: GameScore = { mvScore: Math.round(mvNum), oppScore: Math.round(oppNum) };
     setScoreSaving(true);
     setScoreStatus(null);
-    const res = await publishGameScoreToCloud(coachPin.trim(), selectedGameId, score);
+    const res = await publishGameScoreToCloud(coachPin.trim(), selectedGameId, score, coachTeam);
     setScoreSaving(false);
     if (!res.ok && res.syncedToCloud) {
       setScoreStatus(res.error || 'Rejected by Apps Script (check Coach PIN).');
       return;
     }
-    onUpdatePublicState((prev) => ({
-      ...prev,
-      scores: {
-        ...prev.scores,
-        [selectedGameId]: score,
-      },
-      updatedAt: new Date().toISOString(),
-    }));
+    onUpdatePublicState((prev) =>
+      updateTeamSlice(prev, coachTeam, (slice) => ({
+        ...slice,
+        scores: {
+          ...slice.scores,
+          [selectedGameId]: score,
+        },
+      }))
+    );
     setScoreStatus(
       res.syncedToCloud
-        ? 'Final score saved & CSD standings updated for all visitors!'
+        ? `${coachTeam === 'girls' ? 'Girls' : 'Boys'} final score saved & CSD standings updated for all visitors!`
         : 'Final score saved locally & CSD standings updated.'
     );
   };
@@ -435,21 +539,22 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
   const handleClearScore = async () => {
     setScoreSaving(true);
     setScoreStatus(null);
-    const res = await publishGameScoreToCloud(coachPin.trim(), selectedGameId, null);
+    const res = await publishGameScoreToCloud(coachPin.trim(), selectedGameId, null, coachTeam);
     setScoreSaving(false);
     if (!res.ok && res.syncedToCloud) {
       setScoreStatus(res.error || 'Rejected by Apps Script (check Coach PIN).');
       return;
     }
-    onUpdatePublicState((prev) => {
-      const nextScores = { ...prev.scores };
-      delete nextScores[selectedGameId];
-      return {
-        ...prev,
-        scores: nextScores,
-        updatedAt: new Date().toISOString(),
-      };
-    });
+    onUpdatePublicState((prev) =>
+      updateTeamSlice(prev, coachTeam, (slice) => {
+        const nextScores = { ...slice.scores };
+        delete nextScores[selectedGameId];
+        return {
+          ...slice,
+          scores: nextScores,
+        };
+      })
+    );
     setMvScoreInput('');
     setOppScoreInput('');
     setScoreStatus('Score cleared.');
@@ -458,17 +563,33 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
   return (
     <div className="space-y-6">
       {/* HEADER + BENCH MODE SCREEN WAKE LOCK */}
-      <section className="rounded-2xl bg-[#172554] text-white p-5 sm:p-6 shadow-sm">
+      <section
+        className={`rounded-2xl text-white p-5 sm:p-6 shadow-sm ${
+          isGirlsHub
+            ? 'bg-gradient-to-br from-[#0c4a6e] via-[#123763] to-[#172554] border-2 border-sky-400'
+            : 'bg-[#172554]'
+        }`}
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-              Coach Mr. Cameron Green · Bench &amp; Home-Gym Operations
+            <p
+              className={`text-xs font-extrabold uppercase tracking-wider ${
+                isGirlsHub ? 'text-sky-300' : 'text-amber-300'
+              }`}
+            >
+              {isGirlsHub
+                ? `Coach ${PROGRAM_INFO.girlsCoach} · Girls Bench & Home-Gym Operations`
+                : `Coach ${PROGRAM_INFO.headCoach} · Bench & Home-Gym Operations`}
             </p>
             <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-1">
-              Coach Toolkit &amp; Live Court-Side Tracker
+              {isGirlsHub
+                ? 'Girls Coach Toolkit & Live Court-Side Tracker'
+                : 'Coach Toolkit & Live Court-Side Tracker'}
             </h1>
             <p className="text-sm sm:text-base text-blue-100 mt-1">
-              Pre-game CSD hosting checklist, 2-minute 5-Color Platoon shifter, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and Coach PIN publishing tools.
+              {isGirlsHub
+                ? 'Pre-game 28.5" CSD hosting checklist, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and Coach PIN publishing tools.'
+                : 'Pre-game 29.5" CSD hosting checklist, 2-minute 5-Color Platoon shifter, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and Coach PIN publishing tools.'}
             </p>
           </div>
 
@@ -524,16 +645,16 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
           <div className="flex items-center gap-2">
             <span
               className={`rounded-lg px-3 py-1.5 text-sm font-extrabold ${
-                checkedIds.length === COACH_HOSTING_CHECKLIST.length
+                checkedIds.length === teamHostingChecklist.length
                   ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
                   : 'bg-blue-50 text-[#172554] border border-blue-200'
               }`}
             >
-              {checkedIds.length} / {COACH_HOSTING_CHECKLIST.length} Ready
+              {checkedIds.length} / {teamHostingChecklist.length} Ready
             </span>
             <button
               type="button"
-              onClick={() => handleTwoTapReset('checklist', () => setCheckedIds([]))}
+              onClick={() => handleTwoTapReset('checklist', resetChecklistForTeam)}
               className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg font-bold text-sm border transition-colors ${
                 armedResetKey === 'checklist'
                   ? 'bg-red-600 hover:bg-red-700 text-white border-red-800'
@@ -547,7 +668,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
         </div>
 
         <div className="space-y-2.5">
-          {COACH_HOSTING_CHECKLIST.map((item) => {
+          {teamHostingChecklist.map((item) => {
             const done = checkedIds.includes(item.id);
             return (
               <button
@@ -958,15 +1079,17 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
         </div>
       </section>
 
-      {/* 3. COACH PIN LIVE PUBLISHING SUITE (ALERTS, GAME 1 LOCK, SCORES, PHOTOS) */}
+      {/* 3. COACH PIN LIVE PUBLISHING SUITE (BOYS MR. GREEN & GIRLS MS. HOOVER) */}
       <section
+        id="coach-pin-gate"
+        ref={pinGateRef}
         aria-label="Coach PIN Live Publishing Tools"
-        className="rounded-2xl bg-white border-2 border-[#172554] p-5 sm:p-6 shadow-sm space-y-5"
+        className="scroll-mt-20 rounded-2xl bg-white border-2 border-[#172554] p-5 sm:p-6 shadow-sm space-y-5"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#1e3a8a]">
-              Coach Green Mobile Command · Google Apps Script Sync
+              Coach Mobile Command (Boys &amp; Girls) · Google Apps Script Sync
             </p>
             <h2 className="font-athletic text-2xl font-black text-[#172554]">
               Live Alerts, Game 1 Date Lock, Final Scores &amp; Photo Book Studio
@@ -974,64 +1097,107 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {coachUnlocked && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCoachUnlocked(false);
-                  setCoachPin('');
-                }}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-400 text-xs font-extrabold text-amber-950"
-              >
-                <Lock className="w-4 h-4" aria-hidden="true" />
-                Lock Tools
-              </button>
+            {coachUnlocked && coachRole && (
+              <>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black uppercase tracking-wider border ${
+                    coachRole === 'girls'
+                      ? 'bg-sky-100 border-sky-400 text-[#0c4a6e]'
+                      : 'bg-yellow-100 border-yellow-500 text-slate-950'
+                  }`}
+                >
+                  <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                  {coachRole === 'girls'
+                    ? 'Unlocked: Girls Coach Command (Ms. Hoover)'
+                    : 'Unlocked: Boys Coach Command (Mr. Green)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCoachUnlocked(false);
+                    setCoachRole(null);
+                    setCoachPin('');
+                    setPinError(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-400 text-xs font-extrabold text-amber-950"
+                >
+                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  Lock Tools
+                </button>
+              </>
             )}
           </div>
         </div>
 
         {/* Coach PIN Gate */}
         {!coachUnlocked ? (
-          <form
-            onSubmit={handleCoachUnlock}
-            className="rounded-xl bg-blue-50 border-2 border-[#1e3a8a] p-4 flex flex-col sm:flex-row sm:items-center gap-3"
-          >
-            <div className="flex items-center gap-2 text-[#172554]">
-              <KeyRound className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="font-extrabold text-sm">
-                Enter Coach PIN to unlock publishing tools:
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="password"
-                inputMode="numeric"
-                value={coachPin}
-                onChange={(e) => setCoachPin(e.target.value)}
-                placeholder="Coach PIN"
-                aria-label="Coach PIN"
-                className="w-40 min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
-              />
-              <button
-                type="submit"
-                disabled={coachPin.trim().length < 4}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] disabled:opacity-50 text-white font-extrabold text-sm"
+          <div className="space-y-2.5">
+            <form
+              onSubmit={handleCoachUnlock}
+              className="rounded-xl bg-blue-50 border-2 border-[#1e3a8a] p-4 flex flex-col sm:flex-row sm:items-center gap-3"
+            >
+              <div className="flex items-center gap-2 text-[#172554]">
+                <KeyRound className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="font-extrabold text-sm">
+                  Enter Boys or Girls Coach PIN to unlock publishing tools:
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="password"
+                  inputMode="text"
+                  autoComplete="off"
+                  value={coachPin}
+                  onChange={(e) => {
+                    setCoachPin(e.target.value);
+                    if (pinError) setPinError(null);
+                  }}
+                  placeholder="Coach PIN"
+                  aria-label="Coach PIN"
+                  className="w-44 min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
+                />
+                <button
+                  type="submit"
+                  disabled={pinVerifying || coachPin.trim().length < 4}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] disabled:opacity-50 text-white font-extrabold text-sm"
+                >
+                  <Unlock className="w-4 h-4" aria-hidden="true" />
+                  {pinVerifying ? 'Verifying PIN...' : 'Unlock Coach Tools'}
+                </button>
+              </div>
+            </form>
+            {pinError && (
+              <p
+                role="alert"
+                className="rounded-lg bg-red-50 border border-red-300 px-3.5 py-2 text-xs font-extrabold text-red-800"
               >
-                <Unlock className="w-4 h-4" aria-hidden="true" />
-                Unlock Coach Tools
-              </button>
-            </div>
-          </form>
+                {pinError}
+              </p>
+            )}
+          </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* A. LIVE ANNOUNCEMENT PUBLISHER */}
+            {/* A. LIVE ANNOUNCEMENT PUBLISHER (SCOPED TO UNLOCKED COACH TEAM) */}
             <form
               onSubmit={handlePublishAnnouncement}
               className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3"
             >
-              <div className="flex items-center gap-2 text-[#172554]">
-                <Megaphone className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
-                <h3 className="font-athletic text-lg font-black">Live Announcement Publisher</h3>
+              <div className="flex items-center justify-between gap-2 text-[#172554]">
+                <div className="flex items-center gap-2">
+                  <Megaphone className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
+                  <h3 className="font-athletic text-lg font-black">
+                    Live Announcement Publisher
+                  </h3>
+                </div>
+                <span
+                  className={`rounded px-2 py-0.5 text-[11px] font-black uppercase ${
+                    coachTeam === 'girls'
+                      ? 'bg-sky-200 text-[#0c4a6e]'
+                      : 'bg-yellow-300 text-slate-950'
+                  }`}
+                >
+                  {coachTeam === 'girls' ? 'Girls Hub' : 'Boys Hub'}
+                </span>
               </div>
 
               <div className="space-y-2">
@@ -1168,11 +1334,22 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
                 onSubmit={handleSaveScore}
                 className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3"
               >
-                <div className="flex items-center gap-2 text-[#172554]">
-                  <Trophy className="w-5 h-5 text-amber-600" aria-hidden="true" />
-                  <h3 className="font-athletic text-lg font-black">
-                    Enter Final Score (CSD 3-1-0 Standings)
-                  </h3>
+                <div className="flex items-center justify-between gap-2 text-[#172554]">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="w-5 h-5 text-amber-600" aria-hidden="true" />
+                    <h3 className="font-athletic text-lg font-black">
+                      Enter Final Score (CSD 3-1-0 Standings)
+                    </h3>
+                  </div>
+                  <span
+                    className={`rounded px-2 py-0.5 text-[11px] font-black uppercase ${
+                      coachTeam === 'girls'
+                        ? 'bg-sky-200 text-[#0c4a6e]'
+                        : 'bg-yellow-300 text-slate-950'
+                    }`}
+                  >
+                    {coachTeam === 'girls' ? 'Girls Schedule' : 'Boys Schedule'}
+                  </span>
                 </div>
 
                 <label className="block text-xs font-extrabold uppercase text-slate-700">
@@ -1238,9 +1415,10 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
               </form>
             </div>
 
-            {/* C. INTERACTIVE PHOTO BOOK STUDIO (ALBUM STYLE, UPLOAD, ARRANGE, EDIT & DELETE) */}
+            {/* C. INTERACTIVE PHOTO BOOK STUDIO (SCOPED TO UNLOCKED COACH TEAM) */}
             <div className="lg:col-span-2">
               <PhotoBookStudio
+                team={coachTeam}
                 coachPin={coachPin}
                 publicState={publicState}
                 onUpdatePublicState={onUpdatePublicState}

@@ -48,6 +48,14 @@ export interface TeamPhoto {
   url?: string;
 }
 
+export interface TeamProgramSlice {
+  announcement: LiveAnnouncement | null;
+  scores: Record<string, GameScore>;
+  publicPhotos: TeamPhoto[];
+  albumSettings: AlbumSettings;
+  sharedDriveFolderUrl?: string;
+}
+
 export interface PublicProgramState {
   announcement: LiveAnnouncement | null;
   game1Date: Game1DateOption;
@@ -56,6 +64,10 @@ export interface PublicProgramState {
   publicPhotos: TeamPhoto[];
   albumSettings: AlbumSettings;
   sharedDriveFolderUrl?: string;
+  teams: {
+    boys: TeamProgramSlice;
+    girls: TeamProgramSlice;
+  };
   updatedAt?: string;
 }
 
@@ -125,9 +137,13 @@ export interface ColorPlatoon {
 export interface UnitPosition {
   num: string;
   title: string;
+  titleEs: string;
   offense: string;
+  offenseEs: string;
   defense: string;
+  defenseEs: string;
   callout: string;
+  calloutEs: string;
   courtX: number;
   courtY: number;
 }
@@ -135,7 +151,21 @@ export interface UnitPosition {
 export interface PlayerCsdRule {
   num: number;
   title: string;
+  titleEs: string;
   summary: string;
+  summaryEs: string;
+  girlsTitle?: string;
+  girlsTitleEs?: string;
+  girlsSummary?: string;
+  girlsSummaryEs?: string;
+}
+
+export interface GirlsManagerRole {
+  num: number;
+  title: string;
+  titleEs: string;
+  leadDuty: string;
+  leadDutyEs: string;
 }
 
 export interface BrigadeRole {
@@ -170,8 +200,30 @@ export const APPS_SCRIPT_CONFIG = {
 
 export const DEFAULT_ALBUM_SETTINGS: AlbumSettings = {
   layout: 'photobook',
-  title: 'Blue Devils Team Photo Book',
+  title: 'Blue Devils Boys Team Photo Book',
   subtitle: '2026–27 Practice Highlights, Game-Day Moments & Court Brigade Memories',
+};
+
+export const DEFAULT_GIRLS_ALBUM_SETTINGS: AlbumSettings = {
+  layout: 'photobook',
+  title: 'Blue Devils Girls Team Photo Book',
+  subtitle: '2026–27 Practice Highlights, Game-Day Moments & Blue Devils Pride',
+};
+
+export const DEFAULT_BOYS_SLICE: TeamProgramSlice = {
+  announcement: null,
+  scores: {},
+  publicPhotos: [],
+  albumSettings: DEFAULT_ALBUM_SETTINGS,
+  sharedDriveFolderUrl: APPS_SCRIPT_CONFIG.defaultSharedDriveFolderUrl,
+};
+
+export const DEFAULT_GIRLS_SLICE: TeamProgramSlice = {
+  announcement: null,
+  scores: {},
+  publicPhotos: [],
+  albumSettings: DEFAULT_GIRLS_ALBUM_SETTINGS,
+  sharedDriveFolderUrl: APPS_SCRIPT_CONFIG.defaultSharedDriveFolderUrl,
 };
 
 export const DEFAULT_PUBLIC_STATE: PublicProgramState = {
@@ -182,7 +234,34 @@ export const DEFAULT_PUBLIC_STATE: PublicProgramState = {
   publicPhotos: [],
   albumSettings: DEFAULT_ALBUM_SETTINGS,
   sharedDriveFolderUrl: APPS_SCRIPT_CONFIG.defaultSharedDriveFolderUrl,
+  teams: {
+    boys: DEFAULT_BOYS_SLICE,
+    girls: DEFAULT_GIRLS_SLICE,
+  },
 };
+
+export function updateTeamSlice(
+  state: PublicProgramState,
+  team: ScheduleTeam,
+  updater: (slice: TeamProgramSlice) => TeamProgramSlice
+): PublicProgramState {
+  const prevSlice = state.teams?.[team] ?? (team === 'girls' ? DEFAULT_GIRLS_SLICE : DEFAULT_BOYS_SLICE);
+  const nextSlice = updater(prevSlice);
+  const nextTeams = {
+    boys: team === 'boys' ? nextSlice : state.teams?.boys ?? DEFAULT_BOYS_SLICE,
+    girls: team === 'girls' ? nextSlice : state.teams?.girls ?? DEFAULT_GIRLS_SLICE,
+  };
+  return {
+    ...state,
+    teams: nextTeams,
+    announcement: nextTeams.boys.announcement,
+    scores: nextTeams.boys.scores,
+    publicPhotos: nextTeams.boys.publicPhotos,
+    albumSettings: nextTeams.boys.albumSettings,
+    sharedDriveFolderUrl: nextTeams.boys.sharedDriveFolderUrl ?? state.sharedDriveFolderUrl,
+    updatedAt: new Date().toISOString(),
+  };
+}
 
 /* ============================================================================
    MONTE VISTA ELEMENTARY SCHOOL BLUE DEVILS — 2026–27 PROGRAM DATA (mvteam.win)
@@ -194,13 +273,15 @@ export const PROGRAM_INFO = {
   schoolEs: 'Escuela Primaria Monte Vista Blue Devils',
   seasonTitle: '2026–27 Boys Basketball (Grades 6–8)',
   seasonTitleEs: 'Básquetbol Varonil 2026–27 (Grados 6–8)',
+  girlsSeasonTitle: '2026–27 Girls Basketball (Grades 6–8)',
+  girlsSeasonTitleEs: 'Básquetbol Femenil 2026–27 (Grados 6–8)',
   district: 'Creighton School District',
   districtEs: 'Distrito Escolar Creighton',
   schoolAddress: '3501 E. Osborn Rd., Phoenix, AZ 85018',
   headCoach: 'Mr. Cameron Green',
   coachTitle: '7th & 8th Science, Room C105',
   coachTitleEs: 'Ciencias 7.º y 8.º, Salón C105',
-  coachEmail: 'cjgreen@creightonschools.org',
+  coachEmail: 'cgreen@creightonschools.org',
   parentText: '619-807-3603',
   parentTextSms: '6198073603',
   girlsCoach: 'Ms. Savana Hoover',
@@ -728,14 +809,21 @@ export const GIRLS_BASE_SCHEDULE: ScheduleGame[] = [
 
 export function buildResolvedGirlsSchedule(
   game1Date: Game1DateOption,
-  game1Confirmed: boolean
+  game1Confirmed: boolean,
+  scores: Record<string, GameScore> = {}
 ): ScheduleGame[] {
   return GIRLS_BASE_SCHEDULE.map((g) => {
-    if (g.id !== 'gg1') return g;
+    const score = scores[g.id];
+    const baseWithScore: ScheduleGame = {
+      ...g,
+      mvScore: score?.mvScore,
+      oppScore: score?.oppScore,
+    };
+    if (g.id !== 'gg1') return baseWithScore;
     const isJan7 = game1Date === '2027-01-07';
     const star = game1Confirmed ? '' : '*';
     return {
-      ...g,
+      ...baseWithScore,
       isoDate: game1Date,
       startIso: `${game1Date}T16:30:00-07:00`,
       dateLabel: isJan7 ? `Thu, Jan 7, 2027${star}` : `Tue, Jan 5, 2027${star}`,
@@ -840,45 +928,65 @@ export const UNIT_POSITIONS: UnitPosition[] = [
   {
     num: '#1',
     title: 'Point / Press-Breaker',
+    titleEs: 'Base / Rompe-Presión',
     offense: 'Pushes pace with eyes up, passes ahead to wings, and cuts hard to open floor spacing.',
+    offenseEs: 'Impulsa el ritmo con la vista arriba, pasa rápido a las alas y corta fuerte para abrir la cancha.',
     defense: 'Top of pressure/zone; contains the ball and directs drives toward the sideline.',
+    defenseEs: 'Punta de la presión o zona; contiene el balón y dirige las entradas hacia la banda.',
     callout: '"EYES UP! BALL!"',
+    calloutEs: '"¡VISTA ARRIBA! ¡BALÓN!"',
     courtX: 160,
     courtY: 168,
   },
   {
     num: '#2',
     title: 'Left Wing Spacer',
+    titleEs: 'Ala Izquierda (Espaciador)',
     offense: 'Holds wide 3-point spacing, catches in triple-threat, attacks gaps, or fires the extra pass.',
+    offenseEs: 'Mantiene espacio abierto de 3 puntos, recibe en triple amenaza, ataca huecos o da el pase extra.',
     defense: 'Denies high-post entries and closes out on wing shooters with high hands.',
+    defenseEs: 'Niega pases al poste alto y sale a puntear tiros en el ala con manos arriba.',
     callout: '"WING! ONE MORE!"',
+    calloutEs: '"¡ALA! ¡UNO MÁS!"',
     courtX: 54,
     courtY: 118,
   },
   {
     num: '#3',
     title: 'Right Wing Spacer',
+    titleEs: 'Ala Derecha (Espaciador)',
     offense: 'Mirrors the left wing, fills behind every basket cut, and stays an open outlet target.',
+    offenseEs: 'Espejea el ala izquierda, rellena detrás de cada corte al aro y se mantiene listo para el pase de salida.',
     defense: 'Protects weak-side corner, bumps cutters, and locks in 3-second box-outs.',
+    defenseEs: 'Protege la esquina débil, choca a los cortadores y asegura el bloqueo de rebote de 3 segundos.',
     callout: '"HELP SIDE! BOX OUT!"',
+    calloutEs: '"¡AYUDA! ¡BLOQUEA REBOTE!"',
     courtX: 266,
     courtY: 118,
   },
   {
     num: '#4',
     title: 'Slasher / Rim Attacker',
+    titleEs: 'Cortador / Atacante al Aro',
     offense: 'Attacks paint lanes off the catch, finishes off two feet, or kicks out to open shooters.',
+    offenseEs: 'Ataca la pintura al recibir, define con dos pies o saca pase a tiradores abiertos.',
     defense: 'Patrols baseline & short corner; helps on rim drives and crashes weak-side boards.',
+    defenseEs: 'Cuida la línea de fondo y esquina corta; ayuda en penetraciones y ataca rebotes del lado débil.',
     callout: '"BASELINE! SHOT UP!"',
+    calloutEs: '"¡FONDO! ¡TIRO ARRIBA!"',
     courtX: 46,
     courtY: 46,
   },
   {
     num: '#5',
     title: 'Anchor / Rebound Chief',
+    titleEs: 'Ancla / Jefe de Rebotes',
     offense: 'Sets solid stationary screens, rim-runs hard in transition, and battles for second-chance boards.',
+    offenseEs: 'Pone cortinas firmes sin moverse, corre fuerte al aro en transición y pelea rebotes ofensivos.',
     defense: 'Vocal defensive quarterback in the middle; calls every cutter and secures two-hand rebounds.',
+    defenseEs: 'Líder defensivo vocal en el centro; avisa cada corte y asegura rebotes con dos manos.',
     callout: '"MIDDLE LOCKED! OUTLET!"',
+    calloutEs: '"¡CENTRO CERRADO! ¡SALIDA!"',
     courtX: 274,
     courtY: 46,
   },
@@ -888,32 +996,104 @@ export const PLAYER_CSD_RULES: PlayerCsdRule[] = [
   {
     num: 1,
     title: '1 Assigned MV Jersey Per Player (No Swapping!)',
+    titleEs: '1 Uniforme MV Asignado Por Jugador (¡Prohibido Intercambiar!)',
     summary:
       'CSD sets no max roster cap (4-player minimum on court to avoid forfeit), but every player must wear their own uniquely numbered Monte Vista uniform. Duplicate numbers and sharing or swapping jerseys during a game are strictly banned (Home team wears vests if jersey colors clash).',
+    summaryEs:
+      'CSD no pone límite máximo de plantilla (mínimo 4 jugadores en cancha para no perder por forfeit), pero cada jugador debe usar su propio uniforme numerado de Monte Vista. Se prohíben números repetidos o intercambiar camisetas durante el partido (el equipo local usa chalecos si chocan colores).',
+    girlsTitle: '1 Assigned MV Jersey & Official 28.5" Girls Game Ball',
+    girlsTitleEs: '1 Uniforme MV Asignado y Balón Oficial Femenil 28.5"',
+    girlsSummary:
+      'Girls games use the official 28.5" women’s basketball verified by referees before tip-off. Every player must wear her own uniquely numbered Monte Vista jersey (4-player minimum on court; zero duplicate numbers or swapping jerseys; Home team wears vests if colors clash).',
+    girlsSummaryEs:
+      'Los juegos femeniles usan el balón oficial de 28.5" verificado por los árbitros antes del inicio. Cada jugadora debe usar su propia camiseta numerada de Monte Vista (mínimo 4 en cancha; cero números repetidos ni intercambios; el equipo local usa chalecos si los colores chocan).',
   },
   {
     num: 2,
     title: 'Report Early to the Score Table (6:20, 4:20, 2:20)',
+    titleEs: 'Repórtate Temprano en la Mesa de Anotación (6:20, 4:20, 2:20)',
     summary:
       'Because the 8-minute clock keeps running, the next 5-man unit queues at the score table 20–30 seconds early, checks in with the scorekeeper, and waits for a dead-ball whistle + referee wave before stepping on the court.',
+    summaryEs:
+      'Como el reloj de 8 minutos sigue corriendo, el siguiente grupo de 5 jugadores se forma en la mesa 20–30 segundos antes, se registra con el anotador y espera el silbatazo de bola muerta + señal del árbitro antes de entrar a la cancha.',
+    girlsTitle: 'Check In Early at the Score Table (Running Clock)',
+    girlsTitleEs: 'Regístrate Temprano en la Mesa (Reloj Corrido)',
+    girlsSummary:
+      'Because each 8-minute quarter runs continuously, substitutes must kneel/check in at the score table early and wait for a dead-ball whistle plus the referee’s wave before entering the floor.',
+    girlsSummaryEs:
+      'Como cada cuarto de 8 minutos es de reloj corrido, las jugadoras de cambio deben reportarse temprano en la mesa de anotación y esperar el silbatazo de bola muerta más la señal del árbitro antes de entrar.',
   },
   {
     num: 3,
     title: '10-Point Full-Court Press Cap',
+    titleEs: 'Límite de Presión Cancha Completa (+10 Puntos)',
     summary:
       'Zone and person-to-person defense are legal all game, and full-court pressing is green-lit until we lead by 10+ points—at +10, drop immediately to half-court defense.',
+    summaryEs:
+      'La defensa de zona y personal son legales todo el partido, y la presión en toda la cancha está permitida hasta tener 10+ puntos de ventaja—al llegar a +10, retrocedemos de inmediato a media cancha.',
   },
   {
     num: 4,
     title: 'Rim-Contact Free Throws',
+    titleEs: 'Tiros Libres al Contacto con el Aro',
     summary:
       'Rebounders cannot enter the lane until the shot touches the rim (not on the shooter’s release!). A free throw that misses the rim completely is an immediate dead ball.',
+    summaryEs:
+      'Las y los reboteadores no pueden entrar a la zona pintada hasta que el balón toque el aro (¡no cuando el tirador suelta el balón!). Un tiro libre que no toca el aro es bola muerta inmediata.',
   },
   {
     num: 5,
     title: '5th-Foul Quarter Bonus & Conduct',
+    titleEs: 'Bono a la 5.ª Falta del Cuarto y Conducta',
     summary:
       'No 1-and-1; 2 bonus shots begin on the 5th team foul each quarter (resets quarterly; common fouls 1–4 inbound nearest spot; 3-second key limit). Intentional foul = 2 shots + ball (made baskets count); Flagrant foul = 2 shots + ball + ejection + automatic 1-game suspension.',
+    summaryEs:
+      'No hay 1-y-1; los 2 tiros de bono empiezan en la 5.ª falta de equipo por cuarto (se reinicia cada cuarto; faltas comunes 1–4 sacan en el punto más cercano; límite de 3 segundos en la llave). Falta intencional = 2 tiros + balón; Falta flagrante = 2 tiros + balón + expulsión + 1 juego de suspensión.',
+  },
+];
+
+export const GIRLS_MANAGER_ROLES: GirlsManagerRole[] = [
+  {
+    num: 1,
+    title: 'Game Ball & Equipment Lead (28.5")',
+    titleEs: 'Líder de Balón Oficial (28.5") y Equipo',
+    leadDuty: 'Confirms official 28.5" girls regulation basketballs, warm-up rack, and home contrasting vests are court-ready before tip-off.',
+    leadDutyEs: 'Confirma que los balones oficiales femeniles de 28.5", el carrito de calentamiento y los chalecos de local estén listos antes del inicio.',
+  },
+  {
+    num: 2,
+    title: 'Scorebook & Clock Table Partner',
+    titleEs: 'Apoyo de Mesa: Anotación y Reloj',
+    leadDuty: 'Double-checks unique jersey numbers in the official book, tracks quarterly 5-foul bonus marks, and monitors running-clock stoppages in the final 2:00 of Q4.',
+    leadDutyEs: 'Verifica números únicos de camiseta en el libro oficial, lleva el conteo de 5 faltas por cuarto y apoya en los últimos 2:00 del 4.º cuarto.',
+  },
+  {
+    num: 3,
+    title: 'Bench Hydration & Sweep Captain',
+    titleEs: 'Capitana de Hidratación y Limpieza de Banca',
+    leadDuty: 'Keeps personal labeled water bottles organized at timeouts and leads the post-game bench and bleacher cleanup sweep.',
+    leadDutyEs: 'Mantiene organizadas las botellas de agua marcadas en tiempos fuera y lidera la limpieza de banca y gradas al terminar el juego.',
+  },
+  {
+    num: 4,
+    title: 'Substitution & Timeout Spotter',
+    titleEs: 'Coordinadora de Cambios y Tiempos Fuera',
+    leadDuty: 'Helps players check in early at the score table during running-clock play and tracks our 2 full timeouts per half + three 20-second timeouts.',
+    leadDutyEs: 'Ayuda a las jugadoras a reportarse temprano en la mesa con reloj corrido y lleva el conteo de 2 tiempos completos por mitad + tres de 20 segundos.',
+  },
+  {
+    num: 5,
+    title: 'Defense & Rebound Hustle Charter',
+    titleEs: 'Registro de Defensa y Rebotes',
+    leadDuty: 'Charts team rebounds, box-outs, steals, and Opponent Points Allowed to support CSD Playoff Tiebreaker #2.',
+    leadDutyEs: 'Registra rebotes de equipo, bloqueos, robos y Puntos Permitidos para apoyar el Desempate #2 de Playoffs CSD.',
+  },
+  {
+    num: 6,
+    title: 'Sportsmanship & Visiting Team Host',
+    titleEs: 'Anfitriona de Deportividad y Equipo Visitante',
+    leadDuty: 'Welcomes visiting CSD squads and referees at Monte Vista Gym, directs teams to benches, and sets positive Blue Devils sideline energy.',
+    leadDutyEs: 'Recibe a los equipos visitantes y árbitros en el Gimnasio Monte Vista, indica las bancas y promueve la energía positiva Blue Devils.',
   },
 ];
 
@@ -1205,14 +1385,14 @@ export const PARENTS_COPY = {
     check1: 'Send a labeled, filled water bottle every day (players bring their own water; no shared water at venues).',
     check2: 'Help clean up bench and bleacher trash after every game to represent Blue Devils pride.',
     check3: 'Review and sign your student’s Weekly Room C105 Eligibility Form each week (C or above in all classes + satisfactory behavior).',
-    check4: 'Use the Parent Text Line (619-807-3603) or email cjgreen@creightonschools.org ahead of time for any family schedule or ride updates.',
+    check4: 'Use the Parent Text Line (619-807-3603) or email cgreen@creightonschools.org ahead of time for any family schedule or ride updates.',
     venuesTitle: 'Creighton District Gym Maps & Addresses',
     venuesSub: 'One-tap Google Maps navigation or copy address for all 2026–27 venues.',
     openMaps: 'Google Maps',
     copyAddr: 'Copy Address',
     copiedAddr: 'Copied!',
     contactTitle: 'Quick Parent Contact — Coach Mr. Cameron Green',
-    contactSub: 'Room C105 (7th & 8th Science) · Parent Text Line: 619-807-3603 · cjgreen@creightonschools.org',
+    contactSub: 'Room C105 (7th & 8th Science) · Parent Text Line: 619-807-3603 · cgreen@creightonschools.org',
     textCoachBtn: 'Text Coach Green (619-807-3603)',
     emailCoachBtn: 'Email Coach Green',
   },
@@ -1241,14 +1421,14 @@ export const PARENTS_COPY = {
     check1: 'Envía una botella de agua llena y marcada todos los días (cada jugador trae su propia agua; no se proporciona agua compartida).',
     check2: 'Ayuda a recoger la basura de la banca y las gradas al terminar cada juego para representar con orgullo a los Blue Devils.',
     check3: 'Revisa y firma cada semana la Hoja de Elegibilidad del Salón C105 (C o superior en todas las clases y conducta satisfactoria).',
-    check4: 'Usa la línea de texto para padres (619-807-3603) o el correo cjgreen@creightonschools.org con anticipación para avisos de horario o transporte.',
+    check4: 'Usa la línea de texto para padres (619-807-3603) o el correo cgreen@creightonschools.org con anticipación para avisos de horario o transporte.',
     venuesTitle: 'Mapas y Direcciones de Gimnasios del Distrito Creighton',
     venuesSub: 'Abre Google Maps con un toque o copia la dirección para todas las sedes 2026–27.',
     openMaps: 'Google Maps',
     copyAddr: 'Copiar Dirección',
     copiedAddr: '¡Copiada!',
     contactTitle: 'Contacto Rápido para Padres — Entrenador Sr. Cameron Green',
-    contactSub: 'Salón C105 (Ciencias 7.º y 8.º) · Texto Padres: 619-807-3603 · cjgreen@creightonschools.org',
+    contactSub: 'Salón C105 (Ciencias 7.º y 8.º) · Texto Padres: 619-807-3603 · cgreen@creightonschools.org',
     textCoachBtn: 'Enviar Texto al Sr. Green (619-807-3603)',
     emailCoachBtn: 'Enviar Correo al Sr. Green',
   },

@@ -4,12 +4,14 @@ import {
   PARENTS_COPY,
   ParentLang,
   PROGRAM_INFO,
+  ScheduleTeam,
 } from '../data/programData';
 import { getSchoolWeekBounds } from '../utils/helpers';
 
 interface PrintSheetsProps {
   selectedWeekDate: string;
   parentLang: ParentLang;
+  activeTeam: ScheduleTeam;
 }
 
 const PERIOD_ROWS = [
@@ -25,9 +27,11 @@ const PERIOD_ROWS = [
 export const PrintSheets: React.FC<PrintSheetsProps> = ({
   selectedWeekDate,
   parentLang,
+  activeTeam,
 }) => {
   const weekBounds = getSchoolWeekBounds(selectedWeekDate);
   const t = PARENTS_COPY[parentLang];
+  const isGirls = activeTeam === 'girls';
 
   return (
     <>
@@ -55,10 +59,14 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
               />
               <div>
                 <div style={{ fontSize: '14pt', fontWeight: 900, color: '#172554', lineHeight: 1.15 }}>
-                  MONTE VISTA BLUE DEVILS — ROOM C105 WEEKLY ELIGIBILITY FORM
+                  {isGirls
+                    ? 'MONTE VISTA BLUE DEVILS GIRLS — WEEKLY ELIGIBILITY FORM'
+                    : 'MONTE VISTA BLUE DEVILS — ROOM C105 WEEKLY ELIGIBILITY FORM'}
                 </div>
                 <div style={{ fontSize: '9.5pt', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
-                  {PROGRAM_INFO.seasonTitle} · {PROGRAM_INFO.district} · Head Coach {PROGRAM_INFO.headCoach} ({PROGRAM_INFO.coachEmail})
+                  {isGirls
+                    ? `${PROGRAM_INFO.girlsSeasonTitle} · ${PROGRAM_INFO.district} · Head Coach ${PROGRAM_INFO.girlsCoach} (${PROGRAM_INFO.girlsCoachEmail})`
+                    : `${PROGRAM_INFO.seasonTitle} · ${PROGRAM_INFO.district} · Head Coach ${PROGRAM_INFO.headCoach} (${PROGRAM_INFO.coachEmail})`}
                 </div>
               </div>
             </div>
@@ -96,7 +104,15 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
               <strong>Grade:</strong> 6 / 7 / 8
             </div>
             <div style={{ borderBottom: '1px solid #172554', paddingBottom: '4px' }}>
-              <strong>Squad:</strong> R · Y · B · Bk · G
+              {isGirls ? (
+                <>
+                  <strong>Team:</strong> MV Girls (6–8)
+                </>
+              ) : (
+                <>
+                  <strong>Squad:</strong> R · Y · B · Bk · G
+                </>
+              )}
             </div>
             <div style={{ borderBottom: '1px solid #172554', paddingBottom: '4px' }}>
               <strong>Jersey #:</strong>
@@ -159,11 +175,17 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
             <div style={{ borderTop: '1px solid #172554', paddingTop: '5px' }}>
               <strong>Parent / Guardian Signature &amp; Date:</strong>
               <div style={{ fontSize: '8.5pt', color: '#334155', marginTop: '3px' }}>
-                Parent Text Line: {PROGRAM_INFO.parentText} · Pick-Up / Bus 4:00 PM Sharp (Mon/Tue/Thu/Fri)
+                {isGirls
+                  ? `Coach Email: ${PROGRAM_INFO.girlsCoachEmail} · Pick-Up / Bus 4:00 PM Sharp (Mon/Tue/Thu/Fri)`
+                  : `Parent Text Line: ${PROGRAM_INFO.parentText} · Pick-Up / Bus 4:00 PM Sharp (Mon/Tue/Thu/Fri)`}
               </div>
             </div>
             <div style={{ borderTop: '1px solid #172554', paddingTop: '5px' }}>
-              <strong>Coach Mr. Green (Room C105) Verification:</strong>
+              <strong>
+                {isGirls
+                  ? `Coach ${PROGRAM_INFO.girlsCoach} Verification:`
+                  : 'Coach Mr. Green (Room C105) Verification:'}
+              </strong>
               <div style={{ fontSize: '9pt', fontWeight: 700, marginTop: '3px' }}>
                 [ &nbsp; ] Cleared to Play &nbsp;&nbsp;&nbsp; [ &nbsp; ] 1-Week Probation &nbsp;&nbsp;&nbsp; Date: ________
               </div>
@@ -201,7 +223,7 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
                     : 'MONTE VISTA BLUE DEVILS — GUÍA FAMILIAR OFICIAL CSD (1 PÁGINA)'}
                 </div>
                 <div style={{ fontSize: '9.5pt', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
-                  {PROGRAM_INFO.seasonTitle} · {PROGRAM_INFO.district} · {PROGRAM_INFO.schoolAddress}
+                  {isGirls ? PROGRAM_INFO.girlsSeasonTitle : PROGRAM_INFO.seasonTitle} · {PROGRAM_INFO.district} · {PROGRAM_INFO.schoolAddress}
                 </div>
               </div>
             </div>
@@ -266,8 +288,22 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
             <div style={{ fontSize: '8.8pt', lineHeight: 1.35 }}>
               <div>1. {t.check1}</div>
               <div>2. {t.check2}</div>
-              <div>3. {t.check3}</div>
-              <div>4. {t.check4}</div>
+              <div>
+                3.{' '}
+                {isGirls
+                  ? parentLang === 'es'
+                    ? 'Revisa y firma cada semana la Hoja de Elegibilidad Femenil (C o superior en todas las clases y conducta satisfactoria).'
+                    : 'Review and sign your student’s Weekly Girls Basketball Eligibility Form each week (C or above in all classes + satisfactory behavior).'
+                  : t.check3}
+              </div>
+              <div>
+                4.{' '}
+                {isGirls
+                  ? parentLang === 'es'
+                    ? `Envía correo a la Entrenadora ${PROGRAM_INFO.girlsCoach} (${PROGRAM_INFO.girlsCoachEmail}) con anticipación para avisos de horario o transporte.`
+                    : `Email Coach ${PROGRAM_INFO.girlsCoach} (${PROGRAM_INFO.girlsCoachEmail}) ahead of time for any family schedule or ride updates.`
+                  : t.check4}
+              </div>
             </div>
           </div>
 
@@ -319,12 +355,25 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
               color: '#172554',
             }}
           >
-            <span>
-              Boys Coach: {PROGRAM_INFO.headCoach} (Room C105) · {PROGRAM_INFO.coachEmail} · Text: {PROGRAM_INFO.parentText}
-            </span>
-            <span>
-              Girls Coach: {PROGRAM_INFO.girlsCoach} ({PROGRAM_INFO.girlsCoachEmail})
-            </span>
+            {isGirls ? (
+              <>
+                <span>
+                  Girls Head Coach: {PROGRAM_INFO.girlsCoach} ({PROGRAM_INFO.girlsCoachEmail})
+                </span>
+                <span>
+                  Monte Vista Elementary Gym · {PROGRAM_INFO.schoolAddress}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>
+                  Boys Coach: {PROGRAM_INFO.headCoach} (Room C105) · {PROGRAM_INFO.coachEmail} · Text: {PROGRAM_INFO.parentText}
+                </span>
+                <span>
+                  Girls Coach: {PROGRAM_INFO.girlsCoach} ({PROGRAM_INFO.girlsCoachEmail})
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>

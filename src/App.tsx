@@ -9,10 +9,12 @@ import {
 } from 'lucide-react';
 import {
   AudienceTabId,
+  buildResolvedGirlsSchedule,
   buildResolvedSchedule,
   ParentLang,
   PROGRAM_INFO,
   PublicProgramState,
+  ScheduleTeam,
   SHELL_COPY,
 } from './data/programData';
 import {
@@ -31,6 +33,7 @@ import { ParentsFamiliesTab } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
 import { CoachToolkitTab } from './components/CoachToolkitTab';
 import { PrintSheets } from './components/PrintSheets';
+import { TeamSplashScreen } from './components/TeamSplashScreen';
 
 interface NavTabDef {
   id: AudienceTabId;
@@ -44,8 +47,69 @@ const AUDIENCE_TABS: NavTabDef[] = [
   { id: 'coach', icon: ClipboardList },
 ];
 
+interface InitialRouteParams {
+  initialTeam: ScheduleTeam;
+  showSplash: boolean;
+  initialTab: AudienceTabId;
+  autoScrollToPin: boolean;
+}
+
+function readInitialRouteParams(): InitialRouteParams {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawTeam = (params.get('team') || '').trim().toLowerCase();
+    const rawTab = (params.get('tab') || '').trim().toLowerCase();
+
+    const hasValidTeam = rawTeam === 'boys' || rawTeam === 'girls';
+    const initialTeam: ScheduleTeam = rawTeam === 'girls' ? 'girls' : 'boys';
+
+    let initialTab: AudienceTabId = 'today';
+    if (rawTab === 'coach' || rawTab === 'parents' || rawTab === 'players' || rawTab === 'today') {
+      initialTab = rawTab;
+    }
+
+    // If ?tab=coach is passed directly (with or without ?team=), jump straight into the hub
+    const showSplash = !hasValidTeam && rawTab !== 'coach';
+    const autoScrollToPin = rawTab === 'coach';
+
+    return {
+      initialTeam,
+      showSplash,
+      initialTab,
+      autoScrollToPin,
+    };
+  } catch {
+    return {
+      initialTeam: 'boys',
+      showSplash: true,
+      initialTab: 'today',
+      autoScrollToPin: false,
+    };
+  }
+}
+
+function syncUrlTeamParam(team: ScheduleTeam, tab?: AudienceTabId) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('team', team);
+    if (tab === 'coach') {
+      url.searchParams.set('tab', 'coach');
+    } else if (url.searchParams.has('tab') && tab) {
+      url.searchParams.delete('tab');
+    }
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // Ignore history API restrictions inside sandboxed Google Sites iframes
+  }
+}
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<AudienceTabId>('today');
+  const initialRoute = useMemo(() => readInitialRouteParams(), []);
+
+  const [showSplash, setShowSplash] = useState<boolean>(initialRoute.showSplash);
+  const [activeTeam, setActiveTeam] = useState<ScheduleTeam>(initialRoute.initialTeam);
+  const [activeTab, setActiveTab] = useState<AudienceTabId>(initialRoute.initialTab);
+  const [autoScrollToPin, setAutoScrollToPin] = useState<boolean>(initialRoute.autoScrollToPin);
   const [lang, setLang] = useState<ParentLang>(() => {
     const saved = safeGetStorage('mv_parent_lang', 'en');
     return saved === 'es' ? 'es' : 'en';
@@ -80,12 +144,13 @@ export function App() {
     };
   }, []);
 
-  // Scroll immediately to top on EVERY tab change (including keyboard nav & inside Google Sites iframes)
+  // Scroll immediately to top on EVERY tab change (except initial deep-link to Coach PIN)
   useEffect(() => {
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       return;
     }
+    if (showSplash) return;
     try {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     } catch {
@@ -96,7 +161,7 @@ export function App() {
     } catch {
       rootRef.current?.scrollIntoView();
     }
-  }, [activeTab]);
+  }, [activeTab, showSplash]);
 
   // Ensure print mode attribute cleans up cleanly after printing
   useEffect(() => {
@@ -118,18 +183,39 @@ export function App() {
     []
   );
 
-  const resolvedSchedule = useMemo(
+  const resolvedBoysSchedule = useMemo(
     () =>
       buildResolvedSchedule(
         publicState.game1Date,
         publicState.game1Confirmed,
-        publicState.scores
+        publicState.teams?.boys?.scores ?? publicState.scores
       ),
-    [publicState.game1Date, publicState.game1Confirmed, publicState.scores]
+    [publicState.game1Date, publicState.game1Confirmed, publicState.teams, publicState.scores]
+  );
+
+  const resolvedGirlsSchedule = useMemo(
+    () =>
+      buildResolvedGirlsSchedule(
+        publicState.game1Date,
+        publicState.game1Confirmed,
+        publicState.teams?.girls?.scores ?? {}
+      ),
+    [publicState.game1Date, publicState.game1Confirmed, publicState.teams]
+  );
+
+  const handleSelectHubTeam = useCallback(
+    (team: ScheduleTeam) => {
+      setActiveTeam(team);
+      setShowSplash(false);
+      syncUrlTeamParam(team, activeTab);
+    },
+    [activeTab]
   );
 
   const switchTab = (next: AudienceTabId) => {
+    if (next !== 'coach') setAutoScrollToPin(false);
     setActiveTab(next);
+    syncUrlTeamParam(activeTeam, next);
     // Also reset scroll immediately if user clicks the already-active tab
     if (next === activeTab) {
       try {
@@ -168,6 +254,20 @@ export function App() {
   };
 
   const shell = SHELL_COPY[lang];
+  const isGirls = activeTeam === 'girls';
+
+  // Opening Team Selector Splash Screen (skipped automatically if ?team=boys or ?team=girls or ?tab=coach)
+  if (showSplash) {
+    return (
+      <TeamSplashScreen
+        lang={lang}
+        onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
+        resolvedBoysSchedule={resolvedBoysSchedule}
+        resolvedGirlsSchedule={resolvedGirlsSchedule}
+        onSelectTeam={handleSelectHubTeam}
+      />
+    );
+  }
 
   return (
     <>
@@ -183,32 +283,74 @@ export function App() {
           {shell.skipToContent}
         </a>
 
-        {/* STICKY TOP BAR (Desktop/Tablet Full Nav + Global EN | Español Pill) */}
-        <header className="sticky top-0 z-40 bg-[#172554] text-white border-b-4 border-amber-500 shadow-sm">
+        {/* STICKY TOP BAR (Mascot Brand + Non-Truncating Boys↔Girls Pill + Desktop Tabs + EN|ES) */}
+        <header
+          className={`sticky top-0 z-40 bg-[#172554] text-white border-b-4 shadow-sm ${
+            isGirls ? 'border-sky-400' : 'border-yellow-400'
+          }`}
+        >
           <div className="max-w-5xl mx-auto px-3 sm:px-5">
-            <div className="h-16 flex items-center justify-between gap-2 sm:gap-3">
-              {/* Brand */}
-              <button
-                type="button"
-                onClick={() => switchTab('today')}
-                className="flex items-center gap-2.5 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg pr-1 min-w-0"
-              >
-                <span className="inline-flex items-center justify-center w-10 h-11 rounded-xl bg-white border-2 border-amber-400 p-0.5 shadow-xs shrink-0 overflow-hidden">
-                  <img
-                    src={PROGRAM_INFO.mascotLogoUrl}
-                    alt="Monte Vista Blue Devils mascot"
-                    className="w-full h-full object-contain"
-                  />
-                </span>
-                <div className="leading-tight min-w-0">
-                  <span className="block font-athletic font-black text-sm sm:text-base tracking-tight text-white truncate">
+            <div className="h-16 flex items-center justify-between gap-2">
+              {/* Left: Mascot Brand + Compact Non-Truncating Boys <-> Girls Switcher Pill */}
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => switchTab('today')}
+                  aria-label="MV Blue Devils Home"
+                  className="flex items-center gap-2 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg shrink-0"
+                >
+                  <span
+                    className={`inline-flex items-center justify-center w-9 h-10 sm:w-10 sm:h-11 rounded-xl bg-white border-2 p-0.5 shadow-xs shrink-0 overflow-hidden ${
+                      isGirls ? 'border-sky-400' : 'border-yellow-400'
+                    }`}
+                  >
+                    <img
+                      src={PROGRAM_INFO.mascotLogoUrl}
+                      alt="Monte Vista Blue Devils mascot"
+                      className="w-full h-full object-contain"
+                    />
+                  </span>
+                  <span className="hidden sm:block font-athletic font-black text-sm tracking-tight text-white whitespace-nowrap">
                     MV Blue Devils
                   </span>
-                  <span className="block text-[11px] font-semibold text-blue-200 truncate">
-                    {shell.brandSub}
-                  </span>
+                </button>
+
+                {/* Non-Truncating Boys <-> Girls Hub Switcher Pill */}
+                <div
+                  role="group"
+                  aria-label={
+                    lang === 'es'
+                      ? 'Cambiar entre Centro Varonil y Femenil'
+                      : 'Switch between Boys and Girls Basketball Hub'
+                  }
+                  className="inline-flex items-center rounded-xl bg-slate-900/90 border border-white/25 p-0.5 shrink-0"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!isGirls}
+                    onClick={() => handleSelectHubTeam('boys')}
+                    className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-black tracking-wide whitespace-nowrap transition-colors ${
+                      !isGirls
+                        ? 'bg-yellow-400 text-slate-950 shadow-xs'
+                        : 'text-slate-200 hover:text-yellow-300'
+                    }`}
+                  >
+                    {lang === 'es' ? 'Varonil' : 'Boys'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={isGirls}
+                    onClick={() => handleSelectHubTeam('girls')}
+                    className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-black tracking-wide whitespace-nowrap transition-colors ${
+                      isGirls
+                        ? 'bg-sky-400 text-slate-950 shadow-xs'
+                        : 'text-slate-200 hover:text-sky-300'
+                    }`}
+                  >
+                    {lang === 'es' ? 'Femenil' : 'Girls'}
+                  </button>
                 </div>
-              </button>
+              </div>
 
               {/* Desktop / Tablet 4-Tab Audience Bar */}
               <nav aria-label="Primary audience sections" className="hidden lg:block">
@@ -231,9 +373,11 @@ export function App() {
                         tabIndex={selected ? 0 : -1}
                         onClick={() => switchTab(tab.id)}
                         onKeyDown={(e) => handleTabKeyDown(e, idx, true)}
-                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-sm font-extrabold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-xl text-xs xl:text-sm font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                           selected
-                            ? 'bg-amber-500 text-slate-950 shadow-xs'
+                            ? isGirls
+                              ? 'bg-sky-400 text-slate-950 shadow-xs'
+                              : 'bg-yellow-400 text-slate-950 shadow-xs'
                             : 'text-blue-100 hover:bg-white/15 hover:text-white'
                         }`}
                       >
@@ -255,7 +399,7 @@ export function App() {
                   type="button"
                   aria-pressed={lang === 'en'}
                   onClick={() => setLang('en')}
-                  className={`min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors inline-flex items-center gap-1 ${
+                  className={`min-h-[36px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors inline-flex items-center gap-1 ${
                     lang === 'en'
                       ? 'bg-amber-500 text-slate-950 shadow-xs'
                       : 'text-blue-100 hover:text-white'
@@ -268,18 +412,19 @@ export function App() {
                   type="button"
                   aria-pressed={lang === 'es'}
                   onClick={() => setLang('es')}
-                  className={`min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors ${
+                  className={`min-h-[36px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors ${
                     lang === 'es'
                       ? 'bg-amber-500 text-slate-950 shadow-xs'
                       : 'text-blue-100 hover:text-white'
                   }`}
                 >
-                  Español
+                  ES
+                  <span className="hidden sm:inline">pañol</span>
                 </button>
               </div>
             </div>
 
-            {/* Tablet-only secondary row (md..lg) so desktop tabs never crowd the language toggle */}
+            {/* Tablet-only secondary row (md..lg) so desktop tabs never crowd the team/language pills */}
             <nav aria-label="Tablet audience sections" className="hidden md:block lg:hidden pb-2.5">
               <div role="tablist" aria-label="Audience navigation tablet" className="grid grid-cols-4 gap-1.5">
                 {AUDIENCE_TABS.map((tab, idx) => {
@@ -299,7 +444,9 @@ export function App() {
                       onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
                       className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold transition-colors ${
                         selected
-                          ? 'bg-amber-500 text-slate-950 shadow-xs'
+                          ? isGirls
+                            ? 'bg-sky-400 text-slate-950 shadow-xs'
+                            : 'bg-yellow-400 text-slate-950 shadow-xs'
                           : 'bg-white/10 text-blue-100 hover:bg-white/20'
                       }`}
                     >
@@ -326,32 +473,44 @@ export function App() {
             {activeTab === 'today' && (
               <TodayScheduleTab
                 lang={lang}
+                activeTeam={activeTeam}
+                onSelectHubTeam={handleSelectHubTeam}
                 publicState={publicState}
-                resolvedSchedule={resolvedSchedule}
+                resolvedBoysSchedule={resolvedBoysSchedule}
+                resolvedGirlsSchedule={resolvedGirlsSchedule}
                 onJumpToTab={switchTab}
               />
             )}
             {activeTab === 'parents' && (
-              <ParentsFamiliesTab lang={lang} onChangeLang={setLang} />
+              <ParentsFamiliesTab
+                lang={lang}
+                activeTeam={activeTeam}
+                onChangeLang={setLang}
+              />
             )}
             {activeTab === 'players' && (
               <PlayersBrigadeTab
                 lang={lang}
+                activeTeam={activeTeam}
                 selectedWeekDate={selectedWeekDate}
                 onChangeWeekDate={setSelectedWeekDate}
               />
             )}
             {activeTab === 'coach' && (
               <CoachToolkitTab
+                activeTeam={activeTeam}
                 publicState={publicState}
-                resolvedSchedule={resolvedSchedule}
+                resolvedBoysSchedule={resolvedBoysSchedule}
+                resolvedGirlsSchedule={resolvedGirlsSchedule}
                 onUpdatePublicState={updatePublicState}
+                autoScrollToPin={autoScrollToPin}
+                onConsumedAutoScroll={() => setAutoScrollToPin(false)}
               />
             )}
           </div>
         </main>
 
-        {/* CLEAN BILINGUAL FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS */}
+        {/* CLEAN BILINGUAL FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS (TEAM-SCOPED) */}
         <footer className="bg-white border-t border-slate-200 mt-8">
           <div className="max-w-5xl mx-auto px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-slate-700">
             <div className="flex items-center gap-3">
@@ -368,9 +527,19 @@ export function App() {
                   {PROGRAM_INFO.domain}
                 </p>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  {lang === 'es' ? PROGRAM_INFO.rulebookEditionEs : PROGRAM_INFO.rulebookEdition} ·
-                  Coach {PROGRAM_INFO.headCoach} ({lang === 'es' ? 'Salón C105' : 'Room C105'}) ·{' '}
-                  {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}
+                  {lang === 'es' ? PROGRAM_INFO.rulebookEditionEs : PROGRAM_INFO.rulebookEdition} ·{' '}
+                  {isGirls ? (
+                    <>
+                      {lang === 'es' ? 'Entrenadora' : 'Coach'} {PROGRAM_INFO.girlsCoach} (
+                      {PROGRAM_INFO.girlsCoachEmail})
+                    </>
+                  ) : (
+                    <>
+                      Coach {PROGRAM_INFO.headCoach} ({lang === 'es' ? 'Salón C105' : 'Room C105'}) ·{' '}
+                      {PROGRAM_INFO.coachEmail} · {lang === 'es' ? 'Texto' : 'Text'}{' '}
+                      {PROGRAM_INFO.parentText}
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -398,7 +567,9 @@ export function App() {
         {/* MOBILE ACCESSIBLE BOTTOM 4-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
         <nav
           aria-label="Mobile audience navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 border-amber-500 shadow-lg"
+          className={`md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 shadow-lg ${
+            isGirls ? 'border-sky-400' : 'border-yellow-400'
+          }`}
         >
           <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-4">
             {AUDIENCE_TABS.map((tab, idx) => {
@@ -418,7 +589,9 @@ export function App() {
                   onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
                   className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-1 py-1.5 text-[11px] font-extrabold transition-colors ${
                     selected
-                      ? 'bg-amber-500 text-slate-950'
+                      ? isGirls
+                        ? 'bg-sky-400 text-slate-950'
+                        : 'bg-yellow-400 text-slate-950'
                       : 'text-blue-100 hover:bg-white/10'
                   }`}
                 >
@@ -431,8 +604,12 @@ export function App() {
         </nav>
       </div>
 
-      {/* DEDICATED SINGLE-PAGE 8.5x11 US LETTER PRINT SHEETS */}
-      <PrintSheets selectedWeekDate={selectedWeekDate} parentLang={lang} />
+      {/* DEDICATED SINGLE-PAGE 8.5x11 US LETTER PRINT SHEETS (SCOPED TO ACTIVE TEAM) */}
+      <PrintSheets
+        selectedWeekDate={selectedWeekDate}
+        parentLang={lang}
+        activeTeam={activeTeam}
+      />
     </>
   );
 }

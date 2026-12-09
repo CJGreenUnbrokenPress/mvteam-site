@@ -326,7 +326,7 @@ interface ScoreboardSideCardProps {
   lang: ParentLang;
   schedule: TeamCountdownGame[];
   nowMs: number;
-  isSelectedSchedule: boolean;
+  isActiveHub: boolean;
   onSelect?: () => void;
 }
 
@@ -335,7 +335,7 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
   lang,
   schedule,
   nowMs,
-  isSelectedSchedule,
+  isActiveHub,
   onSelect,
 }) => {
   const isBoys = variant === 'boys';
@@ -407,7 +407,7 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
     <button
       type="button"
       onClick={onSelect}
-      aria-pressed={isSelectedSchedule}
+      aria-pressed={isActiveHub}
       className={cardShellClass}
     >
       {/* Top Badge Row */}
@@ -417,12 +417,25 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
           <span className="text-xs font-semibold text-slate-300">{coachLine}</span>
         </div>
 
-        {isLive && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 border border-red-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white animate-pulse shadow-md">
-            <Radio className="w-3.5 h-3.5" aria-hidden="true" />
-            {lang === 'es' ? '¡JUEGO EN VIVO!' : 'GAME LIVE NOW!'}
-          </span>
-        )}
+        <div className="flex items-center gap-1.5">
+          {isActiveHub && (
+            <span
+              className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-black uppercase tracking-wider border ${
+                isBoys
+                  ? 'bg-yellow-400/20 border-yellow-300 text-yellow-200'
+                  : 'bg-sky-400/20 border-sky-300 text-sky-200'
+              }`}
+            >
+              {lang === 'es' ? 'HUB ACTIVO ✓' : 'ACTIVE HUB ✓'}
+            </span>
+          )}
+          {isLive && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 border border-red-400 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white animate-pulse shadow-md">
+              <Radio className="w-3.5 h-3.5" aria-hidden="true" />
+              {lang === 'es' ? '¡JUEGO EN VIVO!' : 'GAME LIVE NOW!'}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Live Digital Countdown Tiles (DD : HH : MM : SS) */}
@@ -486,28 +499,24 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
           {onSelect && (
             <span
               className={`text-[11px] font-extrabold uppercase tracking-wider ${
-                isSelectedSchedule
+                isActiveHub
                   ? isBoys
                     ? 'text-yellow-300'
                     : 'text-sky-300'
                   : 'text-slate-400'
               }`}
             >
-              {isSelectedSchedule
-                ? isBoys
-                  ? lang === 'es'
-                    ? 'Calendario Varonil Activo ✓'
-                    : 'Boys Schedule Active ✓'
-                  : lang === 'es'
-                    ? 'Calendario Femenil Activo ✓'
-                    : 'Girls Schedule Active ✓'
+              {isActiveHub
+                ? lang === 'es'
+                  ? 'HUB ACTIVO ✓'
+                  : 'ACTIVE HUB ✓'
                 : isBoys
                   ? lang === 'es'
-                    ? 'Ver Calendario Varonil ↓'
-                    : 'View Boys Schedule ↓'
+                    ? 'Cambiar al Centro Varonil →'
+                    : 'Switch to Boys Hub →'
                   : lang === 'es'
-                    ? 'Ver Calendario Femenil ↓'
-                    : 'View Girls Schedule ↓'}
+                    ? 'Cambiar al Centro Femenil →'
+                    : 'Switch to Girls Hub →'}
             </span>
           )}
         </div>
@@ -534,15 +543,15 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
 interface SplitCountdownHeroProps {
   lang: ParentLang;
   publicState: PublicProgramState;
-  activeScheduleTeam?: ScheduleTeam;
-  onSelectScheduleTeam?: (team: ScheduleTeam) => void;
+  activeTeam?: ScheduleTeam;
+  onSelectHubTeam?: (team: ScheduleTeam) => void;
 }
 
 export const SplitCountdownHero: React.FC<SplitCountdownHeroProps> = ({
   lang,
   publicState,
-  activeScheduleTeam = 'boys',
-  onSelectScheduleTeam,
+  activeTeam = 'boys',
+  onSelectHubTeam,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
@@ -583,16 +592,16 @@ export const SplitCountdownHero: React.FC<SplitCountdownHeroProps> = ({
           lang={lang}
           schedule={schedules.boys}
           nowMs={nowMs}
-          isSelectedSchedule={activeScheduleTeam === 'boys'}
-          onSelect={onSelectScheduleTeam ? () => onSelectScheduleTeam('boys') : undefined}
+          isActiveHub={activeTeam === 'boys'}
+          onSelect={onSelectHubTeam ? () => onSelectHubTeam('boys') : undefined}
         />
         <ScoreboardSideCard
           variant="girls"
           lang={lang}
           schedule={schedules.girls}
           nowMs={nowMs}
-          isSelectedSchedule={activeScheduleTeam === 'girls'}
-          onSelect={onSelectScheduleTeam ? () => onSelectScheduleTeam('girls') : undefined}
+          isActiveHub={activeTeam === 'girls'}
+          onSelect={onSelectHubTeam ? () => onSelectHubTeam('girls') : undefined}
         />
       </div>
     </section>

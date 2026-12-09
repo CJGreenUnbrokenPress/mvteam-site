@@ -20,6 +20,7 @@ import {
   PARENTS_COPY,
   ParentLang,
   PROGRAM_INFO,
+  ScheduleTeam,
 } from '../data/programData';
 import {
   buildGoogleMapsUrl,
@@ -29,14 +30,17 @@ import {
 
 interface ParentsFamiliesTabProps {
   lang: ParentLang;
+  activeTeam: ScheduleTeam;
   onChangeLang: (next: ParentLang) => void;
 }
 
 export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
   lang,
+  activeTeam,
   onChangeLang,
 }) => {
   const t = PARENTS_COPY[lang];
+  const isGirls = activeTeam === 'girls';
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const handleCopy = async (id: string, text: string) => {
@@ -49,14 +53,38 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
     }
   };
 
+  const checklistItems = isGirls
+    ? [
+        t.check1,
+        t.check2,
+        lang === 'es'
+          ? 'Revisa y firma cada semana la Hoja de Elegibilidad del equipo femenil (C o superior en todas las clases y conducta satisfactoria).'
+          : 'Review and sign your student’s Weekly Girls Basketball Eligibility Form each week (C or above in all classes + satisfactory behavior).',
+        lang === 'es'
+          ? `Envía un correo a la Entrenadora Ms. Savana Hoover (${PROGRAM_INFO.girlsCoachEmail}) con anticipación para avisos de horario o transporte.`
+          : `Email Coach Ms. Savana Hoover (${PROGRAM_INFO.girlsCoachEmail}) ahead of time for any family schedule or ride updates.`,
+      ]
+    : [t.check1, t.check2, t.check3, t.check4];
+
   return (
     <div className="space-y-6">
       {/* 1. HEADER + PROMINENT 1-TAP ENGLISH / ESPAÑOL TOGGLE + PRINT BUTTON */}
-      <section className="rounded-2xl bg-white border-2 border-[#1e3a8a] p-5 sm:p-6 shadow-sm">
+      <section
+        className={`rounded-2xl bg-white border-2 p-5 sm:p-6 shadow-sm ${
+          isGirls ? 'border-sky-500' : 'border-[#1e3a8a]'
+        }`}
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#1e3a8a]">
-              {PROGRAM_INFO.school} · {PROGRAM_INFO.district}
+              {lang === 'es' ? PROGRAM_INFO.schoolEs : PROGRAM_INFO.school} ·{' '}
+              {isGirls
+                ? lang === 'es'
+                  ? 'Básquetbol Femenil (6–8)'
+                  : 'Girls Basketball (6–8)'
+                : lang === 'es'
+                  ? 'Básquetbol Varonil (6–8)'
+                  : 'Boys Basketball (6–8)'}
             </p>
             <h1 className="font-athletic text-2xl sm:text-3xl font-black text-[#172554] mt-1">
               {t.pageTitle}
@@ -216,7 +244,7 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
           </h2>
         </div>
         <ul className="space-y-2.5 text-base text-slate-800">
-          {[t.check1, t.check2, t.check3, t.check4].map((item, idx) => (
+          {checklistItems.map((item, idx) => (
             <li key={idx} className="flex items-start gap-3">
               <span className="mt-1 inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1e3a8a] text-white text-xs font-extrabold shrink-0">
                 {idx + 1}
@@ -293,27 +321,51 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
         </div>
       </section>
 
-      {/* 6. QUICK PARENT CONTACT CARD */}
-      <section className="rounded-2xl bg-[#172554] text-white p-5 sm:p-6 shadow-sm">
-        <h2 className="font-athletic text-xl font-black text-white">{t.contactTitle}</h2>
-        <p className="text-sm text-blue-100 mt-1">{t.contactSub}</p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <a
-            href={`sms:${PROGRAM_INFO.parentTextSms}`}
-            className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition-colors"
-          >
-            <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {t.textCoachBtn}
-          </a>
-          <a
-            href={`mailto:${PROGRAM_INFO.coachEmail}`}
-            className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm transition-colors"
-          >
-            <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {t.emailCoachBtn}
-          </a>
-        </div>
-      </section>
+      {/* 6. QUICK PARENT CONTACT CARD (SCOPED TO BOYS OR GIRLS COACH) */}
+      {isGirls ? (
+        <section className="rounded-2xl bg-gradient-to-r from-[#0c4a6e] to-[#172554] border-2 border-sky-400 text-white p-5 sm:p-6 shadow-sm">
+          <h2 className="font-athletic text-xl font-black text-white">
+            {lang === 'es'
+              ? `Contacto Rápido para Padres — Entrenadora ${PROGRAM_INFO.girlsCoach}`
+              : `Quick Parent Contact — Coach ${PROGRAM_INFO.girlsCoach}`}
+          </h2>
+          <p className="text-sm text-sky-100 mt-1">
+            {lang === 'es'
+              ? `Básquetbol Femenil Monte Vista (Grados 6–8) · ${PROGRAM_INFO.schoolAddress} · ${PROGRAM_INFO.girlsCoachEmail}`
+              : `Monte Vista Girls Basketball (Grades 6–8) · ${PROGRAM_INFO.schoolAddress} · ${PROGRAM_INFO.girlsCoachEmail}`}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a
+              href={`mailto:${PROGRAM_INFO.girlsCoachEmail}`}
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-sm transition-colors"
+            >
+              <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {lang === 'es' ? 'Enviar Correo a Coach Hoover' : 'Email Coach Hoover'}
+            </a>
+          </div>
+        </section>
+      ) : (
+        <section className="rounded-2xl bg-[#172554] text-white p-5 sm:p-6 shadow-sm">
+          <h2 className="font-athletic text-xl font-black text-white">{t.contactTitle}</h2>
+          <p className="text-sm text-blue-100 mt-1">{t.contactSub}</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a
+              href={`sms:${PROGRAM_INFO.parentTextSms}`}
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition-colors"
+            >
+              <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {t.textCoachBtn}
+            </a>
+            <a
+              href={`mailto:${PROGRAM_INFO.coachEmail}`}
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm transition-colors"
+            >
+              <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {t.emailCoachBtn}
+            </a>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

@@ -20,16 +20,18 @@ import {
   AlbumLayout,
   AlbumSettings,
   DEFAULT_ALBUM_SETTINGS,
+  DEFAULT_GIRLS_ALBUM_SETTINGS,
   PHOTO_CHAPTER_PRESETS,
   PhotoCropFocus,
   PhotoFrameStyle,
   PhotoSize,
   PhotoVisibility,
   PublicProgramState,
+  ScheduleTeam,
   TeamPhoto,
+  updateTeamSlice,
 } from '../data/programData';
 import {
-  buildDriveThumbnailUrl,
   compressImageToJpegBase64,
   extractDriveFileId,
   getPhoenixNow,
@@ -46,8 +48,10 @@ import {
   updatePhotoInCloud,
   uploadPhotoToCloud,
 } from '../utils/appsScript';
+import { DrivePhotoImg, primePhotoBase64Cache } from './DrivePhotoImg';
 
 interface PhotoBookStudioProps {
+  team: ScheduleTeam;
   coachPin: string;
   publicState: PublicProgramState;
   onUpdatePublicState: (updater: (prev: PublicProgramState) => PublicProgramState) => void;
@@ -60,14 +64,21 @@ function getCropClass(focus: PhotoCropFocus): string {
 }
 
 export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
+  team,
   coachPin,
   publicState,
   onUpdatePublicState,
 }) => {
+  const isGirls = team === 'girls';
+  const fallbackAlbum = isGirls ? DEFAULT_GIRLS_ALBUM_SETTINGS : DEFAULT_ALBUM_SETTINGS;
+  const teamSlice = publicState.teams?.[team];
+  const teamPublicPhotos =
+    teamSlice?.publicPhotos ?? (team === 'boys' ? publicState.publicPhotos : []);
+
   /* =========================================================================
      SUB-PANEL A: ALBUM LOOK & FEEL BAR (set_album_settings)
      ========================================================================= */
-  const currentAlbum = publicState.albumSettings || DEFAULT_ALBUM_SETTINGS;
+  const currentAlbum = teamSlice?.albumSettings || fallbackAlbum;
   const [albumLayout, setAlbumLayout] = useState<AlbumLayout>(currentAlbum.layout);
   const [albumTitle, setAlbumTitle] = useState<string>(currentAlbum.title);
   const [albumSubtitle, setAlbumSubtitle] = useState<string>(currentAlbum.subtitle);
@@ -78,31 +89,32 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
     setAlbumLayout(currentAlbum.layout);
     setAlbumTitle(currentAlbum.title);
     setAlbumSubtitle(currentAlbum.subtitle);
-  }, [currentAlbum.layout, currentAlbum.title, currentAlbum.subtitle]);
+  }, [currentAlbum.layout, currentAlbum.title, currentAlbum.subtitle, team]);
 
   const handleSaveAlbumStyle = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextSettings: AlbumSettings = {
       layout: albumLayout,
-      title: albumTitle.trim() || DEFAULT_ALBUM_SETTINGS.title,
-      subtitle: albumSubtitle.trim() || DEFAULT_ALBUM_SETTINGS.subtitle,
+      title: albumTitle.trim() || fallbackAlbum.title,
+      subtitle: albumSubtitle.trim() || fallbackAlbum.subtitle,
     };
     setAlbumSaving(true);
     setAlbumStatus(null);
-    const res = await publishAlbumSettingsToCloud(coachPin.trim(), nextSettings);
+    const res = await publishAlbumSettingsToCloud(coachPin.trim(), nextSettings, team);
     setAlbumSaving(false);
     if (!res.ok && res.syncedToCloud) {
       setAlbumStatus(res.error || 'Apps Script rejected album update (check Coach PIN).');
       return;
     }
-    onUpdatePublicState((prev) => ({
-      ...prev,
-      albumSettings: nextSettings,
-      updatedAt: new Date().toISOString(),
-    }));
+    onUpdatePublicState((prev) =>
+      updateTeamSlice(prev, team, (slice) => ({
+        ...slice,
+        albumSettings: nextSettings,
+      }))
+    );
     setAlbumStatus(
       res.syncedToCloud
-        ? 'Album style saved live for all families!'
+        ? `${isGirls ? 'Girls' : 'Boys'} album style saved live for all families!`
         : res.error || 'Album style saved locally.'
     );
   };
@@ -138,8 +150,8 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
      ========================================================================= */
   const [allPhotos, setAllPhotos] = useState<TeamPhoto[]>(() => {
     const map = new Map<string, TeamPhoto>();
-    for (const p of publicState.publicPhotos) map.set(p.id, p);
-    for (const p of loadCachedFamilyPhotos()) map.set(p.id, p);
+    for (const p of teamPublicPhotos) map.set(p.id, p);
+    for (const p of loadCachedFamilyPhotos(team)) map.set(p.id, p);
     return sortPhotosByOrder(Array.from(map.values()));
   });
   const [loadingPhotos, setLoadingPhotos] = useState<boolean>(false);
@@ -172,30 +184,31 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
       setAllPhotos(normalizedOrder);
       const pubOnly = normalizedOrder.filter((p) => p.tier === 'public');
       const famOnly = normalizedOrder.filter((p) => p.tier === 'family');
-      saveCachedFamilyPhotos(famOnly);
-      onUpdatePublicState((prev) => ({
-        ...prev,
-        publicPhotos: pubOnly,
-        updatedAt: new Date().toISOString(),
-      }));
+      saveCachedFamilyPhotos(famOnly, team);
+      onUpdatePublicState((prev) =>
+        updateTeamSlice(prev, team, (slice) => ({
+          ...slice,
+          publicPhotos: pubOnly,
+        }))
+      );
     },
-    [onUpdatePublicState]
+    [onUpdatePublicState, team]
   );
 
   const refreshAllPhotos = useCallback(async () => {
     setLoadingPhotos(true);
     setManagerMsg(null);
-    const res = await fetchAllCoachPhotos(coachPin, publicState.publicPhotos);
+    const res = await fetchAllCoachPhotos(coachPin, teamPublicPhotos, team);
     setLoadingPhotos(false);
     setAllPhotos(res.photos);
     if (res.message) setManagerMsg(res.message);
-  }, [coachPin, publicState.publicPhotos]);
+  }, [coachPin, teamPublicPhotos, team]);
 
-  // Automatically fetch ALL posted photos (public + family) on mount behind Coach PIN
+  // Automatically fetch ALL posted photos (public + family) on mount or team change
   useEffect(() => {
     void refreshAllPhotos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coachPin]);
+  }, [coachPin, team]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -229,6 +242,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
 
     const res = await uploadPhotoToCloud({
       coachPin: coachPin.trim(),
+      team,
       caption: caption.trim(),
       date: date || getPhoenixNow().isoDate,
       chapter: chapter.trim() || 'Practice',
@@ -264,6 +278,10 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
       return;
     }
 
+    if (preview?.dataUrl) {
+      primePhotoBase64Cache(returnedId, preview.dataUrl);
+    }
+
     const normalizedReturned = res.data?.photo ? normalizePhoto(res.data.photo, 0) : null;
     const newPhoto: TeamPhoto = normalizedReturned ?? {
       id: `photo-${Date.now()}`,
@@ -291,7 +309,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
     setUploadStage('posted');
     setUploadMsg(
       res.syncedToCloud
-        ? 'Posted! Your photo is now live in the Team Photo Book.'
+        ? `Posted! Your photo is now live in the ${isGirls ? 'Girls' : 'Boys'} Team Photo Book.`
         : res.error || 'Posted locally on this device.'
     );
     window.setTimeout(() => {
@@ -304,7 +322,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
     syncAllPhotosIntoCaches(nextList);
     setManagerMsg(`Saving order (${label})...`);
     const orderedIds = nextList.map((p) => p.id);
-    const res = await reorderPhotosInCloud(coachPin.trim(), orderedIds);
+    const res = await reorderPhotosInCloud(coachPin.trim(), orderedIds, team);
     if (!res.ok && res.syncedToCloud) {
       setManagerMsg(res.error || 'Apps Script rejected reorder (check Coach PIN).');
       return;
@@ -351,6 +369,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
     setManagerMsg(null);
     const res = await updatePhotoInCloud({
       coachPin: coachPin.trim(),
+      team,
       id: photo.id,
       caption: editDraft.caption.trim(),
       date: editDraft.date,
@@ -417,6 +436,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
 
     const res = await deletePhotoInCloud({
       coachPin: coachPin.trim(),
+      team,
       id: photo.id,
       fileId: photo.fileId || photo.driveFileId,
       trashDriveFile: true,
@@ -604,11 +624,34 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                 }`}
               >
                 <div className="aspect-[16/10] w-full overflow-hidden rounded bg-slate-200">
-                  <img
-                    src={preview ? preview.dataUrl : buildDriveThumbnailUrl(parsedDriveId!)}
-                    alt="Pre-upload preview"
-                    className={`w-full h-full object-cover ${getCropClass(cropFocus)}`}
-                  />
+                  {preview ? (
+                    <img
+                      src={preview.dataUrl}
+                      alt="Pre-upload preview"
+                      className={`w-full h-full object-cover ${getCropClass(cropFocus)}`}
+                    />
+                  ) : (
+                    <DrivePhotoImg
+                      photo={{
+                        id: parsedDriveId!,
+                        fileId: parsedDriveId!,
+                        driveFileId: parsedDriveId!,
+                        caption: caption || 'Google Drive Preview',
+                        date,
+                        dateIso: date,
+                        chapter: chapter || 'Practice',
+                        size,
+                        frameStyle,
+                        cropFocus,
+                        tier,
+                        visibility: tier,
+                        sortOrder: 0,
+                      }}
+                      accessPin={coachPin || undefined}
+                      alt="Pre-upload preview"
+                      className={`w-full h-full object-cover ${getCropClass(cropFocus)}`}
+                    />
+                  )}
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs font-bold opacity-85">
                   <span>
@@ -809,9 +852,6 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
             {allPhotos.map((photo, idx) => {
               const isEditing = editingId === photo.id && editDraft !== null;
               const isDeleteArmed = armedDeleteId === photo.id;
-              const imgSrc = photo.fileId
-                ? buildDriveThumbnailUrl(photo.fileId)
-                : photo.thumbnailUrl || photo.url || '';
 
               return (
                 <div
@@ -821,9 +861,10 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                   {/* Card Top Preview Row */}
                   <div className="flex gap-3">
                     <div className="w-24 h-20 rounded-lg overflow-hidden bg-slate-200 border border-slate-200 shrink-0 relative">
-                      <img
-                        src={imgSrc}
+                      <DrivePhotoImg
+                        photo={photo}
                         alt={photo.caption}
+                        accessPin={coachPin.trim()}
                         className={`w-full h-full object-cover ${getCropClass(photo.cropFocus)}`}
                       />
                       <span className="absolute top-1 left-1 rounded bg-[#172554]/90 text-amber-300 px-1.5 py-0.5 text-[10px] font-black">

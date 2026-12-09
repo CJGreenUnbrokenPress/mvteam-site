@@ -14,17 +14,20 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_ALBUM_SETTINGS,
+  DEFAULT_GIRLS_ALBUM_SETTINGS,
   ParentLang,
   PhotoCropFocus,
   PublicProgramState,
+  ScheduleTeam,
   SHELL_COPY,
   TeamPhoto,
 } from '../data/programData';
-import { buildDriveThumbnailUrl } from '../utils/helpers';
 import { fetchFamilyPhotos, sortPhotosByOrder } from '../utils/appsScript';
+import { DrivePhotoImg } from './DrivePhotoImg';
 
 interface TeamPhotoBookProps {
   lang: ParentLang;
+  activeTeam: ScheduleTeam;
   publicState: PublicProgramState;
 }
 
@@ -34,53 +37,21 @@ function getCropClass(focus: PhotoCropFocus): string {
   return 'object-center';
 }
 
-function getPrimaryPhotoSrc(photo: TeamPhoto): string {
-  const id = photo.fileId || photo.driveFileId;
-  if (id) return buildDriveThumbnailUrl(id);
-  return photo.thumbnailUrl || photo.url || '';
-}
-
-function getFallbackPhotoSrc(photo: TeamPhoto): string | null {
-  return photo.thumbnailUrl || photo.url || null;
-}
-
-interface PhotoImgProps {
-  photo: TeamPhoto;
-  alt: string;
-  className: string;
-  eager?: boolean;
-}
-
-const PhotoImg: React.FC<PhotoImgProps> = ({ photo, alt, className, eager = false }) => {
-  const primary = getPrimaryPhotoSrc(photo);
-  const fallback = getFallbackPhotoSrc(photo);
-  const [src, setSrc] = useState<string>(primary);
-
-  useEffect(() => {
-    setSrc(primary);
-  }, [primary]);
-
-  return (
-    <img
-      src={src}
-      alt={alt}
-      loading={eager ? 'eager' : 'lazy'}
-      onError={() => {
-        if (fallback && src !== fallback) {
-          setSrc(fallback);
-        }
-      }}
-      className={className}
-    />
-  );
-};
-
-export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState }) => {
+export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
+  lang,
+  activeTeam,
+  publicState,
+}) => {
   const copy = SHELL_COPY[lang].today;
-  const album = publicState.albumSettings || DEFAULT_ALBUM_SETTINGS;
+  const teamSlice = publicState.teams?.[activeTeam];
+  const fallbackAlbum =
+    activeTeam === 'girls' ? DEFAULT_GIRLS_ALBUM_SETTINGS : DEFAULT_ALBUM_SETTINGS;
+  const album = teamSlice?.albumSettings || fallbackAlbum;
+  const teamPublicPhotos = teamSlice?.publicPhotos ?? (activeTeam === 'boys' ? publicState.publicPhotos : []);
 
   // Family PIN Unlock State
   const [familyPinInput, setFamilyPinInput] = useState<string>('');
+  const [unlockedPin, setUnlockedPin] = useState<string>('');
   const [familyUnlocked, setFamilyUnlocked] = useState<boolean>(false);
   const [familyPhotos, setFamilyPhotos] = useState<TeamPhoto[]>([]);
   const [familyFolderOverride, setFamilyFolderOverride] = useState<string | undefined>(undefined);
@@ -90,19 +61,32 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
   // Full-Screen Photo Book Lightbox (index into visiblePhotos)
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
+  // Reset team-scoped family photos whenever the user switches Boys <-> Girls hub
+  useEffect(() => {
+    setFamilyUnlocked(false);
+    setUnlockedPin('');
+    setFamilyPhotos([]);
+    setFamilyFolderOverride(undefined);
+    setFamilyPinMsg(null);
+    setLightboxIdx(null);
+  }, [activeTeam]);
+
   const handleUnlockFamilyPhotos = async (e: React.FormEvent) => {
     e.preventDefault();
     setFamilyLoading(true);
     setFamilyPinMsg(null);
-    const res = await fetchFamilyPhotos(familyPinInput);
+    const pinTrimmed = familyPinInput.trim();
+    const res = await fetchFamilyPhotos(pinTrimmed, activeTeam);
     setFamilyLoading(false);
     if (res.ok) {
       setFamilyUnlocked(true);
+      setUnlockedPin(pinTrimmed);
       setFamilyPhotos(res.photos);
       if (res.sharedDriveFolderUrl) setFamilyFolderOverride(res.sharedDriveFolderUrl);
       if (res.message) setFamilyPinMsg(res.message);
     } else {
       setFamilyUnlocked(false);
+      setUnlockedPin('');
       setFamilyPinMsg(
         res.message ||
           (lang === 'es' ? 'PIN familiar incorrecto.' : 'Incorrect Family PIN.')
@@ -113,7 +97,7 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
   // Merge public + unlocked family photos in exact sortOrder
   const visiblePhotos = useMemo(() => {
     const map = new Map<string, TeamPhoto>();
-    for (const p of publicState.publicPhotos) {
+    for (const p of teamPublicPhotos) {
       map.set(p.id, p);
     }
     if (familyUnlocked) {
@@ -122,7 +106,7 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
       }
     }
     return sortPhotosByOrder(Array.from(map.values()));
-  }, [publicState.publicPhotos, familyUnlocked, familyPhotos]);
+  }, [teamPublicPhotos, familyUnlocked, familyPhotos]);
 
   // Group into ordered chapters for the 'photobook' scrapbook spread
   const chapterGroups = useMemo(() => {
@@ -170,7 +154,7 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
   }, [lightboxIdx, visiblePhotos.length]);
 
   const effectiveSharedFolderUrl =
-    familyFolderOverride || publicState.sharedDriveFolderUrl || '';
+    familyFolderOverride || teamSlice?.sharedDriveFolderUrl || publicState.sharedDriveFolderUrl || '';
 
   const activeLightboxPhoto =
     lightboxIdx !== null && visiblePhotos[lightboxIdx] ? visiblePhotos[lightboxIdx] : null;
@@ -311,7 +295,13 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
       {/* EMPTY STATE */}
       {visiblePhotos.length === 0 ? (
         <div className="rounded-xl bg-white/80 border border-dashed border-slate-300 p-8 text-center text-sm text-slate-700 space-y-1">
-          <p className="font-bold text-[#172554]">{copy.publicEmpty}</p>
+          <p className="font-bold text-[#172554]">
+            {activeTeam === 'girls'
+              ? lang === 'es'
+                ? 'Aún no hay fotos femeniles publicadas — la Entrenadora Ms. Savana Hoover puede subir momentos desde el Panel del Coach.'
+                : 'No Girls highlight photos posted yet — Coach Ms. Savana Hoover can upload practice & game moments from Coach Toolkit.'
+              : copy.publicEmpty}
+          </p>
         </div>
       ) : album.layout === 'photobook' ? (
         /* =====================================================================
@@ -374,9 +364,10 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
                           photo.frameStyle === 'matte' ? 'ring-2 ring-white/80' : ''
                         }`}
                       >
-                        <PhotoImg
+                        <DrivePhotoImg
                           photo={photo}
                           alt={captionText}
+                          accessPin={unlockedPin || undefined}
                           className={`w-full h-full object-cover ${getCropClass(
                             photo.cropFocus
                           )} group-hover:scale-[1.03] transition-transform duration-300`}
@@ -451,9 +442,10 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
                 onClick={() => setLightboxIdx(globalIdx)}
                 className={`group relative overflow-hidden rounded-2xl bg-slate-900 text-left shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${spanClass} ${heightClass} ${borderAccent}`}
               >
-                <PhotoImg
+                <DrivePhotoImg
                   photo={photo}
                   alt={captionText}
+                  accessPin={unlockedPin || undefined}
                   className={`w-full h-full object-cover ${getCropClass(
                     photo.cropFocus
                   )} group-hover:scale-[1.04] transition-transform duration-300`}
@@ -506,9 +498,10 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
                 className={`group text-left rounded-xl overflow-hidden bg-white shadow-xs hover:shadow-md transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1e3a8a] ${borderAccent}`}
               >
                 <div className="aspect-[16/10] w-full bg-slate-200 overflow-hidden relative">
-                  <PhotoImg
+                  <DrivePhotoImg
                     photo={photo}
                     alt={captionText}
+                    accessPin={unlockedPin || undefined}
                     className={`w-full h-full object-cover ${getCropClass(
                       photo.cropFocus
                     )} group-hover:scale-[1.03] transition-transform duration-300`}
@@ -579,9 +572,10 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({ lang, publicState 
 
             {/* High-Res Photo Stage */}
             <div className="relative bg-slate-950 flex-1 flex items-center justify-center min-h-[260px] overflow-hidden">
-              <PhotoImg
+              <DrivePhotoImg
                 photo={activeLightboxPhoto}
                 alt={activeLightboxPhoto.caption}
+                accessPin={unlockedPin || undefined}
                 eager
                 className="max-h-[65vh] w-full object-contain"
               />
