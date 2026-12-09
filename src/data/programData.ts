@@ -4,6 +4,16 @@ export type ScheduleFilter = 'all' | 'mv' | 'road' | 'post';
 export type Game1DateOption = '2027-01-05' | '2027-01-07';
 export type AnnouncementTone = 'info' | 'important' | 'urgent';
 export type PhotoVisibility = 'public' | 'family';
+export type AlbumLayout = 'photobook' | 'mosaic' | 'grid';
+export type PhotoSize = 'normal' | 'hero' | 'wide';
+export type PhotoFrameStyle = 'polaroid' | 'matte' | 'gold';
+export type PhotoCropFocus = 'top' | 'center' | 'bottom';
+
+export interface AlbumSettings {
+  layout: AlbumLayout;
+  title: string;
+  subtitle: string;
+}
 
 export interface GameScore {
   mvScore: number;
@@ -21,11 +31,21 @@ export interface LiveAnnouncement {
 
 export interface TeamPhoto {
   id: string;
+  fileId: string;
   driveFileId: string;
   caption: string;
   captionEs?: string;
-  dateIso: string; // YYYY-MM-DD
-  visibility: PhotoVisibility;
+  date: string; // YYYY-MM-DD
+  dateIso: string; // Alias kept for compatibility
+  chapter: string;
+  size: PhotoSize;
+  frameStyle: PhotoFrameStyle;
+  cropFocus: PhotoCropFocus;
+  tier: PhotoVisibility;
+  visibility: PhotoVisibility; // Alias kept for compatibility
+  sortOrder: number;
+  thumbnailUrl?: string;
+  url?: string;
 }
 
 export interface PublicProgramState {
@@ -34,9 +54,17 @@ export interface PublicProgramState {
   game1Confirmed: boolean;
   scores: Record<string, GameScore>;
   publicPhotos: TeamPhoto[];
+  albumSettings: AlbumSettings;
   sharedDriveFolderUrl?: string;
   updatedAt?: string;
 }
+
+export const PHOTO_CHAPTER_PRESETS = [
+  'Practice',
+  'Game Day',
+  'Court Brigade',
+  'Team Huddle',
+] as const;
 
 export interface ScheduleGame {
   id: string;
@@ -120,16 +148,25 @@ export interface CoachChecklistItem {
 }
 
 /* ============================================================================
-   GOOGLE APPS SCRIPT & LIVE CONFIG (SINGLE SOURCE OF TRUTH)
-   Paste your deployed Apps Script Web App URL below (or set VITE_APPS_SCRIPT_URL).
-   When blank, the app runs 100% offline/localStorage-backed without errors.
+   GOOGLE APPS SCRIPT & LIVE CONFIG (PRE-WIRED PRODUCTION ENDPOINT)
    ============================================================================ */
+export const DEFAULT_APPS_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbyfr-wy9hYEbH1LpUuYm1PkC9vQr1wHnhjTTJ3cf7yB2XSXBWoQUWLZ27cttFpgtYvG/exec';
+
 export const APPS_SCRIPT_CONFIG = {
-  webAppUrl: (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '',
+  webAppUrl:
+    (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() ||
+    DEFAULT_APPS_SCRIPT_URL,
   defaultSharedDriveFolderUrl:
     (import.meta.env.VITE_SHARED_PHOTOS_FOLDER_URL as string | undefined)?.trim() || '',
   defaultGame1Date: '2027-01-05' as Game1DateOption,
   defaultGame1Confirmed: false,
+};
+
+export const DEFAULT_ALBUM_SETTINGS: AlbumSettings = {
+  layout: 'photobook',
+  title: 'Blue Devils Team Photo Book',
+  subtitle: '2026–27 Practice Highlights, Game-Day Moments & Court Brigade Memories',
 };
 
 export const DEFAULT_PUBLIC_STATE: PublicProgramState = {
@@ -138,6 +175,7 @@ export const DEFAULT_PUBLIC_STATE: PublicProgramState = {
   game1Confirmed: APPS_SCRIPT_CONFIG.defaultGame1Confirmed,
   scores: {},
   publicPhotos: [],
+  albumSettings: DEFAULT_ALBUM_SETTINGS,
   sharedDriveFolderUrl: APPS_SCRIPT_CONFIG.defaultSharedDriveFolderUrl,
 };
 

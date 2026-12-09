@@ -10,12 +10,12 @@ In Google Apps Script (**Project Settings → Script Properties**), add:
 
 | Property Key | Example Value | Purpose |
 | --- | --- | --- |
-| `COACH_PIN` | `1050` | Required for all `POST` actions (`set_announcement`, `set_game_score`, `set_game1_date`, `upload_photo`). |
+| `COACH_PIN` | `1050` | Required for Coach `GET` (`coach_photos`) and all `POST` actions (`set_announcement`, `set_game_score`, `set_game1_date`, `set_album_settings`, `upload_photo`, `update_photo`, `reorder_photos`, `delete_photo`). |
 | `FAMILY_PIN` | `2027` | Required for `GET ?action=family_photos&familyPin=...` to reveal family-tier photos. |
 | `DRIVE_FOLDER_ID` | `1AbCdEfGhIjKlMnOpQrStUvWxYz` | Google Drive folder where uploaded practice photos are saved. |
 | `SHARED_FOLDER_URL` | `https://drive.google.com/drive/folders/...` | Optional link displayed on the **Open Shared Practice Photos Folder** button. |
 
-> **CORS Note:** The frontend sends all `POST` requests with `Content-Type: text/plain;charset=utf-8` and `JSON.stringify(payload)` so browsers skip CORS preflight `OPTIONS` requests cleanly inside both `mvteam.win` and Google Sites `<iframe>` embeds.
+> **CORS Note:** The frontend sends all `POST` requests with `Content-Type: text/plain;charset=utf-8`, `redirect: "follow"`, and `JSON.stringify(payload)` so browsers skip CORS preflight `OPTIONS` requests cleanly inside both `mvteam.win` and Google Sites `<iframe>` embeds.
 
 ---
 
@@ -176,6 +176,11 @@ function readPublicState() {
     game1Date: '2027-01-05',
     game1Confirmed: false,
     scores: {},
+    albumSettings: {
+      layout: 'photobook',
+      title: '2026–27 Blue Devils Season Photo Book',
+      subtitle: 'Practice highlights, game nights, and Court Brigade moments',
+    },
     publicPhotos: [],
     sharedDriveFolderUrl: sharedUrl,
     updatedAt: new Date().toISOString(),
@@ -232,6 +237,20 @@ function doGet(e) {
     });
   }
 
+  if (action === 'coach_photos') {
+    const expectedCoachPin = getProps().getProperty('COACH_PIN') || '';
+    const suppliedPin = (e && e.parameter && (e.parameter.pin || e.parameter.coachPin)) || '';
+    if (!expectedCoachPin || String(suppliedPin).trim() !== String(expectedCoachPin).trim()) {
+      return jsonOut({ ok: false, error: 'Invalid Coach PIN.' });
+    }
+    const state = readPublicState();
+    const allPhotos = (state.publicPhotos || []).concat(readFamilyPhotos());
+    allPhotos.sort(function (a, b) {
+      return (a.sortOrder || 0) - (b.sortOrder || 0);
+    });
+    return jsonOut({ ok: true, photos: allPhotos, albumSettings: state.albumSettings });
+  }
+
   return jsonOut({ ok: false, error: 'Unknown GET action.' });
 }
 
@@ -244,7 +263,8 @@ function doPost(e) {
   }
 
   const expectedCoachPin = getProps().getProperty('COACH_PIN') || '';
-  if (!expectedCoachPin || String(payload.coachPin || '').trim() !== String(expectedCoachPin).trim()) {
+  const suppliedPin = payload.pin || payload.coachPin || '';
+  if (!expectedCoachPin || String(suppliedPin).trim() !== String(expectedCoachPin).trim()) {
     return jsonOut({ ok: false, error: 'Invalid Coach PIN.' });
   }
 
@@ -280,10 +300,23 @@ function doPost(e) {
     return jsonOut({ ok: true, state: state });
   }
 
-  if (action === 'upload_photo') {
-    let driveFileId = String(payload.driveFileId || '').trim();
+  if (action === 'set_album_settings') {
+    const layout = ['photobook', 'mosaic', 'grid'].indexOf(payload.layout) !== -1
+      ? payload.layout
+      : 'photobook';
+    state.albumSettings = {
+      layout: layout,
+      title: String(payload.title || '2026–27 Blue Devils Season Photo Book').trim(),
+      subtitle: String(payload.subtitle || '').trim(),
+    };
+    writePublicState(state);
+    return jsonOut({ ok: true, albumSettings: state.albumSettings, state: state });
+  }
 
-    if (!driveFileId && payload.imageBase64) {
+  if (action === 'upload_photo') {
+    let fileId = String(payload.fileId || payload.driveFileId || '').trim();
+
+    if (!fileId && payload.imageBase64) {
       const folderId = getProps().getProperty('DRIVE_FOLDER_ID');
       if (!folderId) {
         return jsonOut({ ok: false, error: 'DRIVE_FOLDER_ID Script Property is not set.' });
@@ -296,23 +329,39 @@ function doPost(e) {
       const file = folder.createFile(blob);
       // Allow thumbnail rendering on mvteam.win and school iPads without sign-in prompts
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      driveFileId = file.getId();
+      fileId = file.getId();
     }
 
-    if (!driveFileId) {
-      return jsonOut({ ok: false, error: 'Missing imageBase64 or driveFileId.' });
+    if (!fileId) {
+      return jsonOut({ ok: false, error: 'Missing imageBase64 or fileId.' });
     }
+
+    const tier = (payload.tier || payload.visibility) === 'family' ? 'family' : 'public';
+    const dateVal = String(payload.date || payload.dateIso || new Date().toISOString().slice(0, 10));
+    const existingAll = (state.publicPhotos || []).concat(readFamilyPhotos());
+    const minOrder = existingAll.reduce(function (m, p) {
+      return typeof p.sortOrder === 'number' && p.sortOrder < m ? p.sortOrder : m;
+    }, 10);
 
     const photo = {
       id: 'photo-' + Date.now(),
-      driveFileId: driveFileId,
+      fileId: fileId,
+      driveFileId: fileId,
+      thumbnailUrl: 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fileId) + '&sz=w1000',
       caption: String(payload.caption || 'Practice Highlight'),
       captionEs: payload.captionEs ? String(payload.captionEs) : undefined,
-      dateIso: String(payload.dateIso || new Date().toISOString().slice(0, 10)),
-      visibility: payload.visibility === 'family' ? 'family' : 'public',
+      date: dateVal,
+      dateIso: dateVal,
+      chapter: String(payload.chapter || 'Practice'),
+      size: ['normal', 'hero', 'wide'].indexOf(payload.size) !== -1 ? payload.size : 'normal',
+      frameStyle: ['polaroid', 'matte', 'gold'].indexOf(payload.frameStyle) !== -1 ? payload.frameStyle : 'polaroid',
+      cropFocus: ['top', 'center', 'bottom'].indexOf(payload.cropFocus) !== -1 ? payload.cropFocus : 'center',
+      tier: tier,
+      visibility: tier,
+      sortOrder: minOrder - 10,
     };
 
-    if (photo.visibility === 'family') {
+    if (tier === 'family') {
       const fam = readFamilyPhotos();
       fam.unshift(photo);
       writeFamilyPhotos(fam.slice(0, 60));
@@ -323,7 +372,94 @@ function doPost(e) {
       writePublicState(state);
     }
 
-    return jsonOut({ ok: true, driveFileId: driveFileId, photo: photo });
+    return jsonOut({ ok: true, fileId: fileId, driveFileId: fileId, photo: photo });
+  }
+
+  if (action === 'update_photo') {
+    const id = String(payload.id || '').trim();
+    if (!id) return jsonOut({ ok: false, error: 'Missing photo id.' });
+    let pub = Array.isArray(state.publicPhotos) ? state.publicPhotos.slice() : [];
+    let fam = readFamilyPhotos();
+    let existing = null;
+
+    pub = pub.filter(function (p) {
+      if (p.id === id) { existing = p; return false; }
+      return true;
+    });
+    fam = fam.filter(function (p) {
+      if (p.id === id) { existing = p; return false; }
+      return true;
+    });
+
+    if (!existing) return jsonOut({ ok: false, error: 'Photo not found.' });
+
+    const nextTier = (payload.tier || payload.visibility || existing.tier || existing.visibility) === 'family' ? 'family' : 'public';
+    const nextDate = String(payload.date || payload.dateIso || existing.dateIso || existing.date || '');
+    const updated = Object.assign({}, existing, {
+      caption: payload.caption !== undefined ? String(payload.caption) : existing.caption,
+      captionEs: payload.captionEs !== undefined ? String(payload.captionEs) : existing.captionEs,
+      date: nextDate,
+      dateIso: nextDate,
+      chapter: payload.chapter !== undefined ? String(payload.chapter) : existing.chapter,
+      size: payload.size || existing.size || 'normal',
+      frameStyle: payload.frameStyle || existing.frameStyle || 'polaroid',
+      cropFocus: payload.cropFocus || existing.cropFocus || 'center',
+      tier: nextTier,
+      visibility: nextTier,
+    });
+
+    if (nextTier === 'family') {
+      fam.push(updated);
+    } else {
+      pub.push(updated);
+    }
+
+    state.publicPhotos = pub;
+    writePublicState(state);
+    writeFamilyPhotos(fam);
+    return jsonOut({ ok: true, photo: updated });
+  }
+
+  if (action === 'reorder_photos') {
+    const orderedIds = Array.isArray(payload.orderedIds) ? payload.orderedIds : [];
+    const orderMap = {};
+    orderedIds.forEach(function (id, idx) {
+      orderMap[String(id)] = (idx + 1) * 10;
+    });
+
+    const applyOrder = function (list) {
+      return list
+        .map(function (p, i) {
+          return Object.assign({}, p, {
+            sortOrder: orderMap[p.id] !== undefined ? orderMap[p.id] : (orderedIds.length + i + 1) * 10,
+          });
+        })
+        .sort(function (a, b) {
+          return (a.sortOrder || 0) - (b.sortOrder || 0);
+        });
+    };
+
+    state.publicPhotos = applyOrder(Array.isArray(state.publicPhotos) ? state.publicPhotos : []);
+    writePublicState(state);
+    writeFamilyPhotos(applyOrder(readFamilyPhotos()));
+    return jsonOut({ ok: true });
+  }
+
+  if (action === 'delete_photo') {
+    const id = String(payload.id || '').trim();
+    const fileId = String(payload.fileId || payload.driveFileId || '').trim();
+    state.publicPhotos = (state.publicPhotos || []).filter(function (p) { return p.id !== id; });
+    writePublicState(state);
+    writeFamilyPhotos(readFamilyPhotos().filter(function (p) { return p.id !== id; }));
+
+    if (payload.trashDriveFile && fileId) {
+      try {
+        DriveApp.getFileById(fileId).setTrashed(true);
+      } catch (err) {
+        // Ignore if file already removed or owned externally
+      }
+    }
+    return jsonOut({ ok: true, id: id });
   }
 
   return jsonOut({ ok: false, error: 'Unknown POST action.' });

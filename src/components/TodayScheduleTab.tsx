@@ -4,20 +4,16 @@ import {
   Bus,
   Calendar,
   CalendarPlus,
-  Camera,
   Check,
   Clock,
   Copy,
   ExternalLink,
-  FolderOpen,
-  Lock,
   Mail,
   MapPin,
   Megaphone,
   MessageSquare,
   Shield,
   Trophy,
-  Unlock,
   X,
 } from 'lucide-react';
 import {
@@ -27,10 +23,8 @@ import {
   ScheduleFilter,
   ScheduleGame,
   SHELL_COPY,
-  TeamPhoto,
 } from '../data/programData';
 import {
-  buildDriveThumbnailUrl,
   buildGoogleMapsUrl,
   copyTextSafely,
   getPhoenixNow,
@@ -41,7 +35,7 @@ import {
   generateSeasonIcs,
   isRunningInsideIframe,
 } from '../utils/calendar';
-import { fetchFamilyPhotos } from '../utils/appsScript';
+import { TeamPhotoBook } from './TeamPhotoBook';
 
 function getCountdownParts(targetIso: string, nowMs: number) {
   const diff = new Date(targetIso).getTime() - nowMs;
@@ -74,15 +68,6 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
   // .ics Calendar Fallback Modal state
   const [calendarModalOpen, setCalendarModalOpen] = useState<boolean>(false);
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null);
-
-  // Practice Highlights & Family PIN unlock state
-  const [familyPinInput, setFamilyPinInput] = useState<string>('');
-  const [familyUnlocked, setFamilyUnlocked] = useState<boolean>(false);
-  const [familyPhotos, setFamilyPhotos] = useState<TeamPhoto[]>([]);
-  const [familyFolderOverride, setFamilyFolderOverride] = useState<string | undefined>(undefined);
-  const [familyPinMsg, setFamilyPinMsg] = useState<string | null>(null);
-  const [familyLoading, setFamilyLoading] = useState<boolean>(false);
-  const [lightboxPhoto, setLightboxPhoto] = useState<TeamPhoto | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 30000);
@@ -320,42 +305,6 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
       window.setTimeout(() => setCalendarNotice(null), 5000);
     }
   };
-
-  const handleUnlockFamilyPhotos = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFamilyLoading(true);
-    setFamilyPinMsg(null);
-    const res = await fetchFamilyPhotos(familyPinInput);
-    setFamilyLoading(false);
-    if (res.ok) {
-      setFamilyUnlocked(true);
-      setFamilyPhotos(res.photos);
-      if (res.sharedDriveFolderUrl) setFamilyFolderOverride(res.sharedDriveFolderUrl);
-      if (res.message) setFamilyPinMsg(res.message);
-    } else {
-      setFamilyUnlocked(false);
-      setFamilyPinMsg(
-        res.message ||
-          (lang === 'es' ? 'PIN familiar incorrecto.' : 'Incorrect Family PIN.')
-      );
-    }
-  };
-
-  const visiblePhotos = useMemo(() => {
-    const map = new Map<string, TeamPhoto>();
-    for (const p of publicState.publicPhotos) {
-      map.set(p.id, p);
-    }
-    if (familyUnlocked) {
-      for (const p of familyPhotos) {
-        map.set(p.id, p);
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
-  }, [publicState.publicPhotos, familyUnlocked, familyPhotos]);
-
-  const effectiveSharedFolderUrl =
-    familyFolderOverride || publicState.sharedDriveFolderUrl || '';
 
   return (
     <div className="space-y-6">
@@ -938,146 +887,8 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
         </div>
       </section>
 
-      {/* 6. PRACTICE & SEASON HIGHLIGHTS GALLERY (GOOGLE DRIVE + FAMILY PIN) */}
-      <section
-        aria-label={copy.highlightsTitle}
-        className="rounded-2xl bg-white border-2 border-slate-300 p-5 sm:p-6 shadow-xs space-y-4"
-      >
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-[#1e3a8a]">
-              <Camera className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554]">
-                {copy.highlightsTitle}
-              </h2>
-            </div>
-            <p className="text-sm text-slate-700 mt-1">{copy.highlightsSub}</p>
-          </div>
-
-          {effectiveSharedFolderUrl && (
-            <a
-              href={effectiveSharedFolderUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="shrink-0 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-sm transition-colors"
-            >
-              <FolderOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {copy.openFolderBtn}
-            </a>
-          )}
-        </div>
-
-        {/* Family PIN Unlock Bar */}
-        <div className="rounded-xl bg-slate-50 border border-slate-300 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {!familyUnlocked ? (
-            <form
-              onSubmit={handleUnlockFamilyPhotos}
-              className="flex flex-wrap items-center gap-2 w-full"
-            >
-              <label className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#172554] mr-1">
-                <Lock className="w-4 h-4 text-[#1e3a8a]" aria-hidden="true" />
-                {copy.unlockFamilyLabel}:
-              </label>
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={8}
-                value={familyPinInput}
-                onChange={(e) => setFamilyPinInput(e.target.value)}
-                placeholder={copy.unlockFamilyPlaceholder}
-                aria-label={copy.unlockFamilyLabel}
-                className="w-36 min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#1e3a8a]"
-              />
-              <button
-                type="submit"
-                disabled={familyLoading || !familyPinInput.trim()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] disabled:opacity-50 text-white font-bold text-sm transition-colors"
-              >
-                <Unlock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {copy.unlockFamilyBtn}
-              </button>
-              {familyPinMsg && (
-                <span className="text-xs font-bold text-amber-900">{familyPinMsg}</span>
-              )}
-            </form>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-100 border border-emerald-300 px-2.5 py-1 text-xs font-extrabold text-emerald-900">
-                  <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
-                  {copy.familyUnlockedBadge}
-                </span>
-                {familyPinMsg && (
-                  <span className="text-xs font-semibold text-slate-700">{familyPinMsg}</span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setFamilyUnlocked(false);
-                  setFamilyPinInput('');
-                  setFamilyPinMsg(null);
-                }}
-                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800"
-              >
-                {copy.lockFamilyBtn}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Photo Strip Grid */}
-        {visiblePhotos.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {visiblePhotos.map((photo) => {
-              const captionText =
-                lang === 'es' && photo.captionEs ? photo.captionEs : photo.caption;
-              return (
-                <button
-                  key={photo.id}
-                  type="button"
-                  onClick={() => setLightboxPhoto(photo)}
-                  className="group text-left rounded-xl overflow-hidden border border-slate-300 bg-slate-50 hover:border-[#1e3a8a] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1e3a8a]"
-                >
-                  <div className="aspect-[16/10] w-full bg-slate-200 overflow-hidden relative">
-                    <img
-                      src={buildDriveThumbnailUrl(photo.driveFileId)}
-                      alt={captionText}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                    <span
-                      className={`absolute top-2 left-2 rounded-md px-2 py-0.5 text-[11px] font-extrabold uppercase ${
-                        photo.visibility === 'family'
-                          ? 'bg-amber-500 text-slate-950'
-                          : 'bg-[#172554]/90 text-white'
-                      }`}
-                    >
-                      {photo.visibility === 'family'
-                        ? lang === 'es'
-                          ? 'Familia'
-                          : 'Family'
-                        : lang === 'es'
-                          ? 'Público · FERPA'
-                          : 'Public · FERPA'}
-                    </span>
-                  </div>
-                  <div className="p-3">
-                    <p className="text-xs font-bold text-slate-600">{photo.dateIso}</p>
-                    <p className="font-bold text-sm text-slate-950 line-clamp-2 mt-0.5">
-                      {captionText}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-xl bg-slate-50 border border-dashed border-slate-300 p-6 text-center text-sm text-slate-700">
-            {copy.publicEmpty}
-          </div>
-        )}
-      </section>
+      {/* 6. INTERACTIVE BLUE DEVILS TEAM PHOTO BOOK (GOOGLE DRIVE + FAMILY PIN) */}
+      <TeamPhotoBook lang={lang} publicState={publicState} />
 
       {/* IFRAME-SAFE CALENDAR FALLBACK MODAL */}
       {calendarModalOpen && (
@@ -1154,46 +965,6 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                   </>
                 )}
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* PHOTO LIGHTBOX MODAL */}
-      {lightboxPhoto && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Photo Preview"
-          onClick={() => setLightboxPhoto(null)}
-          className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl overflow-hidden max-w-2xl w-full shadow-2xl border-2 border-[#172554]"
-          >
-            <div className="bg-slate-950 relative">
-              <img
-                src={buildDriveThumbnailUrl(lightboxPhoto.driveFileId)}
-                alt={lightboxPhoto.caption}
-                className="w-full max-h-[65vh] object-contain mx-auto"
-              />
-              <button
-                type="button"
-                aria-label="Close photo"
-                onClick={() => setLightboxPhoto(null)}
-                className="absolute top-3 right-3 min-h-[44px] min-w-[44px] rounded-xl bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="p-4">
-              <p className="text-xs font-bold text-slate-600">{lightboxPhoto.dateIso}</p>
-              <p className="font-bold text-base text-slate-950 mt-0.5">
-                {lang === 'es' && lightboxPhoto.captionEs
-                  ? lightboxPhoto.captionEs
-                  : lightboxPhoto.caption}
-              </p>
             </div>
           </div>
         </div>

@@ -3,12 +3,10 @@ import {
   AlertOctagon,
   AlertTriangle,
   CalendarCheck2,
-  Camera,
   CheckCircle2,
   Circle,
   ClipboardList,
   HeartPulse,
-  ImagePlus,
   KeyRound,
   Link2,
   Lock,
@@ -33,29 +31,22 @@ import {
   Game1DateOption,
   GameScore,
   LiveAnnouncement,
-  PhotoVisibility,
   PublicProgramState,
   ScheduleGame,
-  TeamPhoto,
 } from '../data/programData';
 import {
-  buildDriveThumbnailUrl,
-  compressImageToJpegBase64,
-  extractDriveFileId,
-  getPhoenixNow,
   safeGetStorage,
   safeSetStorage,
 } from '../utils/helpers';
 import {
   getAppsScriptUrl,
-  loadCachedFamilyPhotos,
   publishAnnouncementToCloud,
   publishGame1DateToCloud,
   publishGameScoreToCloud,
-  saveCachedFamilyPhotos,
+  resetAppsScriptUrlToDefault,
   setCustomAppsScriptUrl,
-  uploadPhotoToCloud,
 } from '../utils/appsScript';
+import { PhotoBookStudio } from './PhotoBookStudio';
 
 type PeriodKey = 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'OT';
 
@@ -273,7 +264,6 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
   const [coachPin, setCoachPin] = useState<string>('');
   const [coachUnlocked, setCoachUnlocked] = useState<boolean>(false);
   const [endpointInput, setEndpointInput] = useState<string>(() => getAppsScriptUrl());
-  const [showEndpointField, setShowEndpointField] = useState<boolean>(false);
   const [endpointSavedMsg, setEndpointSavedMsg] = useState<string | null>(null);
 
   // Announcement Publisher Form
@@ -306,24 +296,6 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     setOppScoreInput(existing ? String(existing.oppScore) : '');
   }, [selectedGameId, publicState.scores]);
 
-  // Practice Photo Uploader Form
-  const [photoCaption, setPhotoCaption] = useState<string>('');
-  const [photoCaptionEs, setPhotoCaptionEs] = useState<string>('');
-  const [photoDate, setPhotoDate] = useState<string>(() => getPhoenixNow().isoDate);
-  const [photoVisibility, setPhotoVisibility] = useState<PhotoVisibility>('public');
-  const [photoDriveInput, setPhotoDriveInput] = useState<string>('');
-  const [compressedPreview, setCompressedPreview] = useState<{
-    dataUrl: string;
-    base64: string;
-    width: number;
-    height: number;
-    approxKb: number;
-  } | null>(null);
-  const [photoStatus, setPhotoStatus] = useState<string | null>(null);
-  const [photoSaving, setPhotoSaving] = useState<boolean>(false);
-
-  const parsedDriveId = extractDriveFileId(photoDriveInput);
-
   const handleCoachUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     if (coachPin.trim().length < 4) return;
@@ -331,13 +303,21 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
   };
 
   const handleSaveEndpoint = () => {
-    setCustomAppsScriptUrl(endpointInput);
+    const result = setCustomAppsScriptUrl(endpointInput);
+    setEndpointInput(result.url);
     setEndpointSavedMsg(
-      endpointInput.trim()
-        ? 'Apps Script Web App URL saved on this device.'
-        : 'Cleared custom URL (running in local mode).'
+      result.usedDefault
+        ? 'Restored built-in default MV Blue Devils Apps Script URL.'
+        : 'Custom Apps Script Web App URL saved on this device.'
     );
-    window.setTimeout(() => setEndpointSavedMsg(null), 3000);
+    window.setTimeout(() => setEndpointSavedMsg(null), 4000);
+  };
+
+  const handleResetEndpoint = () => {
+    const defaultUrl = resetAppsScriptUrlToDefault();
+    setEndpointInput(defaultUrl);
+    setEndpointSavedMsg('Reset to the built-in live MV Blue Devils Apps Script URL.');
+    window.setTimeout(() => setEndpointSavedMsg(null), 4000);
   };
 
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
@@ -473,93 +453,6 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     setMvScoreInput('');
     setOppScoreInput('');
     setScoreStatus('Score cleared.');
-  };
-
-  const handleSelectPhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setPhotoStatus(null);
-    try {
-      const result = await compressImageToJpegBase64(file, 1280, 0.78);
-      setCompressedPreview(result);
-    } catch (err) {
-      setCompressedPreview(null);
-      setPhotoStatus(err instanceof Error ? err.message : 'Unable to process image.');
-    }
-  };
-
-  const handlePostPhoto = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!photoCaption.trim()) {
-      setPhotoStatus('Please add a short caption.');
-      return;
-    }
-    if (!compressedPreview && !parsedDriveId) {
-      setPhotoStatus('Choose a photo from your device OR paste a Google Drive link / file ID.');
-      return;
-    }
-
-    setPhotoSaving(true);
-    setPhotoStatus(null);
-
-    const res = await uploadPhotoToCloud({
-      coachPin: coachPin.trim(),
-      caption: photoCaption.trim(),
-      captionEs: photoCaptionEs.trim() || undefined,
-      dateIso: photoDate || getPhoenixNow().isoDate,
-      visibility: photoVisibility,
-      imageBase64: compressedPreview?.base64,
-      mimeType: compressedPreview ? 'image/jpeg' : undefined,
-      driveFileId: parsedDriveId || undefined,
-    });
-
-    setPhotoSaving(false);
-
-    if (!res.ok && res.syncedToCloud) {
-      setPhotoStatus(res.error || 'Upload rejected by Apps Script (check Coach PIN).');
-      return;
-    }
-
-    const finalDriveId = res.data?.driveFileId || res.data?.photo?.driveFileId || parsedDriveId;
-
-    if (finalDriveId) {
-      const newPhoto: TeamPhoto = res.data?.photo ?? {
-        id: `photo-${Date.now()}`,
-        driveFileId: finalDriveId,
-        caption: photoCaption.trim(),
-        captionEs: photoCaptionEs.trim() || undefined,
-        dateIso: photoDate || getPhoenixNow().isoDate,
-        visibility: photoVisibility,
-      };
-
-      if (newPhoto.visibility === 'public') {
-        onUpdatePublicState((prev) => ({
-          ...prev,
-          publicPhotos: [newPhoto, ...prev.publicPhotos.filter((p) => p.id !== newPhoto.id)],
-          updatedAt: new Date().toISOString(),
-        }));
-      } else {
-        const existingFamily = loadCachedFamilyPhotos();
-        saveCachedFamilyPhotos([
-          newPhoto,
-          ...existingFamily.filter((p) => p.id !== newPhoto.id),
-        ]);
-      }
-
-      setPhotoCaption('');
-      setPhotoCaptionEs('');
-      setPhotoDriveInput('');
-      setCompressedPreview(null);
-      setPhotoStatus(
-        res.syncedToCloud
-          ? `Photo posted to ${photoVisibility === 'public' ? 'Public FERPA-Safe' : 'Family PIN'} gallery!`
-          : `Drive photo added locally to ${photoVisibility === 'public' ? 'Public' : 'Family PIN'} gallery.`
-      );
-    } else {
-      setPhotoStatus(
-        'Compressed JPEG is ready — connect your Apps Script Web App URL to save camera uploads directly to Google Drive, or paste an existing Drive link.'
-      );
-    }
   };
 
   return (
@@ -1076,19 +969,11 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
               Coach Green Mobile Command · Google Apps Script Sync
             </p>
             <h2 className="font-athletic text-2xl font-black text-[#172554]">
-              Live Alerts, Game 1 Date Lock, Final Scores &amp; Photo Uploader
+              Live Alerts, Game 1 Date Lock, Final Scores &amp; Photo Book Studio
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowEndpointField((v) => !v)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-800"
-            >
-              <Link2 className="w-4 h-4" aria-hidden="true" />
-              Apps Script URL
-            </button>
             {coachUnlocked && (
               <button
                 type="button"
@@ -1104,34 +989,6 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
             )}
           </div>
         </div>
-
-        {/* Optional Apps Script Endpoint Config */}
-        {showEndpointField && (
-          <div className="rounded-xl bg-slate-50 border border-slate-300 p-3.5 space-y-2">
-            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-              Google Apps Script Web App URL (ends in /exec)
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="url"
-                value={endpointInput}
-                onChange={(e) => setEndpointInput(e.target.value)}
-                placeholder="https://script.google.com/macros/s/.../exec"
-                className="flex-1 min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
-              />
-              <button
-                type="button"
-                onClick={handleSaveEndpoint}
-                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] text-white font-bold text-sm"
-              >
-                Save URL
-              </button>
-            </div>
-            {endpointSavedMsg && (
-              <p className="text-xs font-bold text-emerald-800">{endpointSavedMsg}</p>
-            )}
-          </div>
-        )}
 
         {/* Coach PIN Gate */}
         {!coachUnlocked ? (
@@ -1381,139 +1238,62 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
               </form>
             </div>
 
-            {/* C. POST PRACTICE PHOTO (HTML5 CANVAS RESIZE + DRIVE LINK) */}
-            <form
-              onSubmit={handlePostPhoto}
-              className="lg:col-span-2 rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3.5"
-            >
-              <div className="flex items-center gap-2 text-[#172554]">
-                <Camera className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
-                <h3 className="font-athletic text-lg font-black">
-                  Post Practice Photo (Google Drive &amp; School-iPad Safe)
-                </h3>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2.5">
-                  <label className="block text-xs font-extrabold uppercase text-slate-700">
-                    Option 1: Upload from Phone Camera / Library (Auto-Resizes to 1280px JPEG)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleSelectPhotoFile}
-                      className="mt-1 block w-full text-sm text-slate-700 file:mr-3 file:min-h-[44px] file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-[#172554] file:text-white file:font-bold hover:file:bg-[#1e3a8a]"
-                    />
-                  </label>
-
-                  <label className="block text-xs font-extrabold uppercase text-slate-700">
-                    Option 2: Paste Existing Google Drive Share Link or File ID
-                    <input
-                      type="text"
-                      value={photoDriveInput}
-                      onChange={(e) => setPhotoDriveInput(e.target.value)}
-                      placeholder="https://drive.google.com/file/d/<ID>/view or file ID"
-                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
-                    />
-                  </label>
-
-                  {parsedDriveId && (
-                    <p className="text-xs font-bold text-emerald-800">
-                      Detected Drive File ID: <span className="font-mono">{parsedDriveId}</span>
-                    </p>
-                  )}
-
-                  {(compressedPreview || parsedDriveId) && (
-                    <div className="rounded-lg bg-white border border-slate-300 p-2 flex items-center gap-3">
-                      <img
-                        src={
-                          compressedPreview
-                            ? compressedPreview.dataUrl
-                            : buildDriveThumbnailUrl(parsedDriveId!)
-                        }
-                        alt="Selected preview"
-                        className="w-24 h-16 object-cover rounded border border-slate-200 bg-slate-100"
-                      />
-                      <div className="text-xs text-slate-700">
-                        {compressedPreview ? (
-                          <>
-                            <p className="font-bold text-slate-900">
-                              Compressed JPEG Ready ({compressedPreview.approxKb} KB)
-                            </p>
-                            <p>
-                              {compressedPreview.width} × {compressedPreview.height}px (Quality 0.78)
-                            </p>
-                          </>
-                        ) : (
-                          <p className="font-bold text-slate-900">
-                            Google Drive Thumbnail Preview
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2.5">
-                  <label className="block text-xs font-extrabold uppercase text-slate-700">
-                    Caption (English)
-                    <input
-                      type="text"
-                      required
-                      value={photoCaption}
-                      onChange={(e) => setPhotoCaption(e.target.value)}
-                      placeholder="e.g., 5-Out spacing scrimmage — Blue vs. Red Squad"
-                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
-                    />
-                  </label>
-
-                  <label className="block text-xs font-extrabold uppercase text-slate-700">
-                    Caption in Spanish (Optional)
-                    <input
-                      type="text"
-                      value={photoCaptionEs}
-                      onChange={(e) => setPhotoCaptionEs(e.target.value)}
-                      placeholder="Opcional: Descripción en español"
-                      className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
-                    />
-                  </label>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="block text-xs font-extrabold uppercase text-slate-700">
-                      Date
-                      <input
-                        type="date"
-                        value={photoDate}
-                        onChange={(e) => setPhotoDate(e.target.value)}
-                        className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
-                      />
-                    </label>
-                    <label className="block text-xs font-extrabold uppercase text-slate-700">
-                      Privacy Tier
-                      <select
-                        value={photoVisibility}
-                        onChange={(e) => setPhotoVisibility(e.target.value as PhotoVisibility)}
-                        className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900"
-                      >
-                        <option value="public">Public (FERPA-Safe)</option>
-                        <option value="family">Family PIN Only</option>
-                      </select>
-                    </label>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={photoSaving}
-                    className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2 rounded-lg bg-[#1e3a8a] hover:bg-[#172554] text-white font-extrabold text-sm"
-                  >
-                    <ImagePlus className="w-4 h-4" aria-hidden="true" />
-                    {photoSaving ? 'Uploading Photo...' : 'Post Practice Photo'}
-                  </button>
-                </div>
-              </div>
-              {photoStatus && <p className="text-xs font-bold text-[#172554]">{photoStatus}</p>}
-            </form>
+            {/* C. INTERACTIVE PHOTO BOOK STUDIO (ALBUM STYLE, UPLOAD, ARRANGE, EDIT & DELETE) */}
+            <div className="lg:col-span-2">
+              <PhotoBookStudio
+                coachPin={coachPin}
+                publicState={publicState}
+                onUpdatePublicState={onUpdatePublicState}
+              />
+            </div>
           </div>
         )}
+
+        {/* COLLAPSIBLE ADVANCED APPS SCRIPT URL OVERRIDE */}
+        <details className="rounded-xl bg-slate-50 border border-slate-300 text-sm">
+          <summary className="cursor-pointer select-none px-4 py-3 flex items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-700 hover:text-[#172554]">
+            <span className="inline-flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-[#1e3a8a]" aria-hidden="true" />
+              Advanced: Override Apps Script URL
+            </span>
+            <span className="text-[11px] font-bold text-emerald-800 normal-case">
+              Live Web App Pre-Wired
+            </span>
+          </summary>
+          <div className="px-4 pb-4 pt-1 border-t border-slate-200 space-y-2.5">
+            <p className="text-xs text-slate-600">
+              The live MV Blue Devils Google Apps Script Web App is pre-configured automatically. Only edit this if you deploy a new Web App URL.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="url"
+                value={endpointInput}
+                onChange={(e) => setEndpointInput(e.target.value)}
+                aria-label="Google Apps Script Web App URL"
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="flex-1 min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs sm:text-sm font-mono text-slate-900"
+              />
+              <button
+                type="button"
+                onClick={handleSaveEndpoint}
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] text-white font-bold text-xs sm:text-sm"
+              >
+                Save URL
+              </button>
+              <button
+                type="button"
+                onClick={handleResetEndpoint}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-xs sm:text-sm"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                Reset to Default URL
+              </button>
+            </div>
+            {endpointSavedMsg && (
+              <p className="text-xs font-bold text-emerald-800">{endpointSavedMsg}</p>
+            )}
+          </div>
+        </details>
       </section>
 
       {/* 4. QUICK-REFERENCE EMERGENCY PROTOCOLS CARD */}
