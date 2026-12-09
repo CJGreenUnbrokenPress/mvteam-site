@@ -5,7 +5,6 @@ import {
   Calendar,
   CalendarPlus,
   Check,
-  Clock,
   Copy,
   ExternalLink,
   Mail,
@@ -17,11 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import {
+  buildResolvedGirlsSchedule,
   ParentLang,
   PROGRAM_INFO,
   PublicProgramState,
   ScheduleFilter,
   ScheduleGame,
+  ScheduleTeam,
   SHELL_COPY,
 } from '../data/programData';
 import {
@@ -35,16 +36,9 @@ import {
   generateSeasonIcs,
   isRunningInsideIframe,
 } from '../utils/calendar';
+import { ParentPrivacyControls } from './ParentPrivacyControls';
+import { SplitCountdownHero } from './SplitCountdownHero';
 import { TeamPhotoBook } from './TeamPhotoBook';
-
-function getCountdownParts(targetIso: string, nowMs: number) {
-  const diff = new Date(targetIso).getTime() - nowMs;
-  if (diff <= 0) return null;
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  const mins = Math.floor((diff / (1000 * 60)) % 60);
-  return { days, hours, mins };
-}
 
 interface TodayScheduleTabProps {
   lang: ParentLang;
@@ -60,6 +54,7 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
   onJumpToTab,
 }) => {
   const copy = SHELL_COPY[lang].today;
+  const [activeScheduleTeam, setActiveScheduleTeam] = useState<ScheduleTeam>('boys');
   const [filter, setFilter] = useState<ScheduleFilter>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -68,6 +63,25 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
   // .ics Calendar Fallback Modal state
   const [calendarModalOpen, setCalendarModalOpen] = useState<boolean>(false);
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null);
+
+  const resolvedGirlsSchedule = useMemo(
+    () => buildResolvedGirlsSchedule(publicState.game1Date, publicState.game1Confirmed),
+    [publicState.game1Date, publicState.game1Confirmed]
+  );
+
+  const activeSchedule =
+    activeScheduleTeam === 'boys' ? resolvedSchedule : resolvedGirlsSchedule;
+
+  const handleSelectScheduleTeam = (team: ScheduleTeam, scrollToSchedule = false) => {
+    setActiveScheduleTeam(team);
+    setCalendarNotice(null);
+    if (scrollToSchedule) {
+      const el = document.getElementById('season-schedule-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 30000);
@@ -89,26 +103,19 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
     return { ...ann, dismissKey: key };
   }, [publicState.announcement, phoenix.isoDate, dismissedAlertKey]);
 
-  const nextGame: ScheduleGame | undefined = useMemo(() => {
-    const dated = resolvedSchedule.filter((g) => Boolean(g.startIso));
+  const nextActiveGame: ScheduleGame | undefined = useMemo(() => {
+    const dated = activeSchedule.filter((g) => Boolean(g.startIso));
     const upcoming = dated.find((g) => {
       const startMs = new Date(g.startIso!).getTime();
-      return startMs + 2 * 60 * 60 * 1000 > nowMs;
+      return startMs + 60 * 60 * 1000 > nowMs;
     });
-    return upcoming ?? resolvedSchedule[resolvedSchedule.length - 1];
-  }, [resolvedSchedule, nowMs]);
-
-  const countdown = useMemo(() => {
-    if (!nextGame?.startIso) return null;
-    return getCountdownParts(nextGame.startIso, nowMs);
-  }, [nextGame, nowMs]);
+    return upcoming ?? activeSchedule[activeSchedule.length - 1];
+  }, [activeSchedule, nowMs]);
 
   const todaysGame = useMemo(
     () => resolvedSchedule.find((g) => g.isoDate === phoenix.isoDate && Boolean(g.startIso)),
     [resolvedSchedule, phoenix.isoDate]
   );
-
-  const isGameDayToday = Boolean(todaysGame);
 
   // Today's practice status with priority overrides (Winter Break, Holidays, Official Game Days)
   const practiceStatus = useMemo(() => {
@@ -272,9 +279,16 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
   }, [resolvedSchedule]);
 
   const filteredGames = useMemo(() => {
-    if (filter === 'all') return resolvedSchedule;
-    return resolvedSchedule.filter((g) => g.filterGroup === filter);
-  }, [filter, resolvedSchedule]);
+    if (filter === 'all') return activeSchedule;
+    return activeSchedule.filter((g) => g.filterGroup === filter);
+  }, [filter, activeSchedule]);
+
+  const filterCounts = useMemo(() => {
+    const mv = activeSchedule.filter((g) => g.filterGroup === 'mv').length;
+    const road = activeSchedule.filter((g) => g.filterGroup === 'road').length;
+    const post = activeSchedule.filter((g) => g.filterGroup === 'post').length;
+    return { all: activeSchedule.length, mv, road, post };
+  }, [activeSchedule]);
 
   const handleCopyAddress = async (id: string, address: string) => {
     const ok = await copyTextSafely(address);
@@ -287,8 +301,12 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
   };
 
   const handleDownloadIcs = () => {
-    const icsContent = generateSeasonIcs(resolvedSchedule, lang);
-    const downloaded = downloadSeasonIcsFile(icsContent);
+    const icsContent = generateSeasonIcs(activeSchedule, lang, activeScheduleTeam);
+    const downloaded = downloadSeasonIcsFile(icsContent, activeScheduleTeam);
+    const datedCount = activeSchedule.filter((g) => Boolean(g.startIso)).length;
+    const teamLabelEn = activeScheduleTeam === 'girls' ? 'Girls' : 'Boys';
+    const teamLabelEs = activeScheduleTeam === 'girls' ? 'Femenil' : 'Varonil';
+
     if (!downloaded || isRunningInsideIframe()) {
       setCalendarNotice(
         lang === 'es'
@@ -299,8 +317,8 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
     } else {
       setCalendarNotice(
         lang === 'es'
-          ? '¡Calendario .ics descargado! Ábrelo para agregar los 10 partidos a tu teléfono.'
-          : 'Calendar (.ics) downloaded! Open the file to add all 10 games to your phone calendar.'
+          ? `¡Calendario ${teamLabelEs} .ics descargado! Ábrelo para agregar los ${datedCount} partidos a tu teléfono.`
+          : `${teamLabelEn} calendar (.ics) downloaded! Open the file to add all ${datedCount} games to your phone calendar.`
       );
       window.setTimeout(() => setCalendarNotice(null), 5000);
     }
@@ -308,7 +326,15 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 0. LIVE TEAM ANNOUNCEMENT BANNER (COACH PIN PUBLISHER) */}
+      {/* 0. FULL-WIDTH SPLIT COUNTDOWN TO NEXT GAME HERO (BOYS & GIRLS) */}
+      <SplitCountdownHero
+        lang={lang}
+        publicState={publicState}
+        activeScheduleTeam={activeScheduleTeam}
+        onSelectScheduleTeam={(team) => handleSelectScheduleTeam(team, true)}
+      />
+
+      {/* 0B. LIVE TEAM ANNOUNCEMENT BANNER (COACH PIN PUBLISHER) */}
       {activeAnnouncement && (
         <section
           role="status"
@@ -463,76 +489,10 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
         </div>
       </section>
 
-      {/* 2. SMART "NEXT UP" & TODAY'S PRACTICE STATUS BANNER */}
-      <section aria-label="Next Up and Practice Status" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Next Game / Preseason Card */}
-        <div className="lg:col-span-7 rounded-2xl bg-white border-2 border-[#1e3a8a] p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#1e3a8a] text-white px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider">
-              <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-              {isGameDayToday
-                ? copy.gameDayBadge
-                : isPreseasonWindow
-                  ? copy.preseasonBadge
-                  : copy.nextGameBadge}
-            </span>
-            {countdown && (
-              <span className="tabular-nums text-xs font-extrabold uppercase tracking-wide text-[#1e3a8a] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md">
-                {countdown.days > 0
-                  ? `${countdown.days}d ${countdown.hours}h ${copy.untilTipoff}`
-                  : `${countdown.hours}h ${countdown.mins}m ${copy.untilTipoff}`}
-              </span>
-            )}
-          </div>
-
-          {isPreseasonWindow && (
-            <p className="mb-3 rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-sm text-slate-900">
-              <strong className="text-amber-900">{copy.preseasonFocusTitle}</strong>{' '}
-              {copy.preseasonFocusBody}
-            </p>
-          )}
-
-          {nextGame && (
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                {lang === 'es' ? nextGame.gameOrderEs : nextGame.gameOrder} ·{' '}
-                {lang === 'es' ? nextGame.dateLabelEs : nextGame.dateLabel}
-              </p>
-              <h2 className="font-athletic text-xl sm:text-2xl font-black text-slate-950 mt-0.5">
-                {lang === 'es' ? nextGame.matchupEs : nextGame.matchup}
-              </h2>
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-sm">
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 px-2.5 py-1 font-extrabold">
-                  <Clock className="w-4 h-4" aria-hidden="true" />
-                  {copy.boysTipoffLabel} {nextGame.boysTipoff}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 text-slate-900 border border-slate-300 px-2.5 py-1 font-bold">
-                  <MapPin className="w-4 h-4 text-[#1e3a8a]" aria-hidden="true" />
-                  {lang === 'es' ? nextGame.venueBadgeEs : nextGame.venueBadge}
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-slate-700">
-                {lang === 'es' ? nextGame.gameSlotNoteEs : nextGame.gameSlotNote} ·{' '}
-                <strong>{nextGame.venueName}</strong> ({nextGame.address})
-              </p>
-              {nextGame.isGame1Pending && (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-100 border border-amber-400 px-3 py-1.5 text-xs font-extrabold text-amber-950">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  {copy.pendingGame1Pill}
-                </p>
-              )}
-              {!nextGame.isGame1Pending && (lang === 'es' ? nextGame.noteEs : nextGame.note) && (
-                <p className="mt-2 text-sm font-medium text-[#1e3a8a] bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-                  {lang === 'es' ? nextGame.noteEs : nextGame.note}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Today's Practice & Activity Bus Status Card */}
+      {/* 2. TODAY'S PRACTICE & ACTIVITY BUS STATUS BANNER */}
+      <section aria-label="Today's Practice and Activity Bus Status">
         <div
-          className={`lg:col-span-5 rounded-2xl p-5 shadow-sm border-2 flex flex-col justify-between ${
+          className={`rounded-2xl p-5 shadow-sm border-2 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center ${
             practiceStatus.tone === 'red'
               ? 'bg-red-50 border-red-600 text-slate-950'
               : practiceStatus.tone === 'gameday'
@@ -544,8 +504,8 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                     : 'bg-slate-100 border-slate-300 text-slate-950'
           }`}
         >
-          <div>
-            <div className="flex items-center gap-2 mb-2">
+          <div className="lg:col-span-7">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
               {practiceStatus.tone === 'red' || practiceStatus.tone === 'amber' ? (
                 <AlertTriangle
                   className={`w-5 h-5 shrink-0 ${
@@ -561,14 +521,25 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
                 {copy.todayStatusLabel}
               </span>
+              {isPreseasonWindow && (
+                <span className="rounded-md bg-[#1e3a8a] text-white px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider">
+                  {copy.preseasonBadge}
+                </span>
+              )}
             </div>
             <h2 className="font-athletic text-lg sm:text-xl font-black text-slate-950 leading-snug">
               {practiceStatus.headline}
             </h2>
-            <p className="mt-2 text-sm text-slate-800">{practiceStatus.detail}</p>
+            <p className="mt-1.5 text-sm text-slate-800">{practiceStatus.detail}</p>
+            {isPreseasonWindow && (
+              <p className="mt-2.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-xs sm:text-sm text-slate-900">
+                <strong className="text-amber-900">{copy.preseasonFocusTitle}</strong>{' '}
+                {copy.preseasonFocusBody}
+              </p>
+            )}
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-200/80 space-y-2 text-sm">
+          <div className="lg:col-span-5 pt-3 lg:pt-0 lg:pl-4 border-t lg:border-t-0 lg:border-l border-slate-200/80 space-y-2 text-sm">
             <div className="flex items-start gap-2">
               <span className="font-extrabold text-[#1e3a8a] shrink-0">{copy.monFriShort}</span>
               <span className="text-slate-800">{copy.monFriDetail}</span>
@@ -581,11 +552,31 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
         </div>
       </section>
 
-      {/* 3. HOME-GYM ADVANTAGE CALLOUT */}
-      <div className="rounded-xl bg-blue-50 border-l-4 border-[#1e3a8a] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* 3. DYNAMIC HOME-GYM ADVANTAGE CALLOUT (BOYS 6 OF 8 / GIRLS 5 OF 7) */}
+      <div
+        className={`rounded-xl border-l-4 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          activeScheduleTeam === 'girls'
+            ? 'bg-sky-50 border-sky-500'
+            : 'bg-blue-50 border-[#1e3a8a]'
+        }`}
+      >
         <div>
-          <p className="font-extrabold text-[#172554] text-base">{copy.homeAdvTitle}</p>
-          <p className="text-sm text-slate-800 mt-0.5">{copy.homeAdvBody}</p>
+          <p className="font-extrabold text-[#172554] text-base">
+            {activeScheduleTeam === 'girls'
+              ? lang === 'es'
+                ? '¡5 de 7 Juegos de Temporada Regular Femenil Se Juegan en el Gimnasio de Monte Vista!'
+                : "5 of 7 Regular-Season Girls Games Are Played Inside Monte Vista's Gym!"
+              : lang === 'es'
+                ? '¡6 de 8 Juegos de Temporada Regular Varonil Se Juegan en el Gimnasio de Monte Vista!'
+                : "6 of 8 Regular-Season Boys Games Are Played Inside Monte Vista's Gym!"}
+          </p>
+          <p className="text-sm text-slate-800 mt-0.5">
+            {activeScheduleTeam === 'girls'
+              ? lang === 'es'
+                ? 'Machan y Loma Linda usan Monte Vista como su cancha local — solo 2 viajes fuera de casa (BPA y TCA). Nota: Mar 12 de ene es descanso femenil (LCK no tiene equipo femenil).'
+                : "Machan and Loma Linda use Monte Vista as their home court — only 2 road trips all season (BPA & TCA). Note: Tue, Jan 12 is a Girls Bye (LCK has no girls team)."
+              : copy.homeAdvBody}
+          </p>
         </div>
         <button
           type="button"
@@ -596,78 +587,228 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
         </button>
       </div>
 
-      {/* 4. LIVE CSD 3-1-0 STANDINGS, SCORES & DEFENSE (POINTS ALLOWED) BAR */}
-      <section
-        aria-label={copy.standingsTitle}
-        className="rounded-2xl bg-white border-2 border-slate-300 p-4 sm:p-5 shadow-xs space-y-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-athletic text-lg sm:text-xl font-black text-[#172554] flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-amber-600 shrink-0" aria-hidden="true" />
-            {copy.standingsTitle}
-          </h2>
-          <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200 px-2.5 py-1 text-xs font-extrabold text-[#1e3a8a]">
-            <Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            {copy.tiebreakerBadge}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-              {copy.overallRecord}
-            </p>
-            <p className="tabular-nums font-athletic text-2xl sm:text-3xl font-black text-[#172554] mt-0.5">
-              {standings.wins}–{standings.losses}–{standings.ties}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#1e3a8a]">
-              {copy.csdPoints}
-            </p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <p className="tabular-nums font-athletic text-2xl sm:text-3xl font-black text-[#172554]">
-                {standings.csdPoints}
-              </p>
-              <span className="text-xs font-bold text-slate-700">{copy.csdPointsFormula}</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-amber-50/80 border border-amber-300 p-3.5">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-              {copy.pointsAllowed}
-            </p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <p className="tabular-nums font-athletic text-2xl sm:text-3xl font-black text-slate-950">
-                {standings.pointsAllowed}
-              </p>
-              <span className="text-xs font-bold text-amber-950">
-                ({standings.avgAllowed} {copy.perGame})
+      {/* 4. LIVE BOYS STANDINGS BAR OR GIRLS CSD LEAGUE FORMAT SUMMARY */}
+      {activeScheduleTeam === 'boys' ? (
+        <section
+          aria-label={copy.standingsTitle}
+          className="rounded-2xl bg-white border-2 border-slate-300 p-4 sm:p-5 shadow-xs space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-yellow-400 text-slate-950 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider">
+                {lang === 'es' ? 'Posiciones Varonil' : 'Boys Standings'}
               </span>
+              <h2 className="font-athletic text-lg sm:text-xl font-black text-[#172554] flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-amber-600 shrink-0" aria-hidden="true" />
+                {copy.standingsTitle}
+              </h2>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200 px-2.5 py-1 text-xs font-extrabold text-[#1e3a8a]">
+              <Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {copy.tiebreakerBadge}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                {copy.overallRecord}
+              </p>
+              <p className="tabular-nums font-athletic text-2xl sm:text-3xl font-black text-[#172554] mt-0.5">
+                {standings.wins}–{standings.losses}–{standings.ties}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1e3a8a]">
+                {copy.csdPoints}
+              </p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <p className="tabular-nums font-athletic text-2xl sm:text-3xl font-black text-[#172554]">
+                  {standings.csdPoints}
+                </p>
+                <span className="text-xs font-bold text-slate-700">{copy.csdPointsFormula}</span>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-amber-50/80 border border-amber-300 p-3.5">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                {copy.pointsAllowed}
+              </p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <p className="tabular-nums font-athletic text-2xl sm:text-3xl font-black text-slate-950">
+                  {standings.pointsAllowed}
+                </p>
+                <span className="text-xs font-bold text-amber-950">
+                  ({standings.avgAllowed} {copy.perGame})
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section
+          aria-label={
+            lang === 'es'
+              ? 'Formato de Liga CSD Femenil 2026–27'
+              : 'Girls 2026–27 CSD League Format'
+          }
+          className="rounded-2xl bg-sky-50/70 border-2 border-sky-400 p-4 sm:p-5 shadow-xs space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-sky-500 text-slate-950 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider">
+                {lang === 'es' ? 'Liga Femenil CSD' : 'Girls CSD League'}
+              </span>
+              <h2 className="font-athletic text-lg sm:text-xl font-black text-[#0c4a6e] flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-sky-600 shrink-0" aria-hidden="true" />
+                {lang === 'es'
+                  ? 'Formato de Liga Femenil CSD 2026–27'
+                  : 'Girls 2026–27 CSD League Format'}
+              </h2>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-md bg-white border border-sky-300 px-2.5 py-1 text-xs font-extrabold text-[#0c4a6e]">
+              <Shield className="w-3.5 h-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+              {lang === 'es'
+                ? 'Desempate #2: Menos Puntos Permitidos'
+                : 'Tiebreaker #2: Fewest Points Allowed'}
+            </span>
+          </div>
+          <p className="text-sm font-bold text-slate-800">
+            {lang === 'es'
+              ? 'Victoria = 3 pts · Empate = 1 pt · Derrota = 0 pts · Los 4 mejores equipos avanzan a Semifinales CSD (23 de feb) y Campeonato (25 de feb).'
+              : 'Win = 3 · Tie = 1 · Loss = 0 · Tiebreaker #2: Fewest Points Allowed · Top 4 teams qualify for CSD Semifinals (Feb 23) & Championship (Feb 25).'}
+          </p>
+        </section>
+      )}
 
-      {/* 5. OFFICIAL 2026–27 SCHEDULE WITH FILTERS & ONE-TAP .ICS CALENDAR EXPORT */}
-      <section aria-label={copy.scheduleTitle} className="space-y-4">
+      {/* 5. OFFICIAL 2026–27 SCHEDULE WITH BOYS / GIRLS TOGGLE, FILTERS & .ICS EXPORT */}
+      <section
+        id="season-schedule-section"
+        aria-label={copy.scheduleTitle}
+        className="space-y-4 scroll-mt-20"
+      >
+        {/* COLOR-MATCHED BOYS (BRIGHT YELLOW) / GIRLS (BRIGHT BLUE) SEGMENTED TOGGLE */}
+        <div className="rounded-2xl bg-slate-900 border-2 border-slate-800 p-3 sm:p-4 shadow-sm space-y-3">
+          <div
+            role="tablist"
+            aria-label={
+              lang === 'es'
+                ? 'Cambiar entre Calendario Varonil y Calendario Femenil'
+                : 'Switch between Boys Schedule and Girls Schedule'
+            }
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeScheduleTeam === 'boys'}
+              onClick={() => handleSelectScheduleTeam('boys', false)}
+              className={`min-h-[54px] px-4 py-2.5 rounded-xl text-left transition-all flex flex-col justify-center ${
+                activeScheduleTeam === 'boys'
+                  ? 'bg-[#172554] border-2 border-yellow-400 ring-2 ring-yellow-300/40 shadow-[0_0_16px_rgba(250,204,21,0.22)] text-white'
+                  : 'bg-slate-800/80 border-2 border-slate-700 hover:border-yellow-400/50 text-slate-300'
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span
+                  className={`font-athletic text-base sm:text-lg font-black tracking-wide ${
+                    activeScheduleTeam === 'boys' ? 'text-yellow-300' : 'text-white'
+                  }`}
+                >
+                  {lang === 'es' ? 'Calendario Varonil (6–8)' : 'Boys Schedule (6–8)'}
+                </span>
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-black uppercase ${
+                    activeScheduleTeam === 'boys'
+                      ? 'bg-yellow-400 text-slate-950'
+                      : 'bg-slate-700 text-slate-300'
+                  }`}
+                >
+                  {lang === 'es' ? '8 Juegos + Playoffs' : '8 Games + Post'}
+                </span>
+              </span>
+              <span className="text-xs font-medium text-slate-300 mt-0.5 truncate">
+                {lang === 'es'
+                  ? `Entrenador: ${PROGRAM_INFO.headCoach} (Salón C105 · ${PROGRAM_INFO.coachEmail})`
+                  : `Head Coach: ${PROGRAM_INFO.headCoach} (Room C105 · ${PROGRAM_INFO.coachEmail})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeScheduleTeam === 'girls'}
+              onClick={() => handleSelectScheduleTeam('girls', false)}
+              className={`min-h-[54px] px-4 py-2.5 rounded-xl text-left transition-all flex flex-col justify-center ${
+                activeScheduleTeam === 'girls'
+                  ? 'bg-[#0c4a6e] border-2 border-sky-400 ring-2 ring-sky-300/40 shadow-[0_0_16px_rgba(56,189,248,0.26)] text-white'
+                  : 'bg-slate-800/80 border-2 border-slate-700 hover:border-sky-400/50 text-slate-300'
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span
+                  className={`font-athletic text-base sm:text-lg font-black tracking-wide ${
+                    activeScheduleTeam === 'girls' ? 'text-sky-300' : 'text-white'
+                  }`}
+                >
+                  {lang === 'es' ? 'Calendario Femenil' : 'Girls Schedule'}
+                </span>
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-black uppercase ${
+                    activeScheduleTeam === 'girls'
+                      ? 'bg-sky-400 text-slate-950'
+                      : 'bg-slate-700 text-slate-300'
+                  }`}
+                >
+                  {lang === 'es' ? '7 Juegos + Playoffs' : '7 Games + Post'}
+                </span>
+              </span>
+              <span className="text-xs font-medium text-slate-300 mt-0.5 truncate">
+                {lang === 'es'
+                  ? `Entrenadora Femenil: ${PROGRAM_INFO.girlsCoach} (${PROGRAM_INFO.girlsCoachEmail})`
+                  : `Girls Head Coach: ${PROGRAM_INFO.girlsCoach} (${PROGRAM_INFO.girlsCoachEmail})`}
+              </span>
+            </button>
+          </div>
+        </div>
+
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div>
             <h2 className="font-athletic text-2xl font-black text-[#172554]">
-              {copy.scheduleTitle}
+              {activeScheduleTeam === 'girls'
+                ? lang === 'es'
+                  ? 'Calendario Oficial Femenil CSD 2026–27'
+                  : 'Official 2026–27 CSD Girls Schedule'
+                : copy.scheduleTitle}
             </h2>
-            <p className="text-sm text-slate-700">{copy.scheduleSub}</p>
+            <p className="text-sm text-slate-700">
+              {activeScheduleTeam === 'girls'
+                ? lang === 'es'
+                  ? 'Horarios de inicio femenil en Phoenix MST (4:30 PM 1.er juego · 5:30 PM 2.º juego) y direcciones de gimnasios.'
+                  : 'Girls tip-off times in Phoenix MST (4:30 PM 1st game · 5:30 PM 2nd game) with one-tap gym directions.'
+                : copy.scheduleSub}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleDownloadIcs}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-xs transition-colors"
+              className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl font-extrabold text-sm shadow-xs transition-colors ${
+                activeScheduleTeam === 'girls'
+                  ? 'bg-sky-400 hover:bg-sky-300 text-slate-950'
+                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+              }`}
             >
               <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {copy.addCalendarBtn}
+              {activeScheduleTeam === 'girls'
+                ? lang === 'es'
+                  ? 'Agregar Calendario Femenil (.ics)'
+                  : 'Add Girls Schedule to Phone Calendar (.ics)'
+                : lang === 'es'
+                  ? 'Agregar Calendario Varonil (.ics)'
+                  : 'Add Boys Schedule to Phone Calendar (.ics)'}
             </button>
             <button
               type="button"
@@ -693,7 +834,7 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
           </div>
         )}
 
-        {/* Filter Bar */}
+        {/* Dynamic Filter Bar (Boys: 11/6/2/3 | Girls: 9/5/2/2) */}
         <div
           role="group"
           aria-label="Filter games by location or postseason"
@@ -701,10 +842,34 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
         >
           {(
             [
-              { id: 'all', label: copy.filters.all },
-              { id: 'mv', label: copy.filters.mv },
-              { id: 'road', label: copy.filters.road },
-              { id: 'post', label: copy.filters.post },
+              {
+                id: 'all',
+                label:
+                  lang === 'es'
+                    ? `Todos (${filterCounts.all})`
+                    : `All Games (${filterCounts.all})`,
+              },
+              {
+                id: 'mv',
+                label:
+                  lang === 'es'
+                    ? `En Gimnasio MV (${filterCounts.mv})`
+                    : `At Monte Vista Gym (${filterCounts.mv})`,
+              },
+              {
+                id: 'road',
+                label:
+                  lang === 'es'
+                    ? `Viajes Fuera (${filterCounts.road})`
+                    : `True Road Trips (${filterCounts.road})`,
+              },
+              {
+                id: 'post',
+                label:
+                  lang === 'es'
+                    ? `Postemporada (${filterCounts.post})`
+                    : `Postseason (${filterCounts.post})`,
+              },
             ] as const
           ).map((btn) => {
             const active = filter === btn.id;
@@ -716,7 +881,9 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                 onClick={() => setFilter(btn.id)}
                 className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-bold border transition-colors ${
                   active
-                    ? 'bg-[#172554] text-white border-[#172554] shadow-xs'
+                    ? activeScheduleTeam === 'girls'
+                      ? 'bg-[#0c4a6e] text-white border-sky-400 shadow-xs'
+                      : 'bg-[#172554] text-white border-[#172554] shadow-xs'
                     : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
                 }`}
               >
@@ -732,9 +899,11 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
             const isHomeGym = game.filterGroup === 'mv';
             const isRoad = game.filterGroup === 'road';
             const isPost = game.filterGroup === 'post';
-            const isNext = nextGame?.id === game.id;
+            const isNext = nextActiveGame?.id === game.id;
             const hasScore =
-              typeof game.mvScore === 'number' && typeof game.oppScore === 'number';
+              activeScheduleTeam === 'boys' &&
+              typeof game.mvScore === 'number' &&
+              typeof game.oppScore === 'number';
             const resultCode = hasScore
               ? game.mvScore! > game.oppScore!
                 ? 'W'
@@ -750,14 +919,24 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                   : copy.tieLetter;
 
             const noteText = lang === 'es' ? game.noteEs : game.note;
+            const afterBannerTitle =
+              lang === 'es' ? game.afterBannerTitleEs : game.afterBannerTitle;
             const afterBannerText = lang === 'es' ? game.afterBannerEs : game.afterBanner;
+            const tipoffPrefix =
+              activeScheduleTeam === 'girls'
+                ? lang === 'es'
+                  ? 'Inicio Femenil:'
+                  : 'Girls Tip-Off:'
+                : copy.boysTipoffLabel;
 
             return (
               <React.Fragment key={game.id}>
                 <article
                   className={`rounded-2xl bg-white border p-4 sm:p-5 shadow-xs transition-shadow ${
                     isNext
-                      ? 'border-2 border-[#1e3a8a] ring-2 ring-blue-100'
+                      ? activeScheduleTeam === 'girls'
+                        ? 'border-2 border-sky-500 ring-2 ring-sky-100'
+                        : 'border-2 border-[#1e3a8a] ring-2 ring-blue-100'
                       : 'border-slate-200'
                   }`}
                 >
@@ -770,7 +949,9 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                         <span
                           className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wide ${
                             isHomeGym
-                              ? 'bg-[#1e3a8a] text-white'
+                              ? activeScheduleTeam === 'girls'
+                                ? 'bg-[#0369a1] text-white'
+                                : 'bg-[#1e3a8a] text-white'
                               : isRoad
                                 ? 'bg-amber-600 text-white'
                                 : 'bg-slate-900 text-amber-300'
@@ -808,8 +989,14 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                           <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
                           {lang === 'es' ? game.dateLabelEs : game.dateLabel}
                         </span>
-                        <span className="font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded">
-                          {copy.boysTipoffLabel} {game.boysTipoff}
+                        <span
+                          className={`font-extrabold px-2 py-0.5 rounded ${
+                            activeScheduleTeam === 'girls'
+                              ? 'text-sky-950 bg-sky-100 border border-sky-300'
+                              : 'text-amber-900 bg-amber-100'
+                          }`}
+                        >
+                          {tipoffPrefix} {game.boysTipoff}
                         </span>
                         <span className="text-slate-700">
                           {lang === 'es' ? game.gameSlotNoteEs : game.gameSlotNote}
@@ -869,23 +1056,47 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                   </div>
                 </article>
 
-                {/* Inline Calendar / Bye-Stretch Traffic Banner */}
-                {filter === 'all' && afterBannerText && (
-                  <div className="rounded-xl bg-amber-50 border-2 border-amber-400 p-4 flex items-start gap-3">
-                    <AlertTriangle
-                      className="w-5 h-5 text-amber-800 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <p className="text-sm font-semibold text-slate-900 leading-relaxed">
-                      {afterBannerText}
-                    </p>
-                  </div>
-                )}
+                {/* Inline Girls Bye Notice Card OR Calendar / Bye-Stretch Traffic Banner */}
+                {(filter === 'all' || (game.afterBannerTone === 'sky' && filter === 'mv')) &&
+                  afterBannerText && (
+                    <div
+                      className={`rounded-xl border-2 p-4 flex items-start gap-3 ${
+                        game.afterBannerTone === 'sky'
+                          ? 'bg-sky-50 border-sky-400'
+                          : 'bg-amber-50 border-amber-400'
+                      }`}
+                    >
+                      {game.afterBannerTone === 'sky' ? (
+                        <Calendar
+                          className="w-5 h-5 text-sky-700 shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <AlertTriangle
+                          className="w-5 h-5 text-amber-800 shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div className="space-y-1">
+                        {afterBannerTitle && (
+                          <p className="font-athletic text-sm sm:text-base font-black text-[#0c4a6e]">
+                            {afterBannerTitle}
+                          </p>
+                        )}
+                        <p className="text-sm font-semibold text-slate-900 leading-relaxed">
+                          {afterBannerText}
+                        </p>
+                      </div>
+                    </div>
+                  )}
               </React.Fragment>
             );
           })}
         </div>
       </section>
+
+      {/* 5B. PARENT PHOTO & NAME PRIVACY CONTROLS (FERPA OPT-IN / IMMEDIATE OPT-OUT) */}
+      <ParentPrivacyControls lang={lang} />
 
       {/* 6. INTERACTIVE BLUE DEVILS TEAM PHOTO BOOK (GOOGLE DRIVE + FAMILY PIN) */}
       <TeamPhotoBook lang={lang} publicState={publicState} />
@@ -923,14 +1134,17 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
             </div>
 
             <pre className="flex-1 overflow-auto rounded-xl bg-slate-50 border border-slate-300 p-3 text-xs text-slate-900 whitespace-pre-wrap font-mono">
-              {buildCopyableScheduleText(resolvedSchedule, lang)}
+              {buildCopyableScheduleText(activeSchedule, lang, activeScheduleTeam)}
             </pre>
 
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() =>
-                  handleCopyAddress('ics-text', buildCopyableScheduleText(resolvedSchedule, lang))
+                  handleCopyAddress(
+                    'ics-text',
+                    buildCopyableScheduleText(activeSchedule, lang, activeScheduleTeam)
+                  )
                 }
                 className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-sm inline-flex items-center justify-center gap-1.5"
               >
@@ -949,7 +1163,10 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  handleCopyAddress('ics-raw', generateSeasonIcs(resolvedSchedule, lang))
+                  handleCopyAddress(
+                    'ics-raw',
+                    generateSeasonIcs(activeSchedule, lang, activeScheduleTeam)
+                  )
                 }
                 className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm inline-flex items-center justify-center gap-1.5"
               >

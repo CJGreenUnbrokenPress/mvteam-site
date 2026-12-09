@@ -614,3 +614,38 @@ export async function deletePhotoInCloud(params: {
     trashDriveFile: params.trashDriveFile ?? true,
   });
 }
+
+export interface MediaPreferencePayload {
+  requestType: 'OPT_IN' | 'OPT_OUT';
+  studentName: string;
+  squadOrGrade: string;
+  parentName: string;
+  parentPhone: string;
+  parentEmail: string;
+  signature?: string;
+  consentText?: string;
+  signedDate?: string;
+  photoNotes?: string;
+}
+
+export async function submitMediaPreferenceToCloud(params: MediaPreferencePayload) {
+  return postToAppsScript<{ ok?: boolean; message?: string }>({
+    action: 'submitMediaPreference',
+    requestType: params.requestType,
+    studentName: params.studentName,
+    squadOrGrade: params.squadOrGrade,
+    parentName: params.parentName,
+    parentPhone: params.parentPhone,
+    parentEmail: params.parentEmail,
+    ...(params.requestType === 'OPT_IN'
+      ? {
+          signature: params.signature || '',
+          consentText: params.consentText || '',
+          signedDate: params.signedDate || '',
+        }
+      : {
+          photoNotes: params.photoNotes || '',
+        }),
+  });
+}
+

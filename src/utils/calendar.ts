@@ -1,4 +1,4 @@
-import { ParentLang, ScheduleGame } from '../data/programData';
+import { ParentLang, ScheduleGame, ScheduleTeam } from '../data/programData';
 
 function escapeIcsText(text: string): string {
   return text
@@ -36,14 +36,24 @@ function parsePhoenixWindow(startIso: string, durationMins = 60): { dtStart: str
 
 /**
  * Generate a standards-compliant RFC 5545 .ics calendar file containing all
- * 8 regular-season games + Playoff Semifinals (Feb 23) + Championship (Feb 25).
+ * dated regular-season games + Playoff Semifinals (Feb 23) + Championship (Feb 25)
+ * for either Monte Vista Boys or Girls Basketball.
  */
-export function generateSeasonIcs(games: ScheduleGame[], lang: ParentLang = 'en'): string {
+export function generateSeasonIcs(
+  games: ScheduleGame[],
+  lang: ParentLang = 'en',
+  team: ScheduleTeam = 'boys'
+): string {
+  const isGirls = team === 'girls';
   const calendarGames = games.filter((g) => Boolean(g.startIso));
   const nowUtc = new Date()
     .toISOString()
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}Z$/, 'Z');
+
+  const calName = isGirls
+    ? 'MV Blue Devils Girls Basketball 2026-27'
+    : 'MV Blue Devils Boys Basketball 2026-27';
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -51,7 +61,7 @@ export function generateSeasonIcs(games: ScheduleGame[], lang: ParentLang = 'en'
     'PRODID:-//Monte Vista Blue Devils//MV Team Win 2026-27//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:MV Blue Devils Boys Basketball 2026-27',
+    `X-WR-CALNAME:${calName}`,
     'X-WR-TIMEZONE:America/Phoenix',
     'BEGIN:VTIMEZONE',
     'TZID:America/Phoenix',
@@ -67,32 +77,45 @@ export function generateSeasonIcs(games: ScheduleGame[], lang: ParentLang = 'en'
 
   for (const g of calendarGames) {
     const { dtStart, dtEnd } = parsePhoenixWindow(g.startIso!, g.durationMins ?? 60);
-    const summary =
-      lang === 'es'
-        ? `MV Blue Devils: ${g.matchupEs}`
-        : `MV Blue Devils: ${g.matchup}`;
+    const prefix = isGirls
+      ? lang === 'es'
+        ? 'MV Blue Devils Femenil'
+        : 'MV Blue Devils Girls'
+      : lang === 'es'
+        ? 'MV Blue Devils Varonil'
+        : 'MV Blue Devils Boys';
+    const summary = lang === 'es' ? `${prefix}: ${g.matchupEs}` : `${prefix}: ${g.matchup}`;
     const location = `${g.venueName}, ${g.address}`;
+
+    const tipLabelEs = isGirls ? 'Inicio Femenil' : 'Inicio Varonil';
+    const tipLabelEn = isGirls ? 'Girls Tip-Off' : 'Boys Tip-Off';
+    const coachReminderEs = isGirls
+      ? 'Recordatorios: Traer botella de agua marcada. Recogida familiar puntual al terminar el partido. Entrenadora Ms. Savana Hoover (shoover@creightonschools.org).'
+      : 'Recordatorios: Traer botella de agua marcada. Recogida familiar puntual al terminar el partido. Coach Mr. Cameron Green (Texto: 619-807-3603).';
+    const coachReminderEn = isGirls
+      ? 'Reminders: Bring a labeled water bottle (no shared water). Please be prompt for post-game pick-up. Girls Head Coach Ms. Savana Hoover (shoover@creightonschools.org).'
+      : 'Reminders: Bring a labeled water bottle (no shared water). Please be prompt for post-game pick-up. Coach Mr. Cameron Green (Text: 619-807-3603).';
 
     const descParts =
       lang === 'es'
         ? [
-            `${g.gameOrderEs} · Inicio Varonil: ${g.boysTipoff} (${g.gameSlotNoteEs})`,
+            `${g.gameOrderEs} · ${tipLabelEs}: ${g.boysTipoff} (${g.gameSlotNoteEs})`,
             `Sede: ${g.venueName} — ${g.scoreboardRoleEs}`,
             g.noteEs ? `Nota: ${g.noteEs}` : '',
-            'Recordatorios: Traer botella de agua marcada. Recogida familiar puntual al terminar el partido. Coach Mr. Cameron Green (Texto: 619-807-3603).',
+            coachReminderEs,
           ]
         : [
-            `${g.gameOrder} · Boys Tip-Off: ${g.boysTipoff} (${g.gameSlotNote})`,
+            `${g.gameOrder} · ${tipLabelEn}: ${g.boysTipoff} (${g.gameSlotNote})`,
             `Venue: ${g.venueName} — ${g.scoreboardRole}`,
             g.note ? `Note: ${g.note}` : '',
-            'Reminders: Bring a labeled water bottle (no shared water). Please be prompt for post-game pick-up. Coach Mr. Cameron Green (Text: 619-807-3603).',
+            coachReminderEn,
           ];
 
     const description = descParts.filter(Boolean).join('\n');
 
     lines.push(
       'BEGIN:VEVENT',
-      `UID:mv-bluedevils-2026-27-${g.id}@mvteam.win`,
+      `UID:mv-bluedevils-${team}-2026-27-${g.id}@mvteam.win`,
       `DTSTAMP:${nowUtc}`,
       `DTSTART;TZID=America/Phoenix:${dtStart}`,
       `DTEND;TZID=America/Phoenix:${dtEnd}`,
@@ -107,12 +130,21 @@ export function generateSeasonIcs(games: ScheduleGame[], lang: ParentLang = 'en'
   return lines.join('\r\n') + '\r\n';
 }
 
-export function buildCopyableScheduleText(games: ScheduleGame[], lang: ParentLang): string {
+export function buildCopyableScheduleText(
+  games: ScheduleGame[],
+  lang: ParentLang,
+  team: ScheduleTeam = 'boys'
+): string {
+  const isGirls = team === 'girls';
   const calendarGames = games.filter((g) => Boolean(g.startIso));
-  const header =
-    lang === 'es'
+  const header = isGirls
+    ? lang === 'es'
+      ? 'MONTE VISTA BLUE DEVILS — CALENDARIO FEMENIL 2026–27 (mvteam.win)'
+      : 'MONTE VISTA BLUE DEVILS — 2026–27 GIRLS BASKETBALL SCHEDULE (mvteam.win)'
+    : lang === 'es'
       ? 'MONTE VISTA BLUE DEVILS — CALENDARIO VARONIL 2026–27 (mvteam.win)'
       : 'MONTE VISTA BLUE DEVILS — 2026–27 BOYS BASKETBALL SCHEDULE (mvteam.win)';
+
   const rows = calendarGames.map((g) => {
     const date = lang === 'es' ? g.dateLabelEs : g.dateLabel;
     const matchup = lang === 'es' ? g.matchupEs : g.matchup;
@@ -130,13 +162,19 @@ export function isRunningInsideIframe(): boolean {
   }
 }
 
-export function downloadSeasonIcsFile(icsContent: string): boolean {
+export function downloadSeasonIcsFile(
+  icsContent: string,
+  team: ScheduleTeam = 'boys'
+): boolean {
   try {
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'mv-blue-devils-2026-27-schedule.ics';
+    a.download =
+      team === 'girls'
+        ? 'mv-girls-basketball-2026-27.ics'
+        : 'mv-boys-basketball-2026-27.ics';
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
