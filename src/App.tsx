@@ -32,6 +32,7 @@ import { TodayScheduleTab } from './components/TodayScheduleTab';
 import { ParentsFamiliesTab } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
 import { CoachToolkitTab } from './components/CoachToolkitTab';
+import { PlayerCardsTab } from './components/PlayerCardsTab';
 import { PrintSheets } from './components/PrintSheets';
 import { TeamSplashScreen } from './components/TeamSplashScreen';
 
@@ -40,8 +41,31 @@ interface NavTabDef {
   icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
 }
 
+const BasketballCardIcon: React.FC<{ className?: string; 'aria-hidden'?: boolean }> = ({
+  className = 'w-4 h-4',
+  'aria-hidden': ariaHidden = true,
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden={ariaHidden}
+  >
+    <rect x="4" y="2.5" width="16" height="19" rx="2.5" />
+    <circle cx="12" cy="10.5" r="3.75" />
+    <path d="M8.5 10.5h7" />
+    <path d="M12 6.75v7.5" />
+    <path d="M8 17.5h8" />
+  </svg>
+);
+
 const AUDIENCE_TABS: NavTabDef[] = [
   { id: 'today', icon: CalendarDays },
+  { id: 'cards', icon: BasketballCardIcon },
   { id: 'parents', icon: HeartHandshake },
   { id: 'players', icon: Users },
   { id: 'coach', icon: ClipboardList },
@@ -64,12 +88,18 @@ function readInitialRouteParams(): InitialRouteParams {
     const initialTeam: ScheduleTeam = rawTeam === 'girls' ? 'girls' : 'boys';
 
     let initialTab: AudienceTabId = 'today';
-    if (rawTab === 'coach' || rawTab === 'parents' || rawTab === 'players' || rawTab === 'today') {
+    if (
+      rawTab === 'coach' ||
+      rawTab === 'cards' ||
+      rawTab === 'parents' ||
+      rawTab === 'players' ||
+      rawTab === 'today'
+    ) {
       initialTab = rawTab;
     }
 
-    // If ?tab=coach is passed directly (with or without ?team=), jump straight into the hub
-    const showSplash = !hasValidTeam && rawTab !== 'coach';
+    // If ?tab=coach or ?tab=cards is passed directly (with or without ?team=), jump straight into the hub
+    const showSplash = !hasValidTeam && rawTab !== 'coach' && rawTab !== 'cards';
     const autoScrollToPin = rawTab === 'coach';
 
     return {
@@ -92,8 +122,8 @@ function syncUrlTeamParam(team: ScheduleTeam, tab?: AudienceTabId) {
   try {
     const url = new URL(window.location.href);
     url.searchParams.set('team', team);
-    if (tab === 'coach') {
-      url.searchParams.set('tab', 'coach');
+    if (tab === 'coach' || tab === 'cards') {
+      url.searchParams.set('tab', tab);
     } else if (url.searchParams.has('tab') && tab) {
       url.searchParams.delete('tab');
     }
@@ -122,6 +152,7 @@ export function App() {
 
   const desktopTabRefs = useRef<Record<AudienceTabId, HTMLButtonElement | null>>({
     today: null,
+    cards: null,
     parents: null,
     players: null,
     coach: null,
@@ -352,8 +383,8 @@ export function App() {
                 </div>
               </div>
 
-              {/* Desktop / Tablet 4-Tab Audience Bar */}
-              <nav aria-label="Primary audience sections" className="hidden lg:block">
+              {/* Desktop 5-Tab Audience Bar (xl+ single row; md..xl uses clean 5-col bar below) */}
+              <nav aria-label="Primary audience sections" className="hidden xl:block">
                 <div role="tablist" aria-label="Audience navigation" className="flex items-center gap-1">
                   {AUDIENCE_TABS.map((tab, idx) => {
                     const Icon = tab.icon;
@@ -424,9 +455,9 @@ export function App() {
               </div>
             </div>
 
-            {/* Tablet-only secondary row (md..lg) so desktop tabs never crowd the team/language pills */}
-            <nav aria-label="Tablet audience sections" className="hidden md:block lg:hidden pb-2.5">
-              <div role="tablist" aria-label="Audience navigation tablet" className="grid grid-cols-4 gap-1.5">
+            {/* Tablet & compact laptop secondary row (md..xl) so 5 tabs never crowd the team/language pills */}
+            <nav aria-label="Tablet audience sections" className="hidden md:block xl:hidden pb-2.5">
+              <div role="tablist" aria-label="Audience navigation tablet" className="grid grid-cols-5 gap-1.5">
                 {AUDIENCE_TABS.map((tab, idx) => {
                   const Icon = tab.icon;
                   const selected = activeTab === tab.id;
@@ -480,6 +511,9 @@ export function App() {
                 resolvedGirlsSchedule={resolvedGirlsSchedule}
                 onJumpToTab={switchTab}
               />
+            )}
+            {activeTab === 'cards' && (
+              <PlayerCardsTab lang={lang} activeTeam={activeTeam} />
             )}
             {activeTab === 'parents' && (
               <ParentsFamiliesTab
@@ -564,14 +598,14 @@ export function App() {
           </div>
         </footer>
 
-        {/* MOBILE ACCESSIBLE BOTTOM 4-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
+        {/* MOBILE ACCESSIBLE BOTTOM 5-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
         <nav
           aria-label="Mobile audience navigation"
           className={`md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 shadow-lg ${
             isGirls ? 'border-sky-400' : 'border-yellow-400'
           }`}
         >
-          <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-4">
+          <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-5">
             {AUDIENCE_TABS.map((tab, idx) => {
               const Icon = tab.icon;
               const selected = activeTab === tab.id;
@@ -587,7 +621,7 @@ export function App() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => switchTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-1 py-1.5 text-[11px] font-extrabold transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-0.5 py-1.5 text-[10px] font-extrabold transition-colors ${
                     selected
                       ? isGirls
                         ? 'bg-sky-400 text-slate-950'

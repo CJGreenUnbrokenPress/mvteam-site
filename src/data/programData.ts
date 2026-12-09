@@ -1,4 +1,4 @@
-export type AudienceTabId = 'today' | 'parents' | 'players' | 'coach';
+export type AudienceTabId = 'today' | 'cards' | 'parents' | 'players' | 'coach';
 export type ParentLang = 'en' | 'es';
 export type ScheduleFilter = 'all' | 'mv' | 'road' | 'post';
 export type Game1DateOption = '2027-01-05' | '2027-01-07';
@@ -1207,6 +1207,7 @@ export const SHELL_COPY = {
     skipToContent: 'Skip to main content',
     tabs: {
       today: { label: 'Today & Schedule', short: 'Schedule' },
+      cards: { label: 'Player Cards', short: 'Cards' },
       parents: { label: 'Parents & Families', short: 'Parents' },
       players: { label: 'Players & Brigade', short: 'Players' },
       coach: { label: 'Coach Toolkit', short: 'Coach' },
@@ -1283,6 +1284,7 @@ export const SHELL_COPY = {
     skipToContent: 'Ir al contenido principal',
     tabs: {
       today: { label: 'Hoy y Calendario', short: 'Calendario' },
+      cards: { label: 'Tarjetas', short: 'Tarjetas' },
       parents: { label: 'Padres y Familias', short: 'Padres' },
       players: { label: 'Jugadores y Brigada', short: 'Jugadores' },
       coach: { label: 'Panel del Coach', short: 'Coach' },
