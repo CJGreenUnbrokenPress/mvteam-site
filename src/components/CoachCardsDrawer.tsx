@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   ClipboardPaste,
   Eye,
@@ -7,6 +8,7 @@ import {
   ImagePlus,
   KeyRound,
   Lock,
+  Plus,
   Save,
   ShieldAlert,
   Trash2,
@@ -15,11 +17,15 @@ import {
 } from 'lucide-react';
 import { ParentLang } from '../data/programData';
 import {
+  createExtraTradingCardSlot,
+  formatFerpaSafeDisplayName,
   getSquadMeta,
   matchFilenameToCardNumber,
   OrangeLabelMode,
   parseBulkNamePaste,
   PlayerGrade,
+  SQUAD_ORDER,
+  SquadKey,
   TradingCardImageMap,
   TradingCardsRosterState,
   TradingCardSlot,
@@ -29,6 +35,7 @@ import {
 import { verifyCoachPin } from '../utils/appsScript';
 import {
   compressTradingCardImage,
+  cropRawGroupPhotoForSlot,
   saveTradingCardsToCloud,
 } from '../utils/tradingCardsSync';
 import { TradingCardFrontArtwork } from './TradingCardItem';
@@ -68,6 +75,10 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
   const [pasteText, setPasteText] = useState<string>('');
   const [pasteFeedback, setPasteFeedback] = useState<string | null>(null);
 
+  // Add Extra Card Slot (#32+) state
+  const [newSlotSquad, setNewSlotSquad] = useState<SquadKey>('blue');
+  const [extraSlotFeedback, setExtraSlotFeedback] = useState<string | null>(null);
+
   // Save & Sync state
   const [saving, setSaving] = useState<boolean>(false);
   const [saveProgress, setSaveProgress] = useState<string | null>(null);
@@ -85,8 +96,14 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
       setSaveToast(null);
       setBulkReport(null);
       setPasteFeedback(null);
+      setExtraSlotFeedback(null);
     }
   }, [open, roster, images]);
+
+  const totalSlots = draftRoster.cards.length;
+  const maxCardCode = String(
+    draftRoster.cards.reduce((max, c) => Math.max(max, c.cardNumber), 31)
+  ).padStart(2, '0');
 
   const totalPayloadKb = useMemo(() => {
     let bytes = 0;
@@ -96,6 +113,14 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
     return Math.round(bytes / 1024);
   }, [draftImages]);
 
+  const readyArtCount = useMemo(
+    () =>
+      draftRoster.cards.filter(
+        (c) => Boolean(draftImages[c.cardCode]) || Boolean(c.bundledDataUrl)
+      ).length,
+    [draftRoster.cards, draftImages]
+  );
+
   const uploadedCount = useMemo(
     () => Object.keys(draftImages).filter((k) => Boolean(draftImages[k])).length,
     [draftImages]
@@ -103,6 +128,11 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
 
   const namedCount = useMemo(
     () => draftRoster.cards.filter((c) => c.displayName.trim().length > 0).length,
+    [draftRoster.cards]
+  );
+
+  const verifyFlaggedCount = useMemo(
+    () => draftRoster.cards.filter((c) => Boolean(c.coachVerifyNote) && c.visible).length,
     [draftRoster.cards]
   );
 
@@ -132,7 +162,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
 
     if (res.ok && res.coachRole === 'girls') {
       setPinError(
-        'This 26-card manager is locked to Coach Green (Boys Coach PIN: C105).'
+        `This ${totalSlots}-card manager is locked to Coach Green (Boys Coach PIN: C105).`
       );
       return;
     }
@@ -148,6 +178,35 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
       ...prev,
       cards: prev.cards.map((c) => (c.cardNumber === cardNumber ? { ...c, ...patch } : c)),
     }));
+  };
+
+  const handleAddExtraSlot = () => {
+    if (draftRoster.cards.length >= 99) {
+      setExtraSlotFeedback('Maximum of 99 player cards reached.');
+      return;
+    }
+    const extraSlot = createExtraTradingCardSlot(draftRoster.cards, newSlotSquad);
+    setDraftRoster((prev) => ({
+      ...prev,
+      cards: [...prev.cards, extraSlot],
+    }));
+    const meta = getSquadMeta(newSlotSquad, draftRoster.orangeLabelMode);
+    setExtraSlotFeedback(
+      `Added Card #${extraSlot.cardCode} (${meta.labelEn} · ${extraSlot.squadCode}). Upload its portrait below and click "Save & Sync Live".`
+    );
+  };
+
+  const handleRemoveExtraSlot = (cardNumber: number, cardCode: string) => {
+    setDraftRoster((prev) => ({
+      ...prev,
+      cards: prev.cards.filter((c) => c.cardNumber !== cardNumber),
+    }));
+    setDraftImages((prev) => {
+      if (!prev[cardCode]) return prev;
+      const next = { ...prev };
+      delete next[cardCode];
+      return next;
+    });
   };
 
   const handleToggleOrangeLabel = (mode: OrangeLabelMode) => {
@@ -167,37 +226,70 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
   const processBulkFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
     if (files.length === 0) {
-      setBulkReport('No image files detected. Select your mv_card_01..26 PNG files.');
+      setBulkReport(
+        `No image files detected. Select mv_card_27..${maxCardCode} (or any mv_card_01..${maxCardCode}) PNG files.`
+      );
       return;
     }
+
+    const validCardNumbers = new Set(draftRoster.cards.map((c) => c.cardNumber));
+    const maxNum = draftRoster.cards.reduce((m, c) => Math.max(m, c.cardNumber), 31);
 
     setBulkBusy(true);
     setBulkReport(`Compressing ${files.length} card image${files.length === 1 ? '' : 's'}...`);
 
     const nextImgs: TradingCardImageMap = { ...draftImages };
-    let matched = 0;
+    let matchedSlots = 0;
     let totalKbAdded = 0;
     const unmatched: string[] = [];
 
     for (let i = 0; i < files.length; i += 1) {
       const file = files[i];
-      const cardNum = matchFilenameToCardNumber(file.name);
-      if (!cardNum) {
-        unmatched.push(file.name);
+      const upperName = file.name.toUpperCase();
+
+      // 1) Standard direct card filename match: mv_card_01..31+ (never touches unmatched cards)
+      const cardNum = matchFilenameToCardNumber(file.name, maxNum);
+      if (cardNum && validCardNumbers.has(cardNum)) {
+        const cardCode = String(cardNum).padStart(2, '0');
+        try {
+          setBulkReport(
+            `Compressing ${i + 1}/${files.length}: Card #${cardCode} (${file.name})...`
+          );
+          const compressed = await compressTradingCardImage(file);
+          nextImgs[cardCode] = compressed.dataUrl;
+          totalKbAdded += compressed.approxKb;
+          matchedSlots += 1;
+        } catch {
+          unmatched.push(file.name);
+        }
         continue;
       }
-      const cardCode = String(cardNum).padStart(2, '0');
-      try {
-        setBulkReport(
-          `Compressing ${i + 1}/${files.length}: Card #${cardCode} (${file.name})...`
-        );
-        const compressed = await compressTradingCardImage(file);
-        nextImgs[cardCode] = compressed.dataUrl;
-        totalKbAdded += compressed.approxKb;
-        matched += 1;
-      } catch {
-        unmatched.push(file.name);
+
+      // 2) Fallback: check if Coach dropped one of the 4 raw outdoor squad group JPGs for #27–#31
+      const fallbackSlots = draftRoster.cards.filter(
+        (c) =>
+          c.rawGroupFallbackCrop &&
+          upperName.includes(c.rawGroupFallbackCrop.sourceFilename.toUpperCase())
+      );
+      if (fallbackSlots.length > 0) {
+        for (const slot of fallbackSlots) {
+          if (!slot.rawGroupFallbackCrop) continue;
+          try {
+            setBulkReport(
+              `Auto-cropping Card #${slot.cardCode} (${slot.squadCode}) from ${file.name}...`
+            );
+            const cropped = await cropRawGroupPhotoForSlot(file, slot.rawGroupFallbackCrop);
+            nextImgs[slot.cardCode] = cropped.dataUrl;
+            totalKbAdded += cropped.approxKb;
+            matchedSlots += 1;
+          } catch {
+            unmatched.push(file.name);
+          }
+        }
+        continue;
       }
+
+      unmatched.push(file.name);
     }
 
     setDraftImages(nextImgs);
@@ -208,7 +300,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
         ? ` · Unmatched (${unmatched.length}): ${unmatched.slice(0, 3).join(', ')}${unmatched.length > 3 ? '...' : ''}`
         : '';
     setBulkReport(
-      `Matched ${matched} of ${files.length} files (${totalKbAdded} KB compressed). Click "Save & Sync Live" to publish!${unmatchedNote}`
+      `Updated ${matchedSlots} card slot${matchedSlots === 1 ? '' : 's'} (${totalKbAdded} KB compressed) without altering other cards. Click "Save & Sync Live" to publish!${unmatchedNote}`
     );
   };
 
@@ -241,7 +333,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
     const parsed = parseBulkNamePaste(pasteText, draftRoster.cards);
     if (parsed.length === 0) {
       setPasteFeedback(
-        'No matching lines found. Use format like "01 Abdiel", "02 Marcus M.", or "R1 Abdiel".'
+        'No matching lines found. Use format like "27 Mateo", "30 Carlos M.", or "R6 Carlos".'
       );
       return;
     }
@@ -312,7 +404,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
               {lang === 'es' ? 'Configurar Tarjetas (Coach Green)' : 'Coach Card Setup (Room C105)'}
             </h2>
             <p className="text-xs text-blue-200 mt-0.5">
-              26-Card Bulk PNG Uploader · Live Name Matching · FERPA Privacy Controls
+              {totalSlots}-Card Bulk PNG Uploader (#01–#{maxCardCode}) · Live Name Matching · FERPA Privacy Controls
             </p>
           </div>
           <button
@@ -341,7 +433,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                     Enter Coach PIN to Unlock
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Protected manager for bulk-uploading the 26 PNG cards and matching roster names.
+                    Protected manager for uploading player card PNGs (#01–#{maxCardCode}), verifying sun-flare cards, and matching roster names.
                   </p>
                 </div>
               </div>
@@ -376,7 +468,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                 disabled={verifyingPin}
                 className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white font-extrabold text-sm transition-colors disabled:opacity-60"
               >
-                {verifyingPin ? 'Verifying PIN...' : 'Unlock 26-Card Manager'}
+                {verifyingPin ? 'Verifying PIN...' : `Unlock ${totalSlots}-Card Manager`}
               </button>
             </form>
           </div>
@@ -397,7 +489,9 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm font-bold text-slate-700 tabular-nums">
                   <span>
                     Card art ready:{' '}
-                    <strong className="text-[#172554]">26/26</strong>
+                    <strong className="text-[#172554]">
+                      {readyArtCount}/{totalSlots}
+                    </strong>
                     {uploadedCount > 0 && (
                       <span className="text-emerald-700 font-bold">
                         {' '}
@@ -410,7 +504,9 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                   </span>
                   <span>
                     Players named:{' '}
-                    <strong className="text-[#172554]">{namedCount}/26</strong>
+                    <strong className="text-[#172554]">
+                      {namedCount}/{totalSlots}
+                    </strong>
                   </span>
                   <span aria-hidden="true" className="text-slate-300">
                     ·
@@ -429,25 +525,37 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                 </span>
               </div>
 
-              {/* 1. DRAG-AND-DROP BULK UPLOADER (ALL 26 PNGs AT ONCE) */}
+              {/* Coach-Only Sun-Flare Verification Quick Callout */}
+              {verifyFlaggedCount > 0 && (
+                <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-amber-950">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="leading-relaxed">
+                    <strong className="font-extrabold">Coach Verify Queue ({verifyFlaggedCount}):</strong>{' '}
+                    Cards <strong>#28 (G7)</strong> and <strong>#31 (BLK7)</strong> have heavy outdoor sun flare. Scroll to the bottom of the roster table to confirm in person or tap{' '}
+                    <strong>Hide / Merge Duplicate</strong> in 1 tap (badges are hidden from parents and students).
+                  </p>
+                </div>
+              )}
+
+              {/* 1. DRAG-AND-DROP BULK UPLOADER (DROP JUST #27–#31 OR ANY SUBSET WITHOUT OVERWRITING #01–#26) */}
               <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="font-athletic font-black text-base text-[#172554]">
-                      1. Bulk Upload All 26 Card PNGs (600×840)
+                      1. Bulk Upload Card PNGs (#01–#{maxCardCode}, 600×840)
                     </h3>
                     <p className="text-xs text-slate-600 mt-0.5">
-                      Drop or select all 26 <code className="font-mono text-[11px] bg-slate-100 px-1 rounded">mv_card_01..26_*.png</code> files at once. Auto-matches by card number and compresses client-side to ~45–65 KB WebP/JPEG for fast loading.
+                      Drop just the 5 new <code className="font-mono text-[11px] bg-slate-100 px-1 rounded">mv_card_27..31_*.png</code> files (or any subset) — existing Cards #01–#26 stay 100% untouched. Compresses client-side to ~45–65 KB WebP/JPEG.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => bulkFileInputRef.current?.click()}
                     disabled={bulkBusy}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] text-white text-xs font-extrabold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white text-xs font-extrabold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
                   >
                     <Upload className="w-4 h-4" aria-hidden="true" />
-                    Select 26 PNGs
+                    Select Card PNGs
                   </button>
                 </div>
 
@@ -496,11 +604,11 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                   <p className="text-sm font-extrabold text-[#172554]">
                     {bulkBusy
                       ? 'Compressing trading cards...'
-                      : 'Drag & drop all 26 mv_card_*.png files here, or click to browse'}
+                      : `Drag & drop mv_card_27..${maxCardCode} (or any mv_card_*.png) here, or click to browse`}
                   </p>
                   <p className="text-xs text-slate-600 mt-1">
                     Matches <span className="font-mono">mv_card_01</span> through{' '}
-                    <span className="font-mono">mv_card_26</span> automatically · Zero cropping (5:7)
+                    <span className="font-mono">mv_card_{maxCardCode}</span> automatically · Never overwrites unmatched slots
                   </p>
                 </div>
 
@@ -524,7 +632,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleToggleOrangeLabel('orange')}
-                      className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-extrabold transition-colors ${
                         draftRoster.orangeLabelMode === 'orange'
                           ? 'bg-orange-500 text-white shadow-xs'
                           : 'text-slate-700 hover:text-slate-950'
@@ -535,7 +643,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleToggleOrangeLabel('yellow')}
-                      className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-extrabold transition-colors ${
                         draftRoster.orangeLabelMode === 'yellow'
                           ? 'bg-yellow-400 text-slate-950 shadow-xs'
                           : 'text-slate-700 hover:text-slate-950'
@@ -557,7 +665,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                     type="button"
                     onClick={handleToggleRequirePin}
                     aria-pressed={draftRoster.requireFamilyPinForFaces}
-                    className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-extrabold transition-colors ${
+                    className={`inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-extrabold transition-colors ${
                       draftRoster.requireFamilyPinForFaces
                         ? 'bg-amber-100 border-amber-400 text-amber-950'
                         : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
@@ -581,15 +689,15 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                       2. Quick Bulk Name Paste
                     </h3>
                     <p className="text-xs text-slate-600 mt-0.5">
-                      Paste one player per line (e.g. <span className="font-mono">01 Abdiel</span>,{' '}
-                      <span className="font-mono">02 Marcus M.</span>, or{' '}
-                      <span className="font-mono">BLK6 Mateo</span>) to populate matching cards in one click.
+                      Paste one player per line (e.g. <span className="font-mono">27 Mateo</span>,{' '}
+                      <span className="font-mono">29 Lucas M.</span>, or{' '}
+                      <span className="font-mono">R6 Carlos</span>) to populate matching cards in one click. Full last names are automatically shortened to last initial for FERPA safety.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleApplyBulkNames}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-colors whitespace-nowrap shrink-0"
                   >
                     <ClipboardPaste className="w-4 h-4" aria-hidden="true" />
                     Apply Names
@@ -599,7 +707,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                   rows={4}
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
-                  placeholder={'01 Abdiel\n02 Marcus\n03 Jaylen M.'}
+                  placeholder={'27 Mateo\n29 Lucas M.\n30 Carlos'}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
                 />
                 {pasteFeedback && (
@@ -609,35 +717,75 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                 )}
               </section>
 
-              {/* 4. FAST 26-ROW NAME-MATCHING TABLE */}
+              {/* 4. FAST ROSTER & FERPA VISIBILITY TABLE (#01–#31+) */}
               <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-athletic font-black text-base text-[#172554]">
-                      3. 26-Card Roster & FERPA Visibility Table
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-0.5 flex items-center gap-1.5">
-                      <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
-                      <span>
-                        Privacy hint: Use <strong>First Name</strong> or{' '}
-                        <strong>First Name + Last Initial</strong> (e.g.{' '}
-                        <span className="font-mono">Abdiel</span> or{' '}
-                        <span className="font-mono">Abdiel M.</span>) unless full-name MediaConsent is signed.
-                      </span>
-                    </p>
+                <div className="p-4 sm:p-5 border-b border-slate-200 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-athletic font-black text-base text-[#172554]">
+                        3. {totalSlots}-Card Roster & FERPA Visibility Table (#01–#{maxCardCode})
+                      </h3>
+                      <p className="text-xs text-slate-600 mt-0.5 flex items-center gap-1.5">
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                        <span>
+                          Privacy hint: Use <strong>First Name</strong> or{' '}
+                          <strong>First Name + Last Initial</strong> (e.g.{' '}
+                          <span className="font-mono">Abdiel</span> or{' '}
+                          <span className="font-mono">Abdiel M.</span>) unless full-name MediaConsent is signed.
+                        </span>
+                      </p>
+                    </div>
+
+                    {/* + Add Extra Card Slot (#32+) */}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <select
+                        value={newSlotSquad}
+                        onChange={(e) => setNewSlotSquad(e.target.value as SquadKey)}
+                        aria-label="Squad color for new extra card slot"
+                        className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
+                      >
+                        {SQUAD_ORDER.map((sq) => {
+                          const sqMeta = getSquadMeta(sq, draftRoster.orangeLabelMode);
+                          return (
+                            <option key={sq} value={sq}>
+                              {sqMeta.labelEn}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleAddExtraSlot}
+                        className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white text-xs font-extrabold transition-colors whitespace-nowrap"
+                      >
+                        <Plus className="w-4 h-4 text-yellow-400 shrink-0" aria-hidden="true" />
+                        <span>+ Add Extra Card Slot</span>
+                      </button>
+                    </div>
                   </div>
+
+                  {extraSlotFeedback && (
+                    <p className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                      {extraSlotFeedback}
+                    </p>
+                  )}
                 </div>
 
                 <div className="divide-y divide-slate-200">
                   {draftRoster.cards.map((card) => {
                     const squadMeta = getSquadMeta(card.squad, draftRoster.orangeLabelMode);
                     const hasUpload = Boolean(draftImages[card.cardCode]);
+                    const isVerifyFlagged = Boolean(card.coachVerifyNote);
 
                     return (
                       <div
                         key={card.cardCode}
                         className={`p-3 sm:p-4 flex flex-col sm:flex-row gap-3 items-start ${
-                          card.visible ? 'bg-white' : 'bg-slate-100/80'
+                          !card.visible
+                            ? 'bg-slate-100/90'
+                            : isVerifyFlagged
+                              ? 'bg-amber-50/45'
+                              : 'bg-white'
                         }`}
                       >
                         {/* Compact 5:7 Thumbnail + Upload/Remove controls */}
@@ -654,7 +802,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                               compact
                             />
                           </div>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               title={`Upload PNG for Card #${card.cardCode}`}
@@ -662,9 +810,9 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                                 activeSingleCardCodeRef.current = card.cardCode;
                                 singleFileInputRef.current?.click();
                               }}
-                              className="inline-flex items-center justify-center min-w-[32px] min-h-[32px] rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[#172554]"
+                              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-[#172554]"
                             >
-                              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                              <Upload className="w-4 h-4" aria-hidden="true" />
                             </button>
                             {hasUpload && (
                               <button
@@ -677,9 +825,9 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                                     return copyMap;
                                   });
                                 }}
-                                className="inline-flex items-center justify-center min-w-[32px] min-h-[32px] rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700"
+                                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700"
                               >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -688,7 +836,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                         {/* Inline Editable Fields */}
                         <div className="flex-1 min-w-0 w-full space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-black text-[#172554] tabular-nums">
                                 Card #{card.cardCode}
                               </span>
@@ -697,50 +845,106 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                               >
                                 {squadMeta.shortEn} · {card.squadCode}
                               </span>
+                              {card.isExtra && (
+                                <span className="px-2 py-0.5 rounded bg-blue-100 text-[#172554] text-[10px] font-extrabold uppercase">
+                                  Extra Slot
+                                </span>
+                              )}
                               <span className="text-[10px] font-mono text-slate-400 hidden md:inline">
                                 {card.filename}
                               </span>
                             </div>
 
-                            {/* 1-Click Visible on Public Site FERPA toggle */}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateCardSlot(card.cardNumber, { visible: !card.visible })
-                              }
-                              aria-pressed={card.visible}
-                              className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-colors ${
-                                card.visible
-                                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
-                                  : 'bg-red-50 border-red-300 text-red-800 hover:bg-red-100'
-                              }`}
-                            >
-                              {card.visible ? (
-                                <>
-                                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Public
-                                </>
-                              ) : (
-                                <>
-                                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Hidden (FERPA)
-                                </>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {/* 1-Click Visible / Hide-Merge Duplicate toggle */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateCardSlot(card.cardNumber, { visible: !card.visible })
+                                }
+                                aria-pressed={card.visible}
+                                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
+                                  card.visible
+                                    ? isVerifyFlagged
+                                      ? 'bg-amber-100 border-amber-400 text-amber-950 hover:bg-amber-200'
+                                      : 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                                    : 'bg-red-50 border-red-300 text-red-800 hover:bg-red-100'
+                                }`}
+                              >
+                                {card.visible ? (
+                                  isVerifyFlagged ? (
+                                    <>
+                                      <EyeOff className="w-4 h-4" aria-hidden="true" />
+                                      Hide / Merge Duplicate
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Eye className="w-4 h-4" aria-hidden="true" />
+                                      Public
+                                    </>
+                                  )
+                                ) : (
+                                  <>
+                                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                                    {isVerifyFlagged ? 'Hidden (Merged) — Tap to Restore' : 'Hidden (FERPA)'}
+                                  </>
+                                )}
+                              </button>
+
+                              {/* Remove button for Coach-added extra slots (#32+) */}
+                              {card.isExtra && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleRemoveExtraSlot(card.cardNumber, card.cardCode)
+                                  }
+                                  title={`Remove extra Card #${card.cardCode}`}
+                                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-700"
+                                >
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                </button>
                               )}
-                            </button>
+                            </div>
                           </div>
+
+                          {/* COACH-ONLY SUN-FLARE VERIFY HELPER BADGE (NEVER SHOWN TO PUBLIC) */}
+                          {isVerifyFlagged && (
+                            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-100/90 border border-amber-300 px-3 py-1.5 text-xs text-amber-950">
+                              <AlertTriangle
+                                className="w-3.5 h-3.5 text-amber-700 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span className="font-extrabold uppercase tracking-wide text-[11px]">
+                                Verify Duplicate (Sun Flare):
+                              </span>
+                              <span className="font-semibold">{card.coachVerifyNote}</span>
+                            </div>
+                          )}
 
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                             {/* First Name / Initial */}
-                            <input
-                              type="text"
-                              value={card.displayName}
-                              onChange={(e) =>
-                                updateCardSlot(card.cardNumber, { displayName: e.target.value })
-                              }
-                              placeholder="First Name / Initial (e.g. Abdiel M.)"
-                              aria-label={`Card ${card.cardCode} display name`}
-                              className="sm:col-span-5 min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
-                            />
+                            <div className="sm:col-span-5 space-y-1">
+                              <input
+                                type="text"
+                                value={card.displayName}
+                                onChange={(e) =>
+                                  updateCardSlot(card.cardNumber, { displayName: e.target.value })
+                                }
+                                placeholder="First Name / Initial (e.g. Abdiel M.)"
+                                aria-label={`Card ${card.cardCode} display name`}
+                                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
+                              />
+                              {card.displayName.trim() &&
+                                formatFerpaSafeDisplayName(card.displayName) !==
+                                  card.displayName.trim() && (
+                                  <p className="text-[11px] font-bold text-amber-800">
+                                    Public FERPA display:{' '}
+                                    <span className="font-extrabold">
+                                      {formatFerpaSafeDisplayName(card.displayName)}
+                                    </span>
+                                  </p>
+                                )}
+                            </div>
 
                             {/* Grade */}
                             <select
@@ -751,7 +955,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                                 })
                               }
                               aria-label={`Card ${card.cardCode} grade`}
-                              className="sm:col-span-2 min-h-[38px] px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
+                              className="sm:col-span-2 min-h-[44px] px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
                             >
                               <option value="">Grade: —</option>
                               <option value="6th">6th</option>
@@ -768,7 +972,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                                 })
                               }
                               aria-label={`Card ${card.cardCode} unit role`}
-                              className="sm:col-span-5 min-h-[38px] px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
+                              className="sm:col-span-5 min-h-[44px] px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
                             >
                               {UNIT_ROLE_OPTIONS.map((opt) => (
                                 <option key={opt.key || 'none'} value={opt.key}>
@@ -785,9 +989,9 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                             onChange={(e) =>
                               updateCardSlot(card.cardNumber, { shoutOut: e.target.value })
                             }
-                            placeholder="Optional Coach Shout-Out note for card back (e.g. Relentless full-court defender & vocal teammate!)"
+                            placeholder="Optional Coach Shout-Out note for card back (no phone/email PII)"
                             aria-label={`Card ${card.cardCode} coach shout-out`}
-                            className="w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
+                            className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
                           />
                         </div>
                       </div>

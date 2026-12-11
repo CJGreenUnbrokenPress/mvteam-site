@@ -1,13 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { TeamPhoto } from '../data/programData';
+import { PROGRAM_INFO, TeamPhoto } from '../data/programData';
 import { getAppsScriptUrl } from '../utils/appsScript';
-import { buildDriveThumbnailUrl } from '../utils/helpers';
 
 const MEMORY_PHOTO_CACHE = new Map<string, string>();
 const IN_FLIGHT_REQUESTS = new Map<string, Promise<string | null>>();
 
 function getSessionCacheKey(fileId: string): string {
   return `mv_photo_b64_${fileId}`;
+}
+
+function isSafeNonDriveImageUrl(url?: string): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('data:image/')) return true;
+  // Strictly block raw Google Drive image URLs that fail or trigger login prompts on school iPads
+  if (/drive\.google\.com|lh3\.googleusercontent\.com/i.test(trimmed)) {
+    return false;
+  }
+  return trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('https://');
 }
 
 function readCachedDataUrl(fileId: string): string | null {
@@ -23,7 +34,7 @@ function readCachedDataUrl(fileId: string): string | null {
       }
     }
   } catch {
-    // Ignore sessionStorage restrictions in sandboxed iframes
+    // Ignore sessionStorage restrictions in sandboxed Google Sites iframes
   }
   return null;
 }
@@ -112,6 +123,12 @@ export interface DrivePhotoImgProps {
   eager?: boolean;
 }
 
+/**
+ * School-Filter & Cookie-Safe Photo Renderer:
+ * Never loads raw drive.google.com/thumbnail or drive.google.com/uc URLs in <img> tags.
+ * Serves only Apps Script Base64 data URLs or safe bundled/non-Drive images, with a clean
+ * Blue Devils fallback panel if offline so students never see broken boxes or Google login prompts.
+ */
 export const DrivePhotoImg: React.FC<DrivePhotoImgProps> = ({
   photo,
   alt,
@@ -120,20 +137,34 @@ export const DrivePhotoImg: React.FC<DrivePhotoImgProps> = ({
   eager = false,
 }) => {
   const fileId = (photo.fileId || photo.driveFileId || '').trim();
-  const fallbackDirect =
-    photo.thumbnailUrl || photo.url || (fileId ? buildDriveThumbnailUrl(fileId) : '');
+  const safeInlineFallback = isSafeNonDriveImageUrl(photo.thumbnailUrl)
+    ? photo.thumbnailUrl!.trim()
+    : isSafeNonDriveImageUrl(photo.url)
+      ? photo.url!.trim()
+      : '';
 
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(() => {
-    if (!fileId) return fallbackDirect || null;
+    if (safeInlineFallback.startsWith('data:image/')) return safeInlineFallback;
+    if (!fileId) return safeInlineFallback || null;
     return readCachedDataUrl(fileId);
   });
-  const [loading, setLoading] = useState<boolean>(() => Boolean(fileId && !readCachedDataUrl(fileId)));
+  const [loading, setLoading] = useState<boolean>(() =>
+    Boolean(fileId && !safeInlineFallback.startsWith('data:image/') && !readCachedDataUrl(fileId))
+  );
+  const [failed, setFailed] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
+
+    if (safeInlineFallback.startsWith('data:image/')) {
+      setResolvedSrc(safeInlineFallback);
+      setLoading(false);
+      return;
+    }
 
     if (!fileId) {
-      setResolvedSrc(fallbackDirect || null);
+      setResolvedSrc(safeInlineFallback || null);
       setLoading(false);
       return;
     }
@@ -151,7 +182,7 @@ export const DrivePhotoImg: React.FC<DrivePhotoImgProps> = ({
       if (dataUrl) {
         setResolvedSrc(dataUrl);
       } else {
-        setResolvedSrc(fallbackDirect || null);
+        setResolvedSrc(safeInlineFallback || null);
       }
       setLoading(false);
     });
@@ -159,7 +190,7 @@ export const DrivePhotoImg: React.FC<DrivePhotoImgProps> = ({
     return () => {
       active = false;
     };
-  }, [fileId, accessPin, fallbackDirect]);
+  }, [fileId, accessPin, safeInlineFallback]);
 
   if (loading && !resolvedSrc) {
     return (
@@ -171,16 +202,33 @@ export const DrivePhotoImg: React.FC<DrivePhotoImgProps> = ({
     );
   }
 
+  if (!resolvedSrc || failed) {
+    return (
+      <div
+        role="img"
+        aria-label={alt || 'Monte Vista Blue Devils team photo'}
+        className={`${className} bg-gradient-to-br from-[#0f1b3d] to-[#1e3a8a] text-white flex flex-col items-center justify-center p-4 text-center select-none`}
+      >
+        <img
+          src={PROGRAM_INFO.mascotLogoUrl}
+          alt=""
+          aria-hidden="true"
+          className="w-10 h-12 object-contain opacity-90 mb-2"
+        />
+        <p className="text-xs font-extrabold text-amber-300 leading-tight line-clamp-2 max-w-[220px]">
+          {photo.caption || 'Blue Devils Highlight'}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <img
-      src={resolvedSrc || fallbackDirect}
+      src={resolvedSrc}
       alt={alt}
       loading={eager ? 'eager' : 'lazy'}
-      onError={() => {
-        if (fallbackDirect && resolvedSrc !== fallbackDirect) {
-          setResolvedSrc(fallbackDirect);
-        }
-      }}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
       className={className}
     />
   );

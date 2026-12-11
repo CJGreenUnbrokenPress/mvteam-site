@@ -2,13 +2,32 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Lock, Maximize2, RotateCw, ShieldCheck } from 'lucide-react';
 import { ParentLang, PROGRAM_INFO } from '../data/programData';
 import {
+  formatFerpaSafeDisplayName,
   formatGradeLabel,
   getSquadMeta,
   getUnitRoleMeta,
   OrangeLabelMode,
+  sanitizeFerpaShoutOut,
   TRADING_CARDS_COPY,
   TradingCardSlot,
 } from '../data/tradingCardsData';
+
+function isSandboxedSingleFileEmbed(): boolean {
+  if (typeof window === 'undefined') return false;
+  const flagged = Boolean(
+    (window as unknown as { __MV_SINGLE_FILE_EMBED__?: boolean }).__MV_SINGLE_FILE_EMBED__
+  );
+  if (flagged) return true;
+  const host = window.location.hostname || '';
+  const proto = window.location.protocol || '';
+  return (
+    proto === 'about:' ||
+    proto === 'data:' ||
+    proto === 'blob:' ||
+    host.includes('googleusercontent.com') ||
+    host.includes('sites.google.com')
+  );
+}
 
 export interface TradingCardArtworkProps {
   card: TradingCardSlot;
@@ -20,11 +39,12 @@ export interface TradingCardArtworkProps {
 }
 
 /**
- * Renders the 5:7 front artwork with 3-tier fallback resolution:
- * 1) Coach-uploaded compressed data:image/webp or data:image/jpeg URL
- * 2) Static relative asset ./cards/<filename> (works on mvteam.win & subpaths)
- * 3) Monte Vista Blue Devils Midnight Navy & Gold 5:7 collector placeholder card
- * Strictly ZERO raw Google Drive thumbnail/uc URLs.
+ * School-Filter & Cookie-Safe 5:7 Front Artwork Renderer:
+ * 1) Coach-uploaded compressed SiteState data:image/webp|jpeg URL
+ * 2) Inside Google Sites / single-file embed: self-contained inline bundled WebP data URL immediately
+ * 3) On mvteam.win: crisp static asset (./assets/aistudio/... or ./cards/...) with automatic fallback to inline bundled WebP data URL
+ * 4) Monte Vista Blue Devils Midnight Navy & Gold 5:7 collector placeholder card
+ * Strictly ZERO raw drive.google.com URLs.
  */
 export const TradingCardFrontArtwork: React.FC<TradingCardArtworkProps> = ({
   card,
@@ -38,17 +58,20 @@ export const TradingCardFrontArtwork: React.FC<TradingCardArtworkProps> = ({
   const copy = TRADING_CARDS_COPY[lang];
   const squadMeta = getSquadMeta(card.squad, orangeLabelMode);
   const squadLabel = lang === 'es' ? squadMeta.labelEs : squadMeta.labelEn;
+  const safeDisplayName = formatFerpaSafeDisplayName(card.displayName);
 
-  // Reset fallback step if filename, assetPath, or uploaded image changes
   useEffect(() => {
     setFallbackStep(0);
-  }, [card.filename, card.assetPath, uploadedDataUrl]);
+  }, [card.filename, card.assetPath, card.bundledDataUrl, uploadedDataUrl]);
 
-  const staticCandidates = [card.assetPath, `./cards/${card.filename}`].filter(
-    (src, idx, arr) => Boolean(src) && arr.indexOf(src) === idx
-  );
-  const activeSrc = uploadedDataUrl || staticCandidates[fallbackStep] || '';
+  const embedded = isSandboxedSingleFileEmbed();
+  const candidates = (
+    embedded
+      ? [card.bundledDataUrl, card.assetPath, `./cards/${card.filename}`]
+      : [card.assetPath, `./cards/${card.filename}`, card.bundledDataUrl]
+  ).filter((src, idx, arr) => Boolean(src) && arr.indexOf(src) === idx);
 
+  const activeSrc = uploadedDataUrl || candidates[fallbackStep] || '';
   const showImage = Boolean(activeSrc) && !lockedByFamilyPin;
 
   if (showImage) {
@@ -57,8 +80,8 @@ export const TradingCardFrontArtwork: React.FC<TradingCardArtworkProps> = ({
         <img
           src={activeSrc}
           alt={
-            card.displayName
-              ? `${card.displayName} — ${squadLabel} ${copy.cardLabel} #${card.cardCode}`
+            safeDisplayName
+              ? `${safeDisplayName} — ${squadLabel} ${copy.cardLabel} #${card.cardCode}`
               : `Monte Vista Blue Devils ${squadLabel} ${copy.cardLabel} #${card.cardCode}`
           }
           loading="lazy"
@@ -75,7 +98,6 @@ export const TradingCardFrontArtwork: React.FC<TradingCardArtworkProps> = ({
     );
   }
 
-  // Collector Placeholder Card (or Family-PIN locked shield card) in Midnight Navy, Royal Blue, Gold & Squad Color
   return (
     <div
       className="relative w-full h-full flex flex-col justify-between overflow-hidden select-none text-white"
@@ -83,10 +105,8 @@ export const TradingCardFrontArtwork: React.FC<TradingCardArtworkProps> = ({
         background: `linear-gradient(155deg, #0b132b 0%, #172554 52%, ${squadMeta.accentDarkHex} 100%)`,
       }}
     >
-      {/* Top accent bar */}
       <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: squadMeta.accentHex }} />
 
-      {/* Top metadata row */}
       <div
         className={`flex items-center justify-between gap-1 ${
           compact ? 'px-2 pt-1.5 text-[9px]' : 'px-3 pt-2.5 text-[11px]'
@@ -102,7 +122,6 @@ export const TradingCardFrontArtwork: React.FC<TradingCardArtworkProps> = ({
         </span>
       </div>
 
-      {/* Center Mascot Emblem */}
       <div className="flex-1 flex flex-col items-center justify-center px-3 text-center">
         <div
           className={`relative rounded-2xl bg-white/95 border-2 shadow-md flex items-center justify-center overflow-hidden ${
@@ -130,7 +149,7 @@ export const TradingCardFrontArtwork: React.FC<TradingCardArtworkProps> = ({
             <p className="font-athletic font-black text-sm sm:text-base tracking-tight text-white leading-tight">
               {lockedByFamilyPin
                 ? copy.pinHiddenFaceLabel
-                : card.displayName || `${copy.cardLabel} #${card.cardCode}`}
+                : safeDisplayName || `${copy.cardLabel} #${card.cardCode}`}
             </p>
             <p className="text-[11px] font-semibold text-blue-100/85">
               {lockedByFamilyPin ? squadLabel : `${squadLabel} · ${card.squadCode}`}
@@ -139,7 +158,6 @@ export const TradingCardFrontArtwork: React.FC<TradingCardArtworkProps> = ({
         )}
       </div>
 
-      {/* Bottom collector foil footer */}
       <div
         className={`border-t border-white/15 bg-slate-950/65 flex items-center justify-between ${
           compact ? 'px-2 py-1 text-[8px]' : 'px-3 py-2 text-[10px]'
@@ -166,7 +184,7 @@ export interface TradingCardBackProps {
 
 /**
  * Authentic 2026–27 Monte Vista Blue Devils Collector Card Back
- * Styled in Midnight Navy, Royal Blue, Gold, and the player's Squad Color.
+ * Enforces FERPA-safe names/notes and avoids nested scrollbars in grid mode for smooth iPad iframe scrolling.
  */
 export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
   card,
@@ -180,6 +198,8 @@ export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
   const squadLabel = lang === 'es' ? squadMeta.labelEs : squadMeta.labelEn;
   const roleMeta = getUnitRoleMeta(card.unitRole);
   const gradeText = formatGradeLabel(card.grade, lang);
+  const safeDisplayName = formatFerpaSafeDisplayName(card.displayName);
+  const safeShoutOut = sanitizeFerpaShoutOut(card.shoutOut);
   const isLightbox = size === 'lightbox';
 
   return (
@@ -189,13 +209,11 @@ export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
         background: `linear-gradient(160deg, #0a122a 0%, #172554 55%, #1e3a8a 100%)`,
       }}
     >
-      {/* Top Squad Color Strip */}
       <div className="h-2 w-full shrink-0" style={{ backgroundColor: squadMeta.accentHex }} />
 
-      {/* Header: Card Number, Squad Badge & Mascot */}
       <div
-        className={`flex items-start justify-between gap-2 border-b border-white/15 ${
-          isLightbox ? 'px-5 pt-4 pb-3' : 'px-3 pt-2.5 pb-2'
+        className={`flex items-start justify-between gap-2 border-b border-white/15 shrink-0 ${
+          isLightbox ? 'px-5 pt-4 pb-3' : 'px-3 pt-2 pb-1.5'
         }`}
       >
         <div className="min-w-0">
@@ -213,10 +231,10 @@ export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
           </div>
           <h3
             className={`font-athletic font-black text-white leading-tight truncate mt-1 ${
-              isLightbox ? 'text-xl sm:text-2xl' : 'text-sm sm:text-base'
+              isLightbox ? 'text-xl sm:text-2xl' : 'text-sm'
             }`}
           >
-            {card.displayName || `${copy.unnamedPrefix} #${card.cardCode} · ${card.squadCode}`}
+            {safeDisplayName || `${copy.unnamedPrefix} #${card.cardCode} · ${card.squadCode}`}
           </h3>
         </div>
         <span
@@ -233,27 +251,24 @@ export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
         </span>
       </div>
 
-      {/* Middle Details: Grade, Unit Role & Coach Shout-Out */}
+      {/* No overflow-y-auto in grid mode so iPad iframe vertical scrolling never gets trapped */}
       <div
-        className={`flex-1 flex flex-col justify-between overflow-y-auto ${
-          isLightbox ? 'px-5 py-4 gap-3.5' : 'px-3 py-2.5 gap-2'
+        className={`flex-1 flex flex-col justify-between overflow-hidden ${
+          isLightbox ? 'px-5 py-4 gap-3.5' : 'px-3 py-2 gap-1.5'
         }`}
       >
-        {/* Clean unboxed spec rows */}
         <dl
-          className={`grid grid-cols-2 gap-x-2 gap-y-1.5 border-b border-white/15 pb-2 ${
+          className={`grid grid-cols-2 gap-x-2 gap-y-1 border-b border-white/15 pb-1.5 ${
             isLightbox ? 'text-xs sm:text-sm' : 'text-[10px]'
           }`}
         >
           <div>
             <dt className="text-blue-200/80 font-semibold">{copy.gradeLabel}</dt>
-            <dd className="font-extrabold text-white mt-0.5">
-              {gradeText || '6–8'}
-            </dd>
+            <dd className="font-extrabold text-white mt-0.5">{gradeText || '6–8'}</dd>
           </div>
           <div>
             <dt className="text-blue-200/80 font-semibold">{copy.roleLabel}</dt>
-            <dd className="font-extrabold text-amber-300 mt-0.5 leading-snug">
+            <dd className="font-extrabold text-amber-300 mt-0.5 leading-snug truncate">
               {roleMeta
                 ? lang === 'es'
                   ? isLightbox
@@ -269,7 +284,6 @@ export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
           </div>
         </dl>
 
-        {/* Coach Positive Shout-Out */}
         <div
           className={`rounded-lg bg-slate-950/55 border border-white/15 ${
             isLightbox ? 'p-3.5' : 'p-2'
@@ -284,28 +298,30 @@ export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
           </p>
           <p
             className={`text-blue-50/95 leading-snug ${
-              isLightbox ? 'text-sm' : 'text-[10px] line-clamp-3'
+              isLightbox ? 'text-sm' : 'text-[10px] line-clamp-2'
             }`}
           >
-            {card.shoutOut.trim() || copy.defaultShoutOut}
+            {safeShoutOut || copy.defaultShoutOut}
           </p>
         </div>
 
-        {/* Official Blue Devils 3 Non-Negotiable Pillars Badge */}
         <div
           className={`rounded-lg bg-amber-400/12 border border-amber-400/50 ${
-            isLightbox ? 'p-3' : 'p-2'
+            isLightbox ? 'p-3' : 'p-1.5'
           }`}
         >
           <div className="flex items-center gap-1.5 text-amber-300 font-black">
-            <ShieldCheck className={isLightbox ? 'w-4 h-4 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
+            <ShieldCheck
+              className={isLightbox ? 'w-4 h-4 shrink-0' : 'w-3.5 h-3.5 shrink-0'}
+              aria-hidden="true"
+            />
             <span className={isLightbox ? 'text-xs' : 'text-[9px] leading-tight'}>
               {copy.pillarsHeading}
             </span>
           </div>
           <p
-            className={`text-white font-bold mt-1 leading-snug ${
-              isLightbox ? 'text-xs sm:text-sm' : 'text-[9.5px]'
+            className={`text-white font-bold mt-0.5 leading-snug ${
+              isLightbox ? 'text-xs sm:text-sm' : 'text-[9px]'
             }`}
           >
             {copy.pillarsItems.join(' · ')}
@@ -320,10 +336,9 @@ export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
         </div>
       </div>
 
-      {/* Bottom Bar */}
       <div
-        className={`border-t border-white/15 bg-slate-950/75 flex items-center justify-between gap-2 ${
-          isLightbox ? 'px-5 py-2.5' : 'px-3 py-1.5'
+        className={`border-t border-white/15 bg-slate-950/75 flex items-center justify-between gap-2 shrink-0 ${
+          isLightbox ? 'px-5 py-2' : 'px-2.5 py-1'
         }`}
       >
         <span className="text-[9.5px] font-bold text-blue-200/90 truncate">
@@ -336,9 +351,9 @@ export const TradingCardBackFace: React.FC<TradingCardBackProps> = ({
               e.stopPropagation();
               onFlipFront();
             }}
-            className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 min-h-[44px] px-3 text-xs font-extrabold text-amber-300 hover:text-white transition-colors whitespace-nowrap shrink-0 -my-1 -mr-1.5"
           >
-            <RotateCw className="w-3 h-3" aria-hidden="true" />
+            <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
             {copy.frontBtn}
           </button>
         )}
@@ -370,6 +385,7 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
   const squadMeta = getSquadMeta(card.squad, orangeLabelMode);
   const roleMeta = getUnitRoleMeta(card.unitRole);
   const gradeText = formatGradeLabel(card.grade, lang);
+  const safeDisplayName = formatFerpaSafeDisplayName(card.displayName);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse' || isFlipped) return;
@@ -378,7 +394,7 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
     const rect = el.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
-    const ry = (px - 0.5) * 11; // gentle +/- 5.5 deg
+    const ry = (px - 0.5) * 11;
     const rx = (0.5 - py) * 11;
     el.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
     el.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
@@ -396,13 +412,13 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
   };
 
   const titleDisplay =
-    card.displayName.trim() || `${copy.unnamedPrefix} #${card.cardCode} · ${card.squadCode}`;
+    safeDisplayName || `${copy.unnamedPrefix} #${card.cardCode} · ${card.squadCode}`;
 
   return (
     <article className="flex flex-col">
-      {/* 5:7 Zero-Crop Interactive Card Stage */}
+      {/* 5:7 Zero-Crop Single-Tap Card Stage (tap opens Lightbox directly; zero hover-only controls) */}
       <div
-        className="mv-card-scene w-full aspect-[5/7] cursor-pointer group focus-within:ring-2 focus-within:ring-amber-400 rounded-xl"
+        className="mv-card-scene w-full aspect-[5/7] cursor-pointer focus-within:ring-2 focus-within:ring-amber-400 rounded-xl"
         onPointerMove={handlePointerMove}
         onPointerLeave={resetTilt}
       >
@@ -421,9 +437,8 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
           }}
         >
           <div className={`mv-card-flipper ${isFlipped ? 'is-flipped' : ''}`}>
-            {/* FRONT FACE: Exact 5:7 rounded frame, object-contain (zero crop, never obscures built-in nameplate) */}
             <div
-              className={`mv-card-face rounded-xl overflow-hidden border-2 shadow-sm group-hover:shadow-md transition-shadow ${squadMeta.rimClass}`}
+              className={`mv-card-face rounded-xl overflow-hidden border-2 shadow-sm ${squadMeta.rimClass}`}
             >
               <TradingCardFrontArtwork
                 card={card}
@@ -432,20 +447,10 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
                 lang={lang}
                 lockedByFamilyPin={lockedByFamilyPin}
               />
-
-              {/* Subtle Holographic Prizm Foil Sheen on hover (disabled on reduced motion) */}
+              {/* Holographic Prizm Foil Sheen (desktop mouse hover only; auto-disabled on iPad/touch & reduced motion) */}
               <div className="mv-prism-sheen absolute inset-0 rounded-xl" aria-hidden="true" />
-
-              {/* Subtle top-right expand affordance on hover/focus (does NOT cover bottom nameplate) */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-2 right-2 w-7 h-7 rounded-lg bg-slate-950/65 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-              </span>
             </div>
 
-            {/* BACK FACE */}
             <div
               className={`mv-card-face mv-card-face-back rounded-xl overflow-hidden border-2 shadow-sm ${squadMeta.rimClass}`}
             >
@@ -461,44 +466,51 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
         </div>
       </div>
 
-      {/* SLEEK VARSITY TAG BAR DOCKED CLEANLY BELOW THE 5:7 CARD (NEVER OVERLAPS CARD NAMEPLATE) */}
-      <div className="mt-2 px-1 flex flex-col gap-1.5">
-        <div className="flex items-start justify-between gap-1.5">
-          <div className="min-w-0">
-            <h3 className="text-xs sm:text-sm font-extrabold text-[#172554] leading-tight truncate">
-              {titleDisplay}
-            </h3>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-600 font-semibold leading-tight">
-              <span className="tabular-nums font-bold text-slate-700">
-                #{card.cardCode}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{card.squadCode}</span>
-              {gradeText && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#1e3a8a] font-bold">{gradeText}</span>
-                </>
-              )}
-              {roleMeta && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-slate-700 truncate">
-                    {lang === 'es' ? roleMeta.shortEs : roleMeta.shortEn}
-                  </span>
-                </>
-              )}
-            </div>
+      {/* TOUCH-FIRST VARSITY TAG BAR DOCKED BELOW THE 5:7 CARD (>=44px TAP TARGETS, ZERO OVERLAP) */}
+      <div className="mt-2 px-0.5 flex flex-col gap-1.5">
+        <div className="min-w-0">
+          <h3 className="text-xs sm:text-sm font-extrabold text-[#172554] leading-tight truncate">
+            {titleDisplay}
+          </h3>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-600 font-semibold leading-tight">
+            <span className="tabular-nums font-bold text-slate-700">#{card.cardCode}</span>
+            <span aria-hidden="true">·</span>
+            <span>{card.squadCode}</span>
+            {gradeText && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#1e3a8a] font-bold">{gradeText}</span>
+              </>
+            )}
+            {roleMeta && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-slate-700 truncate">
+                  {lang === 'es' ? roleMeta.shortEs : roleMeta.shortEn}
+                </span>
+              </>
+            )}
           </div>
+        </div>
 
+        {/* Always-visible >=44px touch buttons: single-tap Flip & single-tap Full View */}
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setIsFlipped((prev) => !prev)}
             aria-pressed={isFlipped}
-            className="inline-flex items-center gap-1 min-h-[34px] px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[#172554] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 active:bg-slate-200 text-[#172554] text-xs font-extrabold transition-colors whitespace-nowrap"
           >
-            <RotateCw className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <RotateCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{isFlipped ? copy.frontBtn : copy.flipBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenLightbox(card)}
+            aria-label={`${copy.openLightboxLabel} — ${titleDisplay}`}
+            className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 active:bg-slate-200 text-[#172554] transition-colors shrink-0"
+          >
+            <Maximize2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>

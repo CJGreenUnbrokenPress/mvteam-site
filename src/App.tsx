@@ -360,7 +360,7 @@ export function App() {
                     type="button"
                     aria-pressed={!isGirls}
                     onClick={() => handleSelectHubTeam('boys')}
-                    className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-black tracking-wide whitespace-nowrap transition-colors ${
+                    className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-black tracking-wide whitespace-nowrap transition-colors ${
                       !isGirls
                         ? 'bg-yellow-400 text-slate-950 shadow-xs'
                         : 'text-slate-200 hover:text-yellow-300'
@@ -372,7 +372,7 @@ export function App() {
                     type="button"
                     aria-pressed={isGirls}
                     onClick={() => handleSelectHubTeam('girls')}
-                    className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-black tracking-wide whitespace-nowrap transition-colors ${
+                    className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-black tracking-wide whitespace-nowrap transition-colors ${
                       isGirls
                         ? 'bg-sky-400 text-slate-950 shadow-xs'
                         : 'text-slate-200 hover:text-sky-300'
@@ -430,7 +430,7 @@ export function App() {
                   type="button"
                   aria-pressed={lang === 'en'}
                   onClick={() => setLang('en')}
-                  className={`min-h-[36px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors inline-flex items-center gap-1 ${
+                  className={`min-h-[44px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors inline-flex items-center gap-1 ${
                     lang === 'en'
                       ? 'bg-amber-500 text-slate-950 shadow-xs'
                       : 'text-blue-100 hover:text-white'
@@ -443,7 +443,7 @@ export function App() {
                   type="button"
                   aria-pressed={lang === 'es'}
                   onClick={() => setLang('es')}
-                  className={`min-h-[36px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors ${
+                  className={`min-h-[44px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors ${
                     lang === 'es'
                       ? 'bg-amber-500 text-slate-950 shadow-xs'
                       : 'text-blue-100 hover:text-white'

@@ -715,7 +715,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                     key={preset}
                     type="button"
                     onClick={() => setChapter(preset)}
-                    className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-colors ${
+                    className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-extrabold border transition-colors ${
                       chapter === preset
                         ? 'bg-[#172554] text-white border-[#172554]'
                         : 'bg-white text-slate-800 border-slate-300 hover:bg-blue-50'
@@ -731,7 +731,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                 onChange={(e) => setChapter(e.target.value)}
                 placeholder="Custom chapter name..."
                 aria-label="Chapter name"
-                className="w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
               />
             </div>
 
@@ -903,7 +903,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                       type="button"
                       disabled={idx === 0}
                       onClick={() => handleMovePhoto(idx, -1)}
-                      className="inline-flex items-center gap-1 min-h-[38px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold text-slate-900 border border-slate-300"
+                      className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold text-slate-900 border border-slate-300"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                       Move Earlier
@@ -912,7 +912,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                       type="button"
                       disabled={idx === allPhotos.length - 1}
                       onClick={() => handleMovePhoto(idx, 1)}
-                      className="inline-flex items-center gap-1 min-h-[38px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold text-slate-900 border border-slate-300"
+                      className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold text-slate-900 border border-slate-300"
                     >
                       Move Later
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -921,7 +921,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                       <button
                         type="button"
                         onClick={() => handleMakeCover(idx)}
-                        className="inline-flex items-center gap-1 min-h-[38px] px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-xs font-extrabold text-amber-950 border border-amber-400"
+                        className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-xs font-extrabold text-amber-950 border border-amber-400"
                       >
                         <Star className="w-3.5 h-3.5" aria-hidden="true" />
                         Make Cover (#1)
@@ -936,7 +936,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                       onClick={() =>
                         isEditing ? (setEditingId(null), setEditDraft(null)) : openEditDrawer(photo)
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#172554] border border-blue-200 text-xs font-extrabold"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#172554] border border-blue-200 text-xs font-extrabold"
                     >
                       {isEditing ? (
                         <>

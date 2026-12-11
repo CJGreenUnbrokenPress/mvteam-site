@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCw, X } from 'lucide-react';
 import { ParentLang } from '../data/programData';
 import {
+  formatFerpaSafeDisplayName,
   formatGradeLabel,
   getSquadMeta,
   getUnitRoleMeta,
@@ -73,7 +74,7 @@ export const TradingCardLightbox: React.FC<TradingCardLightboxProps> = ({
   const roleMeta = getUnitRoleMeta(activeCard.unitRole);
   const gradeText = formatGradeLabel(activeCard.grade, lang);
   const displayName =
-    activeCard.displayName.trim() ||
+    formatFerpaSafeDisplayName(activeCard.displayName) ||
     `${copy.unnamedPrefix} #${activeCard.cardCode} · ${activeCard.squadCode}`;
 
   const goPrev = () => onChangeIndex((safeIndex - 1 + cards.length) % cards.length);

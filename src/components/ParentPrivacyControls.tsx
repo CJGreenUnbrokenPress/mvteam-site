@@ -217,7 +217,7 @@ export const ParentPrivacyControls: React.FC<ParentPrivacyControlsProps> = ({ la
               type="button"
               onClick={() => setActiveTab(null)}
               aria-label={isEs ? 'Cerrar panel de privacidad' : 'Collapse privacy panel'}
-              className="shrink-0 inline-flex items-center gap-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 transition-colors"
+              className="shrink-0 inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 transition-colors"
             >
               <ChevronUp className="w-4 h-4" aria-hidden="true" />
               <span className="hidden sm:inline">{isEs ? 'Ocultar' : 'Hide'}</span>

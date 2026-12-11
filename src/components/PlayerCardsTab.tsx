@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Lock, Search, Settings2, Unlock, X } from 'lucide-react';
 import { ParentLang, ScheduleTeam } from '../data/programData';
 import {
+  formatFerpaSafeDisplayName,
   formatGradeLabel,
   getSquadMeta,
   getUnitRoleMeta,
@@ -67,6 +68,14 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({ lang, activeTeam
     [roster.cards]
   );
 
+  const maxCardCode = useMemo(
+    () =>
+      String(roster.cards.reduce((max, c) => Math.max(max, c.cardNumber), 31)).padStart(2, '0'),
+    [roster.cards]
+  );
+
+  const searchPlaceholderText = copy.searchPlaceholder(maxCardCode);
+
   // Live counts per squad based on currently visible cards
   const squadCounts = useMemo(() => {
     const counts: Record<SquadKey, number> = {
@@ -94,7 +103,7 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({ lang, activeTeam
       const gradeEn = card.grade.toLowerCase();
       const gradeEs = formatGradeLabel(card.grade, 'es').toLowerCase();
       const haystack = [
-        card.displayName,
+        formatFerpaSafeDisplayName(card.displayName),
         card.cardCode,
         `#${card.cardCode}`,
         String(card.cardNumber),
@@ -144,7 +153,9 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({ lang, activeTeam
               {copy.pageSubtitle}
             </p>
             {activeTeam === 'girls' && (
-              <p className="text-xs text-sky-200 pt-1">{copy.girlsBannerNote}</p>
+              <p className="text-xs text-sky-200 pt-1">
+                {copy.girlsBannerNote(visibleCards.length, maxCardCode)}
+              </p>
             )}
           </div>
 
@@ -170,7 +181,7 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({ lang, activeTeam
               type="button"
               aria-pressed={selectedSquad === 'all'}
               onClick={() => setSelectedSquad('all')}
-              className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors whitespace-nowrap tabular-nums ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-colors whitespace-nowrap tabular-nums ${
                 selectedSquad === 'all'
                   ? 'bg-yellow-400 text-slate-950 border-yellow-300 shadow-xs'
                   : 'bg-white/10 text-blue-100 border-white/15 hover:bg-white/20'
@@ -189,7 +200,7 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({ lang, activeTeam
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedSquad(sq)}
-                  className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors whitespace-nowrap tabular-nums ${
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-colors whitespace-nowrap tabular-nums ${
                     isSelected
                       ? meta.activeBtnClass
                       : 'bg-white/10 text-blue-100 border-white/15 hover:bg-white/20'
@@ -219,16 +230,16 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({ lang, activeTeam
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={copy.searchPlaceholder}
-                aria-label={copy.searchPlaceholder}
-                className="w-full min-h-[44px] pl-10 pr-9 py-2 rounded-xl bg-white text-slate-900 placeholder:text-slate-500 text-sm font-medium border border-white/20 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                placeholder={searchPlaceholderText}
+                aria-label={searchPlaceholderText}
+                className="w-full min-h-[44px] pl-10 pr-12 py-2 rounded-xl bg-white text-slate-900 placeholder:text-slate-500 text-sm font-medium border border-white/20 focus:outline-none focus:ring-2 focus:ring-yellow-400"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label={copy.clearFiltersBtn}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg text-slate-500 hover:text-slate-900 flex items-center justify-center"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-xl text-slate-500 hover:text-slate-900 flex items-center justify-center"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -287,7 +298,7 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({ lang, activeTeam
               <button
                 type="button"
                 onClick={() => setFamilyPinUnlocked(false)}
-                className="min-h-[36px] px-3 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-700"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-700"
               >
                 {copy.pinGateLockBtn}
               </button>

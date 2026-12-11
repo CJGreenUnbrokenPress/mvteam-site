@@ -1,3 +1,5 @@
+import { BUNDLED_MASCOT_DATA_URL } from './bundledCardDataUrls';
+
 export type AudienceTabId = 'today' | 'cards' | 'parents' | 'players' | 'coach';
 export type ParentLang = 'en' | 'es';
 export type ScheduleFilter = 'all' | 'mv' | 'road' | 'post';
@@ -268,7 +270,7 @@ export function updateTeamSlice(
    ============================================================================ */
 export const PROGRAM_INFO = {
   domain: 'mvteam.win',
-  mascotLogoUrl: '/assets/aistudio/Screenshot_blue_devil_dd19c2ac.png',
+  mascotLogoUrl: BUNDLED_MASCOT_DATA_URL,
   school: 'Monte Vista Elementary School Blue Devils',
   schoolEs: 'Escuela Primaria Monte Vista Blue Devils',
   seasonTitle: '2026–27 Boys Basketball (Grades 6–8)',

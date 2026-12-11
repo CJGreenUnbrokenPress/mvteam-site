@@ -23,7 +23,17 @@
     line-height: 1.5;
     background-color: #f8fafc;
     color: #0f172a;
-    overflow-x: hidden;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -122,16 +132,19 @@
   opacity: 0.9;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (hover: none), (pointer: coarse) {
   .mv-card-tilt {
     transform: none !important;
     transition: none !important;
   }
-  .mv-card-flipper {
-    transition: transform 120ms linear !important;
-  }
   .mv-prism-sheen {
     display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-card-flipper {
+    transition: transform 120ms linear !important;
   }
 }
 

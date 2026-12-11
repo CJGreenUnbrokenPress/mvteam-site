@@ -1,22 +1,34 @@
 import { ParentLang } from './programData';
+import { BUNDLED_CARD_DATA_URLS } from './bundledCardDataUrls';
 
 export type SquadKey = 'red' | 'blue' | 'orange' | 'green' | 'black';
 export type OrangeLabelMode = 'orange' | 'yellow';
 export type PlayerGrade = '' | '6th' | '7th' | '8th';
 export type UnitRoleKey = '' | 'point' | 'wing' | 'rim' | 'anchor';
 
+export interface RawGroupFallbackCrop {
+  sourceFilename: string;
+  cx: number;
+  cy: number;
+  width: number;
+}
+
 export interface TradingCardSlot {
-  cardNumber: number; // 1..26
-  cardCode: string; // '01'..'26'
+  cardNumber: number; // 1..31+ (supports Coach-added extra slots #32+)
+  cardCode: string; // '01'..'31'+
   squad: SquadKey;
-  squadCode: string; // 'R1'..'R5', 'B1'..'B5', 'O1'..'O5', 'G1'..'G5', 'BLK1'..'BLK6'
+  squadCode: string; // 'R1'..'R6', 'B1'..'B6', 'O1'..'O5', 'G1'..'G7', 'BLK1'..'BLK7', etc.
   filename: string; // Exact PNG filename (600x840, 5:7)
-  assetPath: string; // Direct bundled asset path for immediate rendering
-  displayName: string; // Privacy-safe first name or first name + last initial
+  assetPath: string; // Direct bundled asset path for mvteam.win
+  bundledDataUrl: string; // Self-contained compressed WebP data URL for Google Sites / school iPads
+  displayName: string; // FERPA-safe First Name or First Name + Last Initial only
   grade: PlayerGrade;
   unitRole: UnitRoleKey;
   shoutOut: string; // Optional positive Coach note shown on card back
   visible: boolean; // Instant 1-click FERPA / MediaConsent hide toggle
+  coachVerifyNote?: string; // Shown ONLY in PIN-locked Coach Mode (C105), never on public views
+  rawGroupFallbackCrop?: RawGroupFallbackCrop; // Optional outdoor squad JPG fallback crop coordinates
+  isExtra?: boolean; // True for Coach-added future player slots (#32+)
 }
 
 export interface TradingCardsRosterState {
@@ -28,11 +40,12 @@ export interface TradingCardsRosterState {
   cards: TradingCardSlot[];
 }
 
-export type TradingCardImageMap = Record<string, string>; // key: '01'..'26' -> data:image/webp|jpeg;base64,...
+export type TradingCardImageMap = Record<string, string>; // key: '01'..'31'+ -> data:image/webp|jpeg;base64,...
 
 export interface SquadVisualMeta {
   key: SquadKey;
   codePrefix: string;
+  fileSlug: string;
   count: number;
   labelEn: string;
   labelEs: string;
@@ -59,30 +72,32 @@ export function getSquadMeta(
       return {
         key: 'red',
         codePrefix: 'R',
-        count: 5,
+        fileSlug: 'red_squad',
+        count: 6,
         labelEn: 'Red Squad',
         labelEs: 'Escuadrón Rojo',
         shortEn: 'Red',
         shortEs: 'Rojo',
         activeBtnClass: 'bg-red-600 text-white border-red-700 shadow-xs',
         badgeClass: 'bg-red-600 text-white',
-        accentHex: '#dc2626',
-        accentDarkHex: '#7f1d1d',
+        accentHex: '#E11D48',
+        accentDarkHex: '#881337',
         rimClass: 'border-red-500/80',
       };
     case 'blue':
       return {
         key: 'blue',
         codePrefix: 'B',
-        count: 5,
+        fileSlug: 'blue_squad',
+        count: 6,
         labelEn: 'Blue Squad',
         labelEs: 'Escuadrón Azul',
         shortEn: 'Blue',
         shortEs: 'Azul',
         activeBtnClass: 'bg-blue-600 text-white border-blue-700 shadow-xs',
         badgeClass: 'bg-blue-600 text-white',
-        accentHex: '#2563eb',
-        accentDarkHex: '#1e3a8a',
+        accentHex: '#2563EB',
+        accentDarkHex: '#1E3A8A',
         rimClass: 'border-blue-500/80',
       };
     case 'orange':
@@ -90,6 +105,7 @@ export function getSquadMeta(
         return {
           key: 'orange',
           codePrefix: 'O',
+          fileSlug: 'orange_squad',
           count: 5,
           labelEn: 'Yellow Squad',
           labelEs: 'Escuadrón Amarillo',
@@ -97,14 +113,15 @@ export function getSquadMeta(
           shortEs: 'Amarillo',
           activeBtnClass: 'bg-yellow-400 text-slate-950 border-yellow-500 shadow-xs',
           badgeClass: 'bg-yellow-400 text-slate-950',
-          accentHex: '#facc15',
-          accentDarkHex: '#a16207',
+          accentHex: '#FACC15',
+          accentDarkHex: '#A16207',
           rimClass: 'border-yellow-400/90',
         };
       }
       return {
         key: 'orange',
         codePrefix: 'O',
+        fileSlug: 'orange_squad',
         count: 5,
         labelEn: 'Orange Squad',
         labelEs: 'Escuadrón Naranja',
@@ -112,38 +129,40 @@ export function getSquadMeta(
         shortEs: 'Naranja',
         activeBtnClass: 'bg-orange-500 text-white border-orange-600 shadow-xs',
         badgeClass: 'bg-orange-500 text-white',
-        accentHex: '#f97316',
-        accentDarkHex: '#9a3412',
+        accentHex: '#F97316',
+        accentDarkHex: '#9A3412',
         rimClass: 'border-orange-500/85',
       };
     case 'green':
       return {
         key: 'green',
         codePrefix: 'G',
-        count: 5,
+        fileSlug: 'green_squad',
+        count: 7,
         labelEn: 'Green Squad',
         labelEs: 'Escuadrón Verde',
         shortEn: 'Green',
         shortEs: 'Verde',
         activeBtnClass: 'bg-emerald-600 text-white border-emerald-700 shadow-xs',
         badgeClass: 'bg-emerald-600 text-white',
-        accentHex: '#16a34a',
-        accentDarkHex: '#14532d',
+        accentHex: '#16A34A',
+        accentDarkHex: '#064E3B',
         rimClass: 'border-emerald-500/80',
       };
     case 'black':
       return {
         key: 'black',
         codePrefix: 'BLK',
-        count: 6,
+        fileSlug: 'black_squad',
+        count: 7,
         labelEn: 'Black Squad',
         labelEs: 'Escuadrón Negro',
         shortEn: 'Black',
         shortEs: 'Negro',
         activeBtnClass: 'bg-slate-900 text-white border-slate-950 shadow-xs',
         badgeClass: 'bg-slate-900 text-white',
-        accentHex: '#334155',
-        accentDarkHex: '#0f172a',
+        accentHex: '#1E293B',
+        accentDarkHex: '#0F172A',
         rimClass: 'border-slate-600/80',
       };
   }
@@ -239,14 +258,21 @@ export const BUNDLED_CARD_ASSET_PATHS: Record<string, string> = {
   '24': './assets/aistudio/mv_card_24_black_squad_player_4_fa5dfb2b.png',
   '25': './assets/aistudio/mv_card_25_black_squad_player_5_0136a225.png',
   '26': './assets/aistudio/mv_card_26_black_squad_player_6_8ab07e43.png',
+  '27': './cards/mv_card_27_green_squad_player_6.png',
+  '28': './cards/mv_card_28_green_squad_player_7.png',
+  '29': './cards/mv_card_29_blue_squad_player_6.png',
+  '30': './cards/mv_card_30_red_squad_player_6.png',
+  '31': './cards/mv_card_31_black_squad_player_7.png',
 };
 
 /**
- * Builds the pre-wired 26-card roster matching the exact 5:7 (600x840) PNG filenames.
+ * Builds the pre-wired 31-card roster (#01–#26 original set intact + #27–#31 new/verify slots)
+ * matching the exact 5:7 (600x840) PNG filenames.
  */
 export function createDefaultTradingCardSlots(): TradingCardSlot[] {
   const slots: TradingCardSlot[] = [];
 
+  // Original 26 slots (#01–#26) preserved in exact order so existing saved names/photos never shift
   const groups: Array<{ squad: SquadKey; prefix: string; fileSlug: string; count: number }> = [
     { squad: 'red', prefix: 'R', fileSlug: 'red_squad', count: 5 },
     { squad: 'blue', prefix: 'B', fileSlug: 'blue_squad', count: 5 },
@@ -267,6 +293,7 @@ export function createDefaultTradingCardSlots(): TradingCardSlot[] {
         squadCode: `${grp.prefix}${i}`,
         filename,
         assetPath: BUNDLED_CARD_ASSET_PATHS[cardCode] || `./cards/${filename}`,
+        bundledDataUrl: BUNDLED_CARD_DATA_URLS[cardCode] || '',
         displayName: '',
         grade: '',
         unitRole: '',
@@ -277,7 +304,145 @@ export function createDefaultTradingCardSlots(): TradingCardSlot[] {
     }
   }
 
+  // Appended 5 new / verify slots (#27–#31) from the latest outdoor practice photos
+  const appendedSlots: Array<{
+    cardNumber: number;
+    squad: SquadKey;
+    squadCode: string;
+    filename: string;
+    coachVerifyNote?: string;
+    rawGroupFallbackCrop?: RawGroupFallbackCrop;
+  }> = [
+    {
+      cardNumber: 27,
+      squad: 'green',
+      squadCode: 'G6',
+      filename: 'mv_card_27_green_squad_player_6.png',
+      rawGroupFallbackCrop: {
+        sourceFilename: '05EBB08D',
+        cx: 0.145,
+        cy: 0.43,
+        width: 0.24,
+      },
+    },
+    {
+      cardNumber: 28,
+      squad: 'green',
+      squadCode: 'G7',
+      filename: 'mv_card_28_green_squad_player_7.png',
+      coachVerifyNote: 'Verify in person (sun flare)',
+      rawGroupFallbackCrop: {
+        sourceFilename: '05EBB08D',
+        cx: 0.725,
+        cy: 0.46,
+        width: 0.24,
+      },
+    },
+    {
+      cardNumber: 29,
+      squad: 'blue',
+      squadCode: 'B6',
+      filename: 'mv_card_29_blue_squad_player_6.png',
+      rawGroupFallbackCrop: {
+        sourceFilename: '6A7A9E0C',
+        cx: 0.14,
+        cy: 0.45,
+        width: 0.24,
+      },
+    },
+    {
+      cardNumber: 30,
+      squad: 'red',
+      squadCode: 'R6',
+      filename: 'mv_card_30_red_squad_player_6.png',
+      rawGroupFallbackCrop: {
+        sourceFilename: '49F5BBA8',
+        cx: 0.26,
+        cy: 0.46,
+        width: 0.24,
+      },
+    },
+    {
+      cardNumber: 31,
+      squad: 'black',
+      squadCode: 'BLK7',
+      filename: 'mv_card_31_black_squad_player_7.png',
+      coachVerifyNote: 'Verify vs. Card #15 (sun flare)',
+      rawGroupFallbackCrop: {
+        sourceFilename: '133271F3',
+        cx: 0.87,
+        cy: 0.44,
+        width: 0.24,
+      },
+    },
+  ];
+
+  for (const extra of appendedSlots) {
+    const cardCode = String(extra.cardNumber).padStart(2, '0');
+    slots.push({
+      cardNumber: extra.cardNumber,
+      cardCode,
+      squad: extra.squad,
+      squadCode: extra.squadCode,
+      filename: extra.filename,
+      assetPath: BUNDLED_CARD_ASSET_PATHS[cardCode] || `./cards/${extra.filename}`,
+      bundledDataUrl: BUNDLED_CARD_DATA_URLS[cardCode] || '',
+      displayName: '',
+      grade: '',
+      unitRole: '',
+      shoutOut: '',
+      visible: true,
+      coachVerifyNote: extra.coachVerifyNote,
+      rawGroupFallbackCrop: extra.rawGroupFallbackCrop,
+    });
+  }
+
   return slots;
+}
+
+/**
+ * Creates a brand-new extra player card slot (#32, #33, ...) in Coach Mode (C105)
+ * with auto-incremented card number and squad player code.
+ */
+export function createExtraTradingCardSlot(
+  existingCards: TradingCardSlot[],
+  squad: SquadKey
+): TradingCardSlot {
+  const maxCardNum = existingCards.reduce((max, c) => Math.max(max, c.cardNumber), 31);
+  const nextCardNumber = Math.min(99, maxCardNum + 1);
+  const cardCode = String(nextCardNumber).padStart(2, '0');
+  const meta = getSquadMeta(squad);
+
+  const existingInSquad = existingCards.filter((c) => c.squad === squad);
+  let maxSquadIndex = existingInSquad.length;
+  for (const c of existingInSquad) {
+    const m = c.squadCode.match(/(\d+)$/);
+    if (m) {
+      const idx = Number.parseInt(m[1], 10);
+      if (Number.isFinite(idx) && idx > maxSquadIndex) {
+        maxSquadIndex = idx;
+      }
+    }
+  }
+  const nextSquadIndex = maxSquadIndex + 1;
+  const squadCode = `${meta.codePrefix}${nextSquadIndex}`;
+  const filename = `mv_card_${cardCode}_${meta.fileSlug}_player_${nextSquadIndex}.png`;
+
+  return {
+    cardNumber: nextCardNumber,
+    cardCode,
+    squad,
+    squadCode,
+    filename,
+    assetPath: `./cards/${filename}`,
+    bundledDataUrl: '',
+    displayName: '',
+    grade: '',
+    unitRole: '',
+    shoutOut: '',
+    visible: true,
+    isExtra: true,
+  };
 }
 
 export const DEFAULT_TRADING_CARDS_STATE: TradingCardsRosterState = {
@@ -290,40 +455,82 @@ export const DEFAULT_TRADING_CARDS_STATE: TradingCardsRosterState = {
 
 /**
  * Matches uploaded PNG filenames such as `mv_card_01_red_squad_player_1.png`
- * to a card number 1..26.
+ * or `mv_card_27_green_squad_player_6.png` to a card number 1..maxCardNumber.
  */
-export function matchFilenameToCardNumber(filename: string): number | null {
+export function matchFilenameToCardNumber(filename: string, maxCardNumber = 99): number | null {
   const clean = filename.trim();
   // Primary exact pattern: mv_card_XX
   const exact = clean.match(/mv_card_(\d{1,2})/i);
   if (exact) {
     const num = Number.parseInt(exact[1], 10);
-    if (num >= 1 && num <= 26) return num;
+    if (num >= 1 && num <= maxCardNumber) return num;
   }
   // Secondary pattern: card_XX or card-XX or leading XX_
   const secondary = clean.match(/(?:^|[^0-9])(?:card[_-\s]?|^)(\d{1,2})(?:[^0-9]|$)/i);
   if (secondary) {
     const num = Number.parseInt(secondary[1], 10);
-    if (num >= 1 && num <= 26) return num;
+    if (num >= 1 && num <= maxCardNumber) return num;
   }
   return null;
 }
 
 /**
+ * FERPA Student Privacy Guard:
+ * Enforces First Name ONLY or First Name + Last Initial (e.g. "Abdiel" or "Abdiel M.").
+ * Automatically strips full last names, phone numbers, and email addresses so student PII
+ * can never appear on public trading cards.
+ */
+export function formatFerpaSafeDisplayName(rawName: string): string {
+  const cleaned = rawName
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '')
+    .replace(/(\+?1[\s.-]?)?(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|\d{7,})/g, '')
+    .replace(/[^\p{L}\s'.-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return '';
+  const parts = cleaned.split(' ').filter(Boolean);
+  if (parts.length === 0) return '';
+
+  const firstName = parts[0].replace(/\.+$/, '');
+  if (parts.length === 1) return firstName.slice(0, 28);
+
+  const lastToken = parts[parts.length - 1].replace(/[^A-Za-zÀ-ÿ]/g, '');
+  if (!lastToken) return firstName.slice(0, 28);
+
+  const lastInitial = lastToken.charAt(0).toUpperCase();
+  return `${firstName.slice(0, 24)} ${lastInitial}.`;
+}
+
+/**
+ * Strips phone numbers or email addresses from optional card-back Coach shout-outs.
+ */
+export function sanitizeFerpaShoutOut(rawText: string): string {
+  return rawText
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '')
+    .replace(/(\+?1[\s.-]?)?(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|\d{7,})/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+}
+
+/**
  * Parses lines like:
  *   01 Abdiel
- *   02 Marcus M.
- *   3 - Jaylen
- *   R1: Abdiel
- *   BLK6: Mateo
+ *   27 Mateo M.
+ *   R6: Carlos
+ *   BLK7: Diego
+ * Automatically formats each matched name to FERPA-safe First Name or First Name + Last Initial.
  */
 export function parseBulkNamePaste(
   rawText: string,
   slots: TradingCardSlot[]
 ): Array<{ cardNumber: number; name: string }> {
   const bySquadCode = new Map<string, number>();
+  const validCardNumbers = new Set<number>();
   for (const slot of slots) {
     bySquadCode.set(slot.squadCode.toUpperCase(), slot.cardNumber);
+    validCardNumbers.add(slot.cardNumber);
   }
 
   const results: Array<{ cardNumber: number; name: string }> = [];
@@ -333,23 +540,23 @@ export function parseBulkNamePaste(
     const line = rawLine.trim();
     if (!line) continue;
 
-    // Match squad code prefix e.g. "R1 Abdiel" or "BLK6: Mateo"
-    const squadMatch = line.match(/^(BLK[1-6]|[RBOG][1-5])\s*[:\-–,\s]\s*(.+)$/i);
+    // Match squad code prefix e.g. "R6 Abdiel", "G7: Mateo", "BLK7: Diego"
+    const squadMatch = line.match(/^(BLK\d{1,2}|[RBOG]\d{1,2})\s*[:\-–,\s]\s*(.+)$/i);
     if (squadMatch) {
       const cardNum = bySquadCode.get(squadMatch[1].toUpperCase());
-      const name = squadMatch[2].trim();
+      const name = formatFerpaSafeDisplayName(squadMatch[2]);
       if (cardNum && name) {
         results.push({ cardNumber: cardNum, name });
         continue;
       }
     }
 
-    // Match numeric prefix e.g. "01 Abdiel", "#02 - Marcus", "3: Jaylen M."
+    // Match numeric prefix e.g. "01 Abdiel", "#27 - Marcus", "31: Jaylen M."
     const numMatch = line.match(/^#?(\d{1,2})\s*[:\-–.,)\s]\s*(.+)$/);
     if (numMatch) {
       const cardNum = Number.parseInt(numMatch[1], 10);
-      const name = numMatch[2].trim();
-      if (cardNum >= 1 && cardNum <= 26 && name) {
+      const name = formatFerpaSafeDisplayName(numMatch[2]);
+      if (validCardNumbers.has(cardNum) && name) {
         results.push({ cardNumber: cardNum, name });
       }
     }
@@ -364,7 +571,8 @@ export const TRADING_CARDS_COPY = {
     pageSubtitle:
       'Five balanced color squads · Rapid 2-minute shifts · Team wins over solo stats.',
     coachSetupBtn: 'Coach Card Setup',
-    searchPlaceholder: 'Search name, card #01–#26, code (R1, BLK6), or grade...',
+    searchPlaceholder: (maxCardCode: string) =>
+      `Search name, card #01–#${maxCardCode}, code (R6, G6, BLK7), or grade...`,
     allFilter: 'All',
     showingCount: (shown: number, total: number) => `Showing ${shown} of ${total} cards`,
     flipBtn: 'Flip Card',
@@ -396,8 +604,8 @@ export const TRADING_CARDS_COPY = {
     pinGateUnlockedText: 'Family portraits unlocked for this session.',
     pinGateError: 'Incorrect PIN. Check your parent handout or ask Coach Green in Room C105.',
     pinHiddenFaceLabel: 'Family PIN Protected',
-    girlsBannerNote:
-      'Viewing the 2026–27 Boys 5-Color Platoon 26-card collector set (Cards #01–#26). Switch squads or flip any card to see team pillars.',
+    girlsBannerNote: (total: number, maxCardCode: string) =>
+      `Viewing the 2026–27 Boys 5-Color Platoon ${total}-card collector set (Cards #01–#${maxCardCode}). Switch squads or flip any card to see team pillars.`,
     closeLightbox: 'Close viewer',
     prevCard: 'Previous card',
     nextCard: 'Next card',
@@ -408,7 +616,8 @@ export const TRADING_CARDS_COPY = {
     pageSubtitle:
       'Cinco escuadrones equilibrados · Turnos intensos de 2 minutos · Victorias en equipo antes que estadísticas individuales.',
     coachSetupBtn: 'Configurar Tarjetas',
-    searchPlaceholder: 'Buscar nombre, tarjeta #01–#26, código (R1, BLK6) o grado...',
+    searchPlaceholder: (maxCardCode: string) =>
+      `Buscar nombre, tarjeta #01–#${maxCardCode}, código (R6, G6, BLK7) o grado...`,
     allFilter: 'Todas',
     showingCount: (shown: number, total: number) => `Mostrando ${shown} de ${total} tarjetas`,
     flipBtn: 'Voltear',
@@ -441,8 +650,8 @@ export const TRADING_CARDS_COPY = {
     pinGateUnlockedText: 'Retratos familiares desbloqueados para esta sesión.',
     pinGateError: 'PIN incorrecto. Revisa tu guía para padres o pregunta al Coach Green en C105.',
     pinHiddenFaceLabel: 'Protegido con PIN Familiar',
-    girlsBannerNote:
-      'Viendo la colección varonil 2026–27 de 26 tarjetas (Escuadrones de 5 colores, #01–#26). Filtra o voltea cualquier tarjeta para ver los pilares del equipo.',
+    girlsBannerNote: (total: number, maxCardCode: string) =>
+      `Viendo la colección varonil 2026–27 de ${total} tarjetas (Escuadrones de 5 colores, #01–#${maxCardCode}). Filtra o voltea cualquier tarjeta para ver los pilares del equipo.`,
     closeLightbox: 'Cerrar visor',
     prevCard: 'Tarjeta anterior',
     nextCard: 'Siguiente tarjeta',
