@@ -288,7 +288,7 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
     count: 12,
     badgeClass: 'bg-amber-400 text-slate-950',
     borderClass: 'border-amber-400',
-    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_94nr1494nr1494nr__3___1__13ea5833.jpeg',
+    fullAssetPath: './posters/mv_boys_roster_players_2026_27.webp',
     bundledDataUrl: BUNDLED_POSTER_DATA_URLS.roster,
   },
   {
@@ -300,7 +300,7 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
     count: 5,
     badgeClass: 'bg-sky-400 text-slate-950',
     borderClass: 'border-sky-400',
-    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_94nr1494nr1494nr__4___1__c19ae788.jpeg',
+    fullAssetPath: './posters/mv_boys_active_reserves_2026_27.webp',
     bundledDataUrl: BUNDLED_POSTER_DATA_URLS.reserve,
   },
   {
@@ -312,7 +312,7 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
     count: 12,
     badgeClass: 'bg-teal-400 text-slate-950',
     borderClass: 'border-teal-400',
-    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_94nr1494nr1494nr__5___1__9c1ae479.jpeg',
+    fullAssetPath: './posters/mv_boys_ops_crew_2026_27.webp',
     bundledDataUrl: BUNDLED_POSTER_DATA_URLS.ops,
   },
 ];

@@ -68,10 +68,16 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
             isFlipped ? 'card-rotate-y-180' : ''
           }`}
         >
-          {/* ================= FRONT FACE ================= */}
-          <div className="absolute inset-0 card-backface-hidden rounded-[13px] overflow-hidden bg-slate-950 flex flex-col">
+          {/* ================= FRONT FACE (REAL STUDENT PORTRAIT) ================= */}
+          <div
+            aria-hidden={isFlipped}
+            className={`absolute inset-0 card-backface-hidden card-face-front rounded-[13px] overflow-hidden bg-slate-950 flex flex-col ${
+              isFlipped ? 'pointer-events-none' : 'pointer-events-auto'
+            }`}
+          >
             <button
               type="button"
+              tabIndex={isFlipped ? -1 : 0}
               onClick={facesLocked ? onRequestUnlockPin : onOpenLightbox}
               aria-label={
                 facesLocked
@@ -207,9 +213,13 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
             </button>
           </div>
 
-          {/* ================= BACK FACE ================= */}
+          {/* ================= BACK FACE (PLAYER INFO & PILLARS) ================= */}
           <div
-            className="absolute inset-0 card-backface-hidden card-rotate-y-180 rounded-[13px] overflow-hidden flex flex-col justify-between p-3 text-white"
+            aria-hidden={!isFlipped}
+            onClick={isFlipped ? onToggleFlip : undefined}
+            className={`absolute inset-0 card-backface-hidden card-face-back rounded-[13px] overflow-hidden flex flex-col justify-between p-3 text-white ${
+              isFlipped ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'
+            }`}
             style={{
               background: `linear-gradient(160deg, #0b1635 0%, ${roleMeta.accentDarkHex} 65%, #020617 100%)`,
             }}

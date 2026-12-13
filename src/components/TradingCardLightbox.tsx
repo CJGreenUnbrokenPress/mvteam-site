@@ -176,8 +176,14 @@ export const TradingCardLightbox: React.FC<TradingCardLightboxProps> = ({
                 isFlipped ? 'card-rotate-y-180' : ''
               }`}
             >
-              {/* FRONT */}
-              <div className="absolute inset-0 card-backface-hidden rounded-[13px] overflow-hidden bg-slate-950 flex flex-col">
+              {/* FRONT (REAL STUDENT PORTRAIT) */}
+              <div
+                aria-hidden={isFlipped}
+                onClick={() => !isFlipped && setIsFlipped(true)}
+                className={`absolute inset-0 card-backface-hidden card-face-front rounded-[13px] overflow-hidden bg-slate-950 flex flex-col ${
+                  isFlipped ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
+                }`}
+              >
                 <div className="absolute top-0 inset-x-0 z-20 px-3 py-2 flex items-center justify-between gap-2 bg-gradient-to-b from-slate-950/90 to-transparent">
                   <span
                     className={`px-2 py-0.5 rounded-md text-[11px] font-black uppercase ${tierMeta.badgeClass}`}
@@ -287,9 +293,13 @@ export const TradingCardLightbox: React.FC<TradingCardLightboxProps> = ({
                 )}
               </div>
 
-              {/* BACK */}
+              {/* BACK (PLAYER INFO & PILLARS) */}
               <div
-                className="absolute inset-0 card-backface-hidden card-rotate-y-180 rounded-[13px] overflow-hidden flex flex-col justify-between p-5 text-white"
+                aria-hidden={!isFlipped}
+                onClick={() => isFlipped && setIsFlipped(false)}
+                className={`absolute inset-0 card-backface-hidden card-face-back rounded-[13px] overflow-hidden flex flex-col justify-between p-5 text-white ${
+                  isFlipped ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'
+                }`}
                 style={{
                   background: `linear-gradient(160deg, #0b1635 0%, ${roleMeta.accentDarkHex} 65%, #020617 100%)`,
                 }}

@@ -50,8 +50,10 @@
 /* ============================================================================
    5:7 COLLECTOR TRADING CARD 3D FLIP & PRIZM HOLOGRAPHIC SHEEN
    ============================================================================ */
-.mv-card-scene {
+.mv-card-scene,
+.card-perspective {
   perspective: 1100px;
+  -webkit-perspective: 1100px;
 }
 
 .mv-card-tilt {
@@ -60,28 +62,40 @@
   will-change: transform;
 }
 
-.mv-card-flipper {
+.mv-card-flipper,
+.card-preserve-3d {
   position: relative;
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
   transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
-.mv-card-flipper.is-flipped {
+.mv-card-flipper.is-flipped,
+.card-rotate-y-180 {
   transform: rotateY(180deg);
+  -webkit-transform: rotateY(180deg);
 }
 
-.mv-card-face {
+.mv-card-face,
+.card-backface-hidden {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
-.mv-card-face-back {
-  transform: rotateY(180deg);
+.card-face-front {
+  transform: rotateY(0deg) translateZ(1px);
+  -webkit-transform: rotateY(0deg) translateZ(1px);
+}
+
+.mv-card-face-back,
+.card-face-back {
+  transform: rotateY(180deg) translateZ(1px);
+  -webkit-transform: rotateY(180deg) translateZ(1px);
 }
 
 .mv-prism-sheen {
