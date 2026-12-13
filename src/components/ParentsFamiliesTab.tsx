@@ -27,17 +27,20 @@ import {
   copyTextSafely,
   triggerPrintDocument,
 } from '../utils/helpers';
+import { ParentIntakeForm, ParentIntakePrintPayload } from './ParentIntakeForm';
 
 interface ParentsFamiliesTabProps {
   lang: ParentLang;
   activeTeam: ScheduleTeam;
   onChangeLang: (next: ParentLang) => void;
+  onPreparePrintIntake: (payload: ParentIntakePrintPayload) => void;
 }
 
 export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
   lang,
   activeTeam,
   onChangeLang,
+  onPreparePrintIntake,
 }) => {
   const t = PARENTS_COPY[lang];
   const isGirls = activeTeam === 'girls';
@@ -138,6 +141,13 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
           </div>
         </div>
       </section>
+
+      {/* 1B. BILINGUAL PARENT CONTACT, DISMISSAL & COACH INTAKE FORM */}
+      <ParentIntakeForm
+        lang={lang}
+        activeTeam={activeTeam}
+        onPreparePrintIntake={onPreparePrintIntake}
+      />
 
       {/* 2. DAILY PRACTICE & PROMPT 4:00 PM PICK-UP RULES */}
       <section aria-label={t.practiceHeading} className="space-y-3">
@@ -362,6 +372,13 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
             >
               <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
               {t.emailCoachBtn}
+            </a>
+            <a
+              href={`mailto:${PROGRAM_INFO.coCoachEmail}`}
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm transition-colors"
+            >
+              <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {t.emailCoCoachBtn}
             </a>
           </div>
         </section>

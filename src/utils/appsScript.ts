@@ -425,6 +425,20 @@ export async function verifyCoachPin(pin: string): Promise<VerifyCoachPinResult>
 }
 
 /**
+ * Verify the 4-digit Family PIN (2027) or Coach PIN (C105 / MVG27) for optional photo/card face gate.
+ */
+export async function verifyFamilyPin(pin: string): Promise<{ ok: boolean; fromCloud: boolean }> {
+  const cleaned = pin.trim();
+  const upper = cleaned.toUpperCase();
+  if (!cleaned) return { ok: false, fromCloud: false };
+  if (upper === '2027' || upper === 'C105' || upper === 'MVG27') {
+    return { ok: true, fromCloud: false };
+  }
+  const res = await fetchFamilyPhotos(cleaned, 'boys');
+  return { ok: res.ok, fromCloud: res.fromCloud };
+}
+
+/**
  * Fetch family-tier (and/or all) photos unlocked by a 4-digit Family PIN or Coach PIN, scoped to team.
  */
 export async function fetchFamilyPhotos(
@@ -824,3 +838,39 @@ export async function submitMediaPreferenceToCloud(params: MediaPreferencePayloa
         }),
   });
 }
+
+export interface ParentIntakePayload {
+  team: ScheduleTeam;
+  studentName: string;
+  studentCardCode?: string;
+  grade: string;
+  jerseySize: string;
+  dismissalMethod: string;
+  gameDayTransportNote: string;
+  authorizedPickupAdults: string;
+  primaryParentName: string;
+  primaryRelationship: string;
+  primaryPhone: string;
+  primaryEmail: string;
+  preferredLanguage: 'en' | 'es';
+  emergencyContactName: string;
+  emergencyRelationship: string;
+  emergencyPhone: string;
+  medicalFlags: string[];
+  medicalDetails: string;
+  motivationSupport: string;
+  academicOrScheduleNotes: string;
+  coachAdditionalNotes: string;
+  photoRosterConsent: boolean;
+  parentSignature: string;
+  signedDate: string;
+  submittedLang: 'en' | 'es';
+}
+
+export async function submitParentIntakeToCloud(payload: ParentIntakePayload) {
+  return postToAppsScript<{ ok?: boolean; message?: string; submissionId?: string }>({
+    action: 'submitParentIntake',
+    ...payload,
+  });
+}
+

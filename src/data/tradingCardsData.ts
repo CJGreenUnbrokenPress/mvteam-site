@@ -1,224 +1,221 @@
-import { ParentLang } from './programData';
-import { BUNDLED_CARD_DATA_URLS } from './bundledCardDataUrls';
+import { ParentLang, ScheduleTeam } from './programData';
+import { BUNDLED_CARD_DATA_URLS, BUNDLED_POSTER_DATA_URLS } from './bundledCardDataUrls';
 
-export type SquadKey = 'red' | 'blue' | 'orange' | 'green' | 'black';
-export type OrangeLabelMode = 'orange' | 'yellow';
-export type PlayerGrade = '' | '6th' | '7th' | '8th';
-export type UnitRoleKey = '' | 'point' | 'wing' | 'rim' | 'anchor';
-
-export interface RawGroupFallbackCrop {
-  sourceFilename: string;
-  cx: number;
-  cy: number;
-  width: number;
-}
+export type PlayerRoleKey = 'PG' | 'SG' | 'SF' | 'PF' | 'C' | 'OPS';
+export type DivisionTierKey = 'roster' | 'reserve' | 'ops';
+export type PlayerGrade = '' | '6th' | '7th' | '8th' | '7th/6th';
 
 export interface TradingCardSlot {
-  cardNumber: number; // 1..31+ (supports Coach-added extra slots #32+)
-  cardCode: string; // '01'..'31'+
-  squad: SquadKey;
-  squadCode: string; // 'R1'..'R6', 'B1'..'B6', 'O1'..'O5', 'G1'..'G7', 'BLK1'..'BLK7', etc.
-  filename: string; // Exact PNG filename (600x840, 5:7)
+  cardNumber: number; // Original photo/card ID (1..30 excluding deleted 28 & 31, or 32+ extra)
+  cardCode: string; // '01'..'30'+ (Boys) or 'G01'..'G10'+ (Girls)
+  team: ScheduleTeam;
+  tier: DivisionTierKey;
+  role: PlayerRoleKey;
+  jerseyNumber: string; // 'TBD' by default until uniforms are issued
+  filename: string;
   assetPath: string; // Direct bundled asset path for mvteam.win
   bundledDataUrl: string; // Self-contained compressed WebP data URL for Google Sites / school iPads
-  displayName: string; // FERPA-safe First Name or First Name + Last Initial only
+  displayName: string;
   grade: PlayerGrade;
-  unitRole: UnitRoleKey;
-  shoutOut: string; // Optional positive Coach note shown on card back
-  visible: boolean; // Instant 1-click FERPA / MediaConsent hide toggle
-  coachVerifyNote?: string; // Shown ONLY in PIN-locked Coach Mode (C105), never on public views
-  rawGroupFallbackCrop?: RawGroupFallbackCrop; // Optional outdoor squad JPG fallback crop coordinates
-  isExtra?: boolean; // True for Coach-added future player slots (#32+)
+  shoutOut: string;
+  visible: boolean;
+  isExtra?: boolean;
+  isTemplatePlaceholder?: boolean; // Used for Girls template cards until names/photos are added
 }
 
 export interface TradingCardsRosterState {
   version: number;
-  orangeLabelMode: OrangeLabelMode;
   requireFamilyPinForFaces: boolean;
   imageChunkCount?: number;
   updatedAt?: string;
   cards: TradingCardSlot[];
 }
 
-export type TradingCardImageMap = Record<string, string>; // key: '01'..'31'+ -> data:image/webp|jpeg;base64,...
+export type TradingCardImageMap = Record<string, string>; // key: cardCode -> data:image/webp|jpeg;base64,...
 
-export interface SquadVisualMeta {
-  key: SquadKey;
-  codePrefix: string;
-  fileSlug: string;
-  count: number;
-  labelEn: string;
-  labelEs: string;
-  shortEn: string;
-  shortEs: string;
-  /** Tailwind classes for active filter button */
-  activeBtnClass: string;
-  /** Tailwind classes for compact badge */
-  badgeClass: string;
-  /** Hex accent used for card back accents & placeholder frame */
-  accentHex: string;
-  /** Hex secondary accent */
-  accentDarkHex: string;
-  /** Rim border color class */
-  rimClass: string;
-}
-
-export function getSquadMeta(
-  squad: SquadKey,
-  orangeLabelMode: OrangeLabelMode = 'orange'
-): SquadVisualMeta {
-  switch (squad) {
-    case 'red':
-      return {
-        key: 'red',
-        codePrefix: 'R',
-        fileSlug: 'red_squad',
-        count: 6,
-        labelEn: 'Red Squad',
-        labelEs: 'Escuadrón Rojo',
-        shortEn: 'Red',
-        shortEs: 'Rojo',
-        activeBtnClass: 'bg-red-600 text-white border-red-700 shadow-xs',
-        badgeClass: 'bg-red-600 text-white',
-        accentHex: '#E11D48',
-        accentDarkHex: '#881337',
-        rimClass: 'border-red-500/80',
-      };
-    case 'blue':
-      return {
-        key: 'blue',
-        codePrefix: 'B',
-        fileSlug: 'blue_squad',
-        count: 6,
-        labelEn: 'Blue Squad',
-        labelEs: 'Escuadrón Azul',
-        shortEn: 'Blue',
-        shortEs: 'Azul',
-        activeBtnClass: 'bg-blue-600 text-white border-blue-700 shadow-xs',
-        badgeClass: 'bg-blue-600 text-white',
-        accentHex: '#2563EB',
-        accentDarkHex: '#1E3A8A',
-        rimClass: 'border-blue-500/80',
-      };
-    case 'orange':
-      if (orangeLabelMode === 'yellow') {
-        return {
-          key: 'orange',
-          codePrefix: 'O',
-          fileSlug: 'orange_squad',
-          count: 5,
-          labelEn: 'Yellow Squad',
-          labelEs: 'Escuadrón Amarillo',
-          shortEn: 'Yellow',
-          shortEs: 'Amarillo',
-          activeBtnClass: 'bg-yellow-400 text-slate-950 border-yellow-500 shadow-xs',
-          badgeClass: 'bg-yellow-400 text-slate-950',
-          accentHex: '#FACC15',
-          accentDarkHex: '#A16207',
-          rimClass: 'border-yellow-400/90',
-        };
-      }
-      return {
-        key: 'orange',
-        codePrefix: 'O',
-        fileSlug: 'orange_squad',
-        count: 5,
-        labelEn: 'Orange Squad',
-        labelEs: 'Escuadrón Naranja',
-        shortEn: 'Orange',
-        shortEs: 'Naranja',
-        activeBtnClass: 'bg-orange-500 text-white border-orange-600 shadow-xs',
-        badgeClass: 'bg-orange-500 text-white',
-        accentHex: '#F97316',
-        accentDarkHex: '#9A3412',
-        rimClass: 'border-orange-500/85',
-      };
-    case 'green':
-      return {
-        key: 'green',
-        codePrefix: 'G',
-        fileSlug: 'green_squad',
-        count: 7,
-        labelEn: 'Green Squad',
-        labelEs: 'Escuadrón Verde',
-        shortEn: 'Green',
-        shortEs: 'Verde',
-        activeBtnClass: 'bg-emerald-600 text-white border-emerald-700 shadow-xs',
-        badgeClass: 'bg-emerald-600 text-white',
-        accentHex: '#16A34A',
-        accentDarkHex: '#064E3B',
-        rimClass: 'border-emerald-500/80',
-      };
-    case 'black':
-      return {
-        key: 'black',
-        codePrefix: 'BLK',
-        fileSlug: 'black_squad',
-        count: 7,
-        labelEn: 'Black Squad',
-        labelEs: 'Escuadrón Negro',
-        shortEn: 'Black',
-        shortEs: 'Negro',
-        activeBtnClass: 'bg-slate-900 text-white border-slate-950 shadow-xs',
-        badgeClass: 'bg-slate-900 text-white',
-        accentHex: '#1E293B',
-        accentDarkHex: '#0F172A',
-        rimClass: 'border-slate-600/80',
-      };
-  }
-}
-
-export const SQUAD_ORDER: SquadKey[] = ['red', 'blue', 'orange', 'green', 'black'];
-
-export interface UnitRoleMeta {
-  key: UnitRoleKey;
+export interface RoleVisualMeta {
+  key: PlayerRoleKey;
   shortEn: string;
   shortEs: string;
   fullEn: string;
   fullEs: string;
+  badgeLabelEn: string;
+  badgeLabelEs: string;
+  /** Primary & bright role hex colors (never display color names in UI!) */
+  accentHex: string;
+  accentBrightHex: string;
+  accentDarkHex: string;
+  /** Tailwind classes for active filter pill */
+  activeBtnClass: string;
+  /** Tailwind classes for Role badge */
+  badgeClass: string;
+  /** Soft light badge for light surfaces */
+  softBadgeClass: string;
+  /** Card outer rim class */
+  rimClass: string;
+  /** Glow shadow class */
+  glowStyle: string;
 }
 
-export const UNIT_ROLE_OPTIONS: UnitRoleMeta[] = [
-  {
-    key: '',
-    shortEn: '—',
-    shortEs: '—',
-    fullEn: '— (Unassigned)',
-    fullEs: '— (Sin asignar)',
-  },
-  {
-    key: 'point',
-    shortEn: 'Ball-Handler',
-    shortEs: 'Base / Control',
-    fullEn: 'Point / Press-Breaker',
-    fullEs: 'Base / Rompe-Presión',
-  },
-  {
-    key: 'wing',
-    shortEn: 'Wing / Cutter',
-    shortEs: 'Alero / Cortador',
-    fullEn: 'Wing / Cutter',
-    fullEs: 'Alero / Cortador',
-  },
-  {
-    key: 'rim',
-    shortEn: 'Rim Driver',
-    shortEs: 'Penetrador',
-    fullEn: 'Paint / Rim Driver',
-    fullEs: 'Pintura / Penetrador',
-  },
-  {
-    key: 'anchor',
-    shortEn: 'Board Anchor',
-    shortEs: 'Ancla / Rebotes',
-    fullEn: 'Anchor / Board Chief',
-    fullEs: 'Ancla / Jefe de Rebotes',
-  },
-];
+export const ROLE_ORDER: PlayerRoleKey[] = ['PG', 'SG', 'SF', 'PF', 'C', 'OPS'];
+export const TIER_ORDER: DivisionTierKey[] = ['roster', 'reserve', 'ops'];
 
-export function getUnitRoleMeta(role: UnitRoleKey): UnitRoleMeta | null {
-  if (!role) return null;
-  return UNIT_ROLE_OPTIONS.find((r) => r.key === role) ?? null;
+export function getRoleMeta(role: PlayerRoleKey): RoleVisualMeta {
+  switch (role) {
+    case 'PG':
+      return {
+        key: 'PG',
+        shortEn: 'PG',
+        shortEs: 'PG',
+        fullEn: 'Point Guard',
+        fullEs: 'Base',
+        badgeLabelEn: 'Point Guard (PG)',
+        badgeLabelEs: 'Base (PG)',
+        accentHex: '#D97706',
+        accentBrightHex: '#F59E0B',
+        accentDarkHex: '#78350F',
+        activeBtnClass: 'bg-[#D97706] text-white border-[#B45309] shadow-xs',
+        badgeClass: 'bg-[#F59E0B] text-slate-950 border border-[#D97706]',
+        softBadgeClass: 'bg-amber-100 text-amber-950 border border-amber-400',
+        rimClass: 'border-[#F59E0B]',
+        glowStyle: '0 0 0 2px rgba(245, 158, 11, 0.32)',
+      };
+    case 'SG':
+      return {
+        key: 'SG',
+        shortEn: 'SG',
+        shortEs: 'SG',
+        fullEn: 'Shooting Guard',
+        fullEs: 'Escolta',
+        badgeLabelEn: 'Shooting Guard (SG)',
+        badgeLabelEs: 'Escolta (SG)',
+        accentHex: '#2563EB',
+        accentBrightHex: '#3B82F6',
+        accentDarkHex: '#1E3A8A',
+        activeBtnClass: 'bg-[#2563EB] text-white border-[#1D4ED8] shadow-xs',
+        badgeClass: 'bg-[#2563EB] text-white border border-[#3B82F6]',
+        softBadgeClass: 'bg-blue-100 text-blue-950 border border-blue-400',
+        rimClass: 'border-[#3B82F6]',
+        glowStyle: '0 0 0 2px rgba(59, 130, 246, 0.32)',
+      };
+    case 'SF':
+      return {
+        key: 'SF',
+        shortEn: 'SF',
+        shortEs: 'SF',
+        fullEn: 'Small Forward',
+        fullEs: 'Alero',
+        badgeLabelEn: 'Small Forward (SF)',
+        badgeLabelEs: 'Alero (SF)',
+        accentHex: '#059669',
+        accentBrightHex: '#10B981',
+        accentDarkHex: '#064E3B',
+        activeBtnClass: 'bg-[#059669] text-white border-[#047857] shadow-xs',
+        badgeClass: 'bg-[#059669] text-white border border-[#10B981]',
+        softBadgeClass: 'bg-emerald-100 text-emerald-950 border border-emerald-400',
+        rimClass: 'border-[#10B981]',
+        glowStyle: '0 0 0 2px rgba(16, 185, 129, 0.32)',
+      };
+    case 'PF':
+      return {
+        key: 'PF',
+        shortEn: 'PF',
+        shortEs: 'PF',
+        fullEn: 'Power Forward',
+        fullEs: 'Ala-Pívot',
+        badgeLabelEn: 'Power Forward (PF)',
+        badgeLabelEs: 'Ala-Pívot (PF)',
+        accentHex: '#EA580C',
+        accentBrightHex: '#F97316',
+        accentDarkHex: '#7C2D12',
+        activeBtnClass: 'bg-[#EA580C] text-white border-[#C2410C] shadow-xs',
+        badgeClass: 'bg-[#EA580C] text-white border border-[#F97316]',
+        softBadgeClass: 'bg-orange-100 text-orange-950 border border-orange-400',
+        rimClass: 'border-[#F97316]',
+        glowStyle: '0 0 0 2px rgba(249, 115, 22, 0.32)',
+      };
+    case 'C':
+      return {
+        key: 'C',
+        shortEn: 'C',
+        shortEs: 'C',
+        fullEn: 'Center',
+        fullEs: 'Pívot',
+        badgeLabelEn: 'Center (C)',
+        badgeLabelEs: 'Pívot (C)',
+        accentHex: '#DC2626',
+        accentBrightHex: '#EF4444',
+        accentDarkHex: '#7F1D1D',
+        activeBtnClass: 'bg-[#DC2626] text-white border-[#B91C1C] shadow-xs',
+        badgeClass: 'bg-[#DC2626] text-white border border-[#EF4444]',
+        softBadgeClass: 'bg-red-100 text-red-950 border border-red-400',
+        rimClass: 'border-[#EF4444]',
+        glowStyle: '0 0 0 2px rgba(239, 68, 68, 0.32)',
+      };
+    case 'OPS':
+      return {
+        key: 'OPS',
+        shortEn: 'Ops',
+        shortEs: 'Ops',
+        fullEn: 'Ops',
+        fullEs: 'Operaciones',
+        badgeLabelEn: 'Ops',
+        badgeLabelEs: 'Operaciones',
+        accentHex: '#0D9488',
+        accentBrightHex: '#14B8A6',
+        accentDarkHex: '#134E4A',
+        activeBtnClass: 'bg-[#0D9488] text-white border-[#0F766E] shadow-xs',
+        badgeClass: 'bg-[#0D9488] text-white border border-[#14B8A6]',
+        softBadgeClass: 'bg-teal-100 text-teal-950 border border-teal-400',
+        rimClass: 'border-[#14B8A6]',
+        glowStyle: '0 0 0 2px rgba(20, 184, 166, 0.32)',
+      };
+  }
+}
+
+export interface TierVisualMeta {
+  key: DivisionTierKey;
+  labelEn: string;
+  labelEs: string;
+  pluralEn: string;
+  pluralEs: string;
+  badgeClass: string;
+  activeBtnClass: string;
+}
+
+export function getTierMeta(tier: DivisionTierKey): TierVisualMeta {
+  switch (tier) {
+    case 'roster':
+      return {
+        key: 'roster',
+        labelEn: 'Roster Player',
+        labelEs: 'Jugador del Plantel',
+        pluralEn: 'Roster Players',
+        pluralEs: 'Jugadores del Plantel',
+        badgeClass: 'bg-[#172554] text-amber-300 border border-amber-400/70',
+        activeBtnClass: 'bg-[#172554] text-amber-300 border-[#172554] shadow-xs',
+      };
+    case 'reserve':
+      return {
+        key: 'reserve',
+        labelEn: 'Active Reserve',
+        labelEs: 'Reserva Activa',
+        pluralEn: 'Active Reserves',
+        pluralEs: 'Reservas Activas',
+        badgeClass: 'bg-slate-800 text-sky-200 border border-sky-400/70',
+        activeBtnClass: 'bg-sky-700 text-white border-sky-800 shadow-xs',
+      };
+    case 'ops':
+      return {
+        key: 'ops',
+        labelEn: 'Ops',
+        labelEs: 'Operaciones',
+        pluralEn: 'Ops',
+        pluralEs: 'Operaciones',
+        badgeClass: 'bg-teal-950 text-teal-200 border border-teal-400/70',
+        activeBtnClass: 'bg-teal-700 text-white border-teal-800 shadow-xs',
+      };
+  }
 }
 
 export function formatGradeLabel(grade: PlayerGrade, lang: ParentLang): string {
@@ -227,218 +224,237 @@ export function formatGradeLabel(grade: PlayerGrade, lang: ParentLang): string {
     if (grade === '6th') return '6.º';
     if (grade === '7th') return '7.º';
     if (grade === '8th') return '8.º';
+    if (grade === '7th/6th') return '7.º/6.º';
   }
   return grade;
 }
 
+/**
+ * Exact photo asset map preserved by original Card Number (01–30, excluding deleted duplicates #28 & #31).
+ * Upgraded to the official 2026–27 Monte Vista Blue Devils jersey & Ops polo portraits extracted from the official team posters.
+ */
 export const BUNDLED_CARD_ASSET_PATHS: Record<string, string> = {
-  '01': './assets/aistudio/mv_card_01_red_squad_player_1_0ea19bb5.png',
-  '02': './assets/aistudio/mv_card_02_red_squad_player_2_a2ea9261.png',
-  '03': './assets/aistudio/mv_card_03_red_squad_player_3_83df2db6.png',
-  '04': './assets/aistudio/mv_card_04_red_squad_player_4_82869b7d.png',
-  '05': './assets/aistudio/mv_card_05_red_squad_player_5_1ed47545.png',
-  '06': './assets/aistudio/mv_card_06_blue_squad_player_1_9e34ee65.png',
-  '07': './assets/aistudio/mv_card_07_blue_squad_player_2_419c0700.png',
-  '08': './assets/aistudio/mv_card_08_blue_squad_player_3_d2f6420d.png',
-  '09': './assets/aistudio/mv_card_09_blue_squad_player_4_f9eaadc6.png',
-  '10': './assets/aistudio/mv_card_10_blue_squad_player_5_8167f5ce.png',
-  '11': './assets/aistudio/mv_card_11_orange_squad_player_1_d7736537.png',
-  '12': './assets/aistudio/mv_card_12_orange_squad_player_2_1f737a25.png',
-  '13': './assets/aistudio/mv_card_13_orange_squad_player_3_409fc906.png',
-  '14': './assets/aistudio/mv_card_14_orange_squad_player_4_0d9a45aa.png',
-  '15': './assets/aistudio/mv_card_15_orange_squad_player_5_73a20ce7.png',
-  '16': './assets/aistudio/mv_card_16_green_squad_player_1_4b78ffb6.png',
-  '17': './assets/aistudio/mv_card_17_green_squad_player_2_37ad3362.png',
-  '18': './assets/aistudio/mv_card_18_green_squad_player_3_132f4503.png',
-  '19': './assets/aistudio/mv_card_19_green_squad_player_4_366d0c77.png',
-  '20': './assets/aistudio/mv_card_20_green_squad_player_5_bac13668.png',
-  '21': './assets/aistudio/mv_card_21_black_squad_player_1_b48b3a52.png',
-  '22': './assets/aistudio/mv_card_22_black_squad_player_2_4203e859.png',
-  '23': './assets/aistudio/mv_card_23_black_squad_player_3_7cff7b63.png',
-  '24': './assets/aistudio/mv_card_24_black_squad_player_4_fa5dfb2b.png',
-  '25': './assets/aistudio/mv_card_25_black_squad_player_5_0136a225.png',
-  '26': './assets/aistudio/mv_card_26_black_squad_player_6_8ab07e43.png',
-  '27': './cards/mv_card_27_green_squad_player_6.png',
-  '28': './cards/mv_card_28_green_squad_player_7.png',
-  '29': './cards/mv_card_29_blue_squad_player_6.png',
-  '30': './cards/mv_card_30_red_squad_player_6.png',
-  '31': './cards/mv_card_31_black_squad_player_7.png',
+  '01': './cards/mv_card_01_official.webp',
+  '02': './cards/mv_card_02_official.webp',
+  '03': './cards/mv_card_03_official.webp',
+  '04': './cards/mv_card_04_official.webp',
+  '05': './cards/mv_card_05_official.webp',
+  '06': './cards/mv_card_06_official.webp',
+  '07': './cards/mv_card_07_official.webp',
+  '08': './cards/mv_card_08_official.webp',
+  '09': './cards/mv_card_09_official.webp',
+  '10': './cards/mv_card_10_official.webp',
+  '11': './cards/mv_card_11_official.webp',
+  '12': './cards/mv_card_12_official.webp',
+  '13': './cards/mv_card_13_official.webp',
+  '14': './cards/mv_card_14_official.webp',
+  '15': './cards/mv_card_15_official.webp',
+  '16': './cards/mv_card_16_official.webp',
+  '17': './cards/mv_card_17_official.webp',
+  '18': './cards/mv_card_18_official.webp',
+  '19': './cards/mv_card_19_official.webp',
+  '20': './cards/mv_card_20_official.webp',
+  '21': './cards/mv_card_21_official.webp',
+  '22': './cards/mv_card_22_official.webp',
+  '23': './cards/mv_card_23_official.webp',
+  '24': './cards/mv_card_24_official.webp',
+  '25': './cards/mv_card_25_official.webp',
+  '26': './cards/mv_card_26_official.webp',
+  '27': './cards/mv_card_27_official.webp',
+  '29': './cards/mv_card_29_official.webp',
+  '30': './cards/mv_card_30_official.webp',
 };
 
-/**
- * Builds the pre-wired 31-card roster (#01–#26 original set intact + #27–#31 new/verify slots)
- * matching the exact 5:7 (600x840) PNG filenames.
- */
-export function createDefaultTradingCardSlots(): TradingCardSlot[] {
-  const slots: TradingCardSlot[] = [];
+export interface OfficialRosterPoster {
+  id: DivisionTierKey;
+  titleEn: string;
+  titleEs: string;
+  subtitleEn: string;
+  subtitleEs: string;
+  count: number;
+  badgeClass: string;
+  borderClass: string;
+  fullAssetPath: string;
+  bundledDataUrl: string;
+}
 
-  // Original 26 slots (#01–#26) preserved in exact order so existing saved names/photos never shift
-  const groups: Array<{ squad: SquadKey; prefix: string; fileSlug: string; count: number }> = [
-    { squad: 'red', prefix: 'R', fileSlug: 'red_squad', count: 5 },
-    { squad: 'blue', prefix: 'B', fileSlug: 'blue_squad', count: 5 },
-    { squad: 'orange', prefix: 'O', fileSlug: 'orange_squad', count: 5 },
-    { squad: 'green', prefix: 'G', fileSlug: 'green_squad', count: 5 },
-    { squad: 'black', prefix: 'BLK', fileSlug: 'black_squad', count: 6 },
-  ];
+export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
+  {
+    id: 'roster',
+    titleEn: 'Roster Players (12)',
+    titleEs: 'Jugadores del Plantel (12)',
+    subtitleEn: '12 Active Team Players · Positions Locked (PG · SG · SF · PF · C)',
+    subtitleEs: '12 Jugadores Activos · Posiciones Definidas (PG · SG · SF · PF · C)',
+    count: 12,
+    badgeClass: 'bg-amber-400 text-slate-950',
+    borderClass: 'border-amber-400',
+    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_9jw1yx9jw1yx9jw1__1__1b1bde9f.jpeg',
+    bundledDataUrl: BUNDLED_POSTER_DATA_URLS.roster,
+  },
+  {
+    id: 'reserve',
+    titleEn: 'Active Reserves (5)',
+    titleEs: 'Reservas Activas (5)',
+    subtitleEn: 'Complete 5-Position Practice & Call-Up Unit',
+    subtitleEs: 'Unidad Completa de 5 Posiciones de Práctica y Refuerzo',
+    count: 5,
+    badgeClass: 'bg-sky-400 text-slate-950',
+    borderClass: 'border-sky-400',
+    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_9jw1yx9jw1yx9jw1_f5e54d26.jpeg',
+    bundledDataUrl: BUNDLED_POSTER_DATA_URLS.reserve,
+  },
+  {
+    id: 'ops',
+    titleEn: 'Blue Devils Ops Crew (12)',
+    titleEs: 'Equipo de Operaciones Blue Devils (12)',
+    subtitleEn: 'Game-Day & Program Leadership · Stats, Scorebook, Clock, Video & Equipment',
+    subtitleEs: 'Liderazgo de Partido y Programa · Estadísticas, Mesa, Reloj, Video y Equipo',
+    count: 12,
+    badgeClass: 'bg-teal-400 text-slate-950',
+    borderClass: 'border-teal-400',
+    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_a6oo61a6oo61a6oo_4a9002c3.jpeg',
+    bundledDataUrl: BUNDLED_POSTER_DATA_URLS.ops,
+  },
+];
 
-  let cardNum = 1;
-  for (const grp of groups) {
-    for (let i = 1; i <= grp.count; i += 1) {
-      const cardCode = String(cardNum).padStart(2, '0');
-      const filename = `mv_card_${cardCode}_${grp.fileSlug}_player_${i}.png`;
-      slots.push({
-        cardNumber: cardNum,
-        cardCode,
-        squad: grp.squad,
-        squadCode: `${grp.prefix}${i}`,
-        filename,
-        assetPath: BUNDLED_CARD_ASSET_PATHS[cardCode] || `./cards/${filename}`,
-        bundledDataUrl: BUNDLED_CARD_DATA_URLS[cardCode] || '',
-        displayName: '',
-        grade: '',
-        unitRole: '',
-        shoutOut: '',
-        visible: true,
-      });
-      cardNum += 1;
-    }
-  }
-
-  // Appended 5 new / verify slots (#27–#31) from the latest outdoor practice photos
-  const appendedSlots: Array<{
-    cardNumber: number;
-    squad: SquadKey;
-    squadCode: string;
-    filename: string;
-    coachVerifyNote?: string;
-    rawGroupFallbackCrop?: RawGroupFallbackCrop;
-  }> = [
-    {
-      cardNumber: 27,
-      squad: 'green',
-      squadCode: 'G6',
-      filename: 'mv_card_27_green_squad_player_6.png',
-      rawGroupFallbackCrop: {
-        sourceFilename: '05EBB08D',
-        cx: 0.145,
-        cy: 0.43,
-        width: 0.24,
-      },
-    },
-    {
-      cardNumber: 28,
-      squad: 'green',
-      squadCode: 'G7',
-      filename: 'mv_card_28_green_squad_player_7.png',
-      coachVerifyNote: 'Verify in person (sun flare)',
-      rawGroupFallbackCrop: {
-        sourceFilename: '05EBB08D',
-        cx: 0.725,
-        cy: 0.46,
-        width: 0.24,
-      },
-    },
-    {
-      cardNumber: 29,
-      squad: 'blue',
-      squadCode: 'B6',
-      filename: 'mv_card_29_blue_squad_player_6.png',
-      rawGroupFallbackCrop: {
-        sourceFilename: '6A7A9E0C',
-        cx: 0.14,
-        cy: 0.45,
-        width: 0.24,
-      },
-    },
-    {
-      cardNumber: 30,
-      squad: 'red',
-      squadCode: 'R6',
-      filename: 'mv_card_30_red_squad_player_6.png',
-      rawGroupFallbackCrop: {
-        sourceFilename: '49F5BBA8',
-        cx: 0.26,
-        cy: 0.46,
-        width: 0.24,
-      },
-    },
-    {
-      cardNumber: 31,
-      squad: 'black',
-      squadCode: 'BLK7',
-      filename: 'mv_card_31_black_squad_player_7.png',
-      coachVerifyNote: 'Verify vs. Card #15 (sun flare)',
-      rawGroupFallbackCrop: {
-        sourceFilename: '133271F3',
-        cx: 0.87,
-        cy: 0.44,
-        width: 0.24,
-      },
-    },
-  ];
-
-  for (const extra of appendedSlots) {
-    const cardCode = String(extra.cardNumber).padStart(2, '0');
-    slots.push({
-      cardNumber: extra.cardNumber,
-      cardCode,
-      squad: extra.squad,
-      squadCode: extra.squadCode,
-      filename: extra.filename,
-      assetPath: BUNDLED_CARD_ASSET_PATHS[cardCode] || `./cards/${extra.filename}`,
-      bundledDataUrl: BUNDLED_CARD_DATA_URLS[cardCode] || '',
-      displayName: '',
-      grade: '',
-      unitRole: '',
-      shoutOut: '',
-      visible: true,
-      coachVerifyNote: extra.coachVerifyNote,
-      rawGroupFallbackCrop: extra.rawGroupFallbackCrop,
-    });
-  }
-
-  return slots;
+interface OfficialBoysSeed {
+  cardNumber: number;
+  displayName: string;
+  grade: PlayerGrade;
+  tier: DivisionTierKey;
+  role: PlayerRoleKey;
 }
 
 /**
- * Creates a brand-new extra player card slot (#32, #33, ...) in Coach Mode (C105)
- * with auto-incremented card number and squad player code.
+ * Official 29-Student Deduplicated Boys Roster
+ * Duplicates #28 and #31 removed; every student keeps their exact verified Card Number photo (01–30).
+ * Ordered cleanly by Tier (Roster Players 12 -> Active Reserves 5 -> Ops 12) and traditional Position.
  */
+const OFFICIAL_BOYS_ROSTER_SEED: OfficialBoysSeed[] = [
+  // ROSTER PLAYERS (12)
+  { cardNumber: 3, displayName: 'Kaden Williams', grade: '8th', tier: 'roster', role: 'PG' },
+  { cardNumber: 25, displayName: 'Michael Lowry', grade: '6th', tier: 'roster', role: 'PG' },
+  { cardNumber: 6, displayName: 'Uriel Perez', grade: '8th', tier: 'roster', role: 'SG' },
+  { cardNumber: 7, displayName: 'Roman Banda Sosa', grade: '7th', tier: 'roster', role: 'SG' },
+  { cardNumber: 11, displayName: 'Bailey Larson', grade: '8th', tier: 'roster', role: 'SF' },
+  { cardNumber: 10, displayName: 'Iker Dominguez', grade: '8th', tier: 'roster', role: 'SF' },
+  { cardNumber: 17, displayName: 'Ariel Valdez Cardenas', grade: '7th', tier: 'roster', role: 'SF' },
+  { cardNumber: 29, displayName: 'Dominic Carrasco', grade: '8th', tier: 'roster', role: 'PF' },
+  { cardNumber: 12, displayName: 'Eddie Hernandez', grade: '8th', tier: 'roster', role: 'PF' },
+  { cardNumber: 20, displayName: 'Ervin', grade: '8th', tier: 'roster', role: 'PF' },
+  { cardNumber: 30, displayName: 'Troy Krumm', grade: '8th', tier: 'roster', role: 'C' },
+  { cardNumber: 2, displayName: 'Angel Frias', grade: '8th', tier: 'roster', role: 'C' },
+
+  // ACTIVE RESERVES (5)
+  { cardNumber: 19, displayName: 'Jorge', grade: '6th', tier: 'reserve', role: 'PG' },
+  { cardNumber: 15, displayName: 'Martin', grade: '6th', tier: 'reserve', role: 'SG' },
+  { cardNumber: 27, displayName: 'Martin Tony Zepeda', grade: '7th/6th', tier: 'reserve', role: 'SF' },
+  { cardNumber: 18, displayName: 'Darren Nesbitt', grade: '6th', tier: 'reserve', role: 'PF' },
+  { cardNumber: 1, displayName: 'Abdiel Mendoza', grade: '8th', tier: 'reserve', role: 'C' },
+
+  // OPS (12)
+  { cardNumber: 4, displayName: 'Kevin Brito', grade: '7th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 5, displayName: 'Ryan Marshall', grade: '7th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 8, displayName: 'Brandon Granados', grade: '8th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 9, displayName: 'Asher Finch Luna', grade: '6th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 13, displayName: 'Victor Castillo', grade: '8th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 14, displayName: 'Sebastian Ulloa', grade: '8th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 16, displayName: 'Richard Yazzi', grade: '8th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 21, displayName: 'Rodrigo Ulloa', grade: '8th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 22, displayName: 'Carlos Ramirez', grade: '8th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 23, displayName: 'Dylan Hernandez', grade: '7th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 24, displayName: 'Jacob Chatlin', grade: '7th/6th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 26, displayName: 'Brandon Santiago Gonzalez', grade: '7th/6th', tier: 'ops', role: 'OPS' },
+];
+
+export function createDefaultTradingCardSlots(): TradingCardSlot[] {
+  return OFFICIAL_BOYS_ROSTER_SEED.map((seed) => {
+    const cardCode = String(seed.cardNumber).padStart(2, '0');
+    return {
+      cardNumber: seed.cardNumber,
+      cardCode,
+      team: 'boys',
+      tier: seed.tier,
+      role: seed.role,
+      jerseyNumber: 'TBD',
+      filename: `mv_card_${cardCode}.png`,
+      assetPath: BUNDLED_CARD_ASSET_PATHS[cardCode] || '',
+      bundledDataUrl: BUNDLED_CARD_DATA_URLS[cardCode] || '',
+      displayName: seed.displayName,
+      grade: seed.grade,
+      shoutOut: '',
+      visible: true,
+    };
+  });
+}
+
+/**
+ * Clean Girls Team 3-Tier Role-Colored Template Roster (ready for Coach Hoover to populate in seconds).
+ */
+const GIRLS_TEMPLATE_SEED: Array<{
+  cardNumber: number;
+  tier: DivisionTierKey;
+  role: PlayerRoleKey;
+  labelEn: string;
+}> = [
+  { cardNumber: 1, tier: 'roster', role: 'PG', labelEn: 'Point Guard Slot' },
+  { cardNumber: 2, tier: 'roster', role: 'SG', labelEn: 'Shooting Guard Slot' },
+  { cardNumber: 3, tier: 'roster', role: 'SF', labelEn: 'Small Forward Slot' },
+  { cardNumber: 4, tier: 'roster', role: 'PF', labelEn: 'Power Forward Slot' },
+  { cardNumber: 5, tier: 'roster', role: 'C', labelEn: 'Center Slot' },
+  { cardNumber: 6, tier: 'reserve', role: 'PG', labelEn: 'Reserve Guard Slot' },
+  { cardNumber: 7, tier: 'reserve', role: 'SF', labelEn: 'Reserve Forward Slot' },
+  { cardNumber: 8, tier: 'reserve', role: 'C', labelEn: 'Reserve Post Slot' },
+  { cardNumber: 9, tier: 'ops', role: 'OPS', labelEn: 'Scorebook & Clock Ops' },
+  { cardNumber: 10, tier: 'ops', role: 'OPS', labelEn: 'Team Ops & Film Lead' },
+];
+
+export function createDefaultGirlsTradingCardSlots(): TradingCardSlot[] {
+  return GIRLS_TEMPLATE_SEED.map((seed) => {
+    const cardCode = `G${String(seed.cardNumber).padStart(2, '0')}`;
+    return {
+      cardNumber: seed.cardNumber,
+      cardCode,
+      team: 'girls',
+      tier: seed.tier,
+      role: seed.role,
+      jerseyNumber: 'TBD',
+      filename: `mv_girls_card_${String(seed.cardNumber).padStart(2, '0')}.png`,
+      assetPath: '',
+      bundledDataUrl: '',
+      displayName: '',
+      grade: '',
+      shoutOut: '',
+      visible: true,
+      isTemplatePlaceholder: true,
+    };
+  });
+}
+
 export function createExtraTradingCardSlot(
   existingCards: TradingCardSlot[],
-  squad: SquadKey
+  team: ScheduleTeam,
+  tier: DivisionTierKey,
+  role: PlayerRoleKey
 ): TradingCardSlot {
-  const maxCardNum = existingCards.reduce((max, c) => Math.max(max, c.cardNumber), 31);
+  const minBase = team === 'boys' ? 31 : 10;
+  const maxCardNum = existingCards.reduce((max, c) => Math.max(max, c.cardNumber), minBase);
   const nextCardNumber = Math.min(99, maxCardNum + 1);
-  const cardCode = String(nextCardNumber).padStart(2, '0');
-  const meta = getSquadMeta(squad);
-
-  const existingInSquad = existingCards.filter((c) => c.squad === squad);
-  let maxSquadIndex = existingInSquad.length;
-  for (const c of existingInSquad) {
-    const m = c.squadCode.match(/(\d+)$/);
-    if (m) {
-      const idx = Number.parseInt(m[1], 10);
-      if (Number.isFinite(idx) && idx > maxSquadIndex) {
-        maxSquadIndex = idx;
-      }
-    }
-  }
-  const nextSquadIndex = maxSquadIndex + 1;
-  const squadCode = `${meta.codePrefix}${nextSquadIndex}`;
-  const filename = `mv_card_${cardCode}_${meta.fileSlug}_player_${nextSquadIndex}.png`;
+  const padded = String(nextCardNumber).padStart(2, '0');
+  const cardCode = team === 'girls' ? `G${padded}` : padded;
 
   return {
     cardNumber: nextCardNumber,
     cardCode,
-    squad,
-    squadCode,
-    filename,
-    assetPath: `./cards/${filename}`,
+    team,
+    tier,
+    role: tier === 'ops' ? 'OPS' : role,
+    jerseyNumber: 'TBD',
+    filename: `mv_${team}_card_${padded}.png`,
+    assetPath: '',
     bundledDataUrl: '',
     displayName: '',
     grade: '',
-    unitRole: '',
     shoutOut: '',
     visible: true,
     isExtra: true,
@@ -446,26 +462,29 @@ export function createExtraTradingCardSlot(
 }
 
 export const DEFAULT_TRADING_CARDS_STATE: TradingCardsRosterState = {
-  version: 1,
-  orangeLabelMode: 'orange',
+  version: 2,
   requireFamilyPinForFaces: false,
   imageChunkCount: 0,
   cards: createDefaultTradingCardSlots(),
 };
 
+export const DEFAULT_GIRLS_TRADING_CARDS_STATE: TradingCardsRosterState = {
+  version: 2,
+  requireFamilyPinForFaces: false,
+  imageChunkCount: 0,
+  cards: createDefaultGirlsTradingCardSlots(),
+};
+
 /**
- * Matches uploaded PNG filenames such as `mv_card_01_red_squad_player_1.png`
- * or `mv_card_27_green_squad_player_6.png` to a card number 1..maxCardNumber.
+ * Matches uploaded image filenames such as `mv_card_01...png` or `03_kaden.png` to a card number.
  */
 export function matchFilenameToCardNumber(filename: string, maxCardNumber = 99): number | null {
   const clean = filename.trim();
-  // Primary exact pattern: mv_card_XX
-  const exact = clean.match(/mv_card_(\d{1,2})/i);
+  const exact = clean.match(/mv_(?:girls_)?card_(\d{1,2})/i);
   if (exact) {
     const num = Number.parseInt(exact[1], 10);
     if (num >= 1 && num <= maxCardNumber) return num;
   }
-  // Secondary pattern: card_XX or card-XX or leading XX_
   const secondary = clean.match(/(?:^|[^0-9])(?:card[_-\s]?|^)(\d{1,2})(?:[^0-9]|$)/i);
   if (secondary) {
     const num = Number.parseInt(secondary[1], 10);
@@ -475,31 +494,16 @@ export function matchFilenameToCardNumber(filename: string, maxCardNumber = 99):
 }
 
 /**
- * FERPA Student Privacy Guard:
- * Enforces First Name ONLY or First Name + Last Initial (e.g. "Abdiel" or "Abdiel M.").
- * Automatically strips full last names, phone numbers, and email addresses so student PII
- * can never appear on public trading cards.
+ * Cleans student display names while stripping accidental emails or phone numbers.
  */
-export function formatFerpaSafeDisplayName(rawName: string): string {
-  const cleaned = rawName
+export function sanitizeCardDisplayName(rawName: string): string {
+  return rawName
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '')
     .replace(/(\+?1[\s.-]?)?(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|\d{7,})/g, '')
     .replace(/[^\p{L}\s'.-]/gu, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!cleaned) return '';
-  const parts = cleaned.split(' ').filter(Boolean);
-  if (parts.length === 0) return '';
-
-  const firstName = parts[0].replace(/\.+$/, '');
-  if (parts.length === 1) return firstName.slice(0, 28);
-
-  const lastToken = parts[parts.length - 1].replace(/[^A-Za-zÀ-ÿ]/g, '');
-  if (!lastToken) return firstName.slice(0, 28);
-
-  const lastInitial = lastToken.charAt(0).toUpperCase();
-  return `${firstName.slice(0, 24)} ${lastInitial}.`;
+    .trim()
+    .slice(0, 40);
 }
 
 /**
@@ -514,144 +518,138 @@ export function sanitizeFerpaShoutOut(rawText: string): string {
     .slice(0, 180);
 }
 
-/**
- * Parses lines like:
- *   01 Abdiel
- *   27 Mateo M.
- *   R6: Carlos
- *   BLK7: Diego
- * Automatically formats each matched name to FERPA-safe First Name or First Name + Last Initial.
- */
+export function sanitizeJerseyNumber(raw: string): string {
+  const clean = raw.trim().toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 4);
+  return clean || 'TBD';
+}
+
 export function parseBulkNamePaste(
   rawText: string,
   slots: TradingCardSlot[]
 ): Array<{ cardNumber: number; name: string }> {
-  const bySquadCode = new Map<string, number>();
-  const validCardNumbers = new Set<number>();
-  for (const slot of slots) {
-    bySquadCode.set(slot.squadCode.toUpperCase(), slot.cardNumber);
-    validCardNumbers.add(slot.cardNumber);
-  }
-
+  const validCardNumbers = new Set<number>(slots.map((s) => s.cardNumber));
   const results: Array<{ cardNumber: number; name: string }> = [];
   const lines = rawText.split(/\r?\n/);
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
-
-    // Match squad code prefix e.g. "R6 Abdiel", "G7: Mateo", "BLK7: Diego"
-    const squadMatch = line.match(/^(BLK\d{1,2}|[RBOG]\d{1,2})\s*[:\-–,\s]\s*(.+)$/i);
-    if (squadMatch) {
-      const cardNum = bySquadCode.get(squadMatch[1].toUpperCase());
-      const name = formatFerpaSafeDisplayName(squadMatch[2]);
-      if (cardNum && name) {
-        results.push({ cardNumber: cardNum, name });
-        continue;
-      }
-    }
-
-    // Match numeric prefix e.g. "01 Abdiel", "#27 - Marcus", "31: Jaylen M."
-    const numMatch = line.match(/^#?(\d{1,2})\s*[:\-–.,)\s]\s*(.+)$/);
+    const numMatch = line.match(/^#?G?(\d{1,2})\s*[:\-–.,)\s]\s*(.+)$/i);
     if (numMatch) {
       const cardNum = Number.parseInt(numMatch[1], 10);
-      const name = formatFerpaSafeDisplayName(numMatch[2]);
+      const name = sanitizeCardDisplayName(numMatch[2]);
       if (validCardNumbers.has(cardNum) && name) {
         results.push({ cardNumber: cardNum, name });
       }
     }
   }
-
   return results;
 }
 
 export const TRADING_CARDS_COPY = {
   en: {
-    pageTitle: '2026–27 Blue Devils Collector Cards',
+    pageTitle: '2026–27 Boys Roster & Player Cards',
+    girlsPageTitle: '2026–27 Girls Roster & Player Cards',
     pageSubtitle:
-      'Five balanced color squads · Rapid 2-minute shifts · Team wins over solo stats.',
+      'Traditional 5-Position Basketball · Roster Players, Active Reserves & Blue Devils Ops Crew · Role-colored cards.',
+    girlsPageSubtitle:
+      '2026–27 Girls Basketball · Roster Players, Active Reserves & Ops Crew · Role-colored templates ready for tip-off.',
+    girlsComingSoonTitle: '2026–27 Girls Roster & Jersey Numbers Coming Soon',
+    girlsComingSoonBody:
+      'Coach Savana Hoover can add student names, grades, jersey numbers, and portraits anytime from Coach Card Setup (PIN: MVG27). Tap any role card below to open its Position Playbook, Nutrition Sheet, and Break Workout!',
     coachSetupBtn: 'Coach Card Setup',
-    searchPlaceholder: (maxCardCode: string) =>
-      `Search name, card #01–#${maxCardCode}, code (R6, G6, BLK7), or grade...`,
-    allFilter: 'All',
+    searchPlaceholder: 'Search player name, role (PG, SG, SF, PF, C, Ops), tier, or grade...',
+    allTiersFilter: 'All',
+    allRolesFilter: 'All Roles',
+    tierFilterLabel: 'Division Tier',
+    roleFilterLabel: 'Position / Role',
     showingCount: (shown: number, total: number) => `Showing ${shown} of ${total} cards`,
-    flipBtn: 'Flip Card',
+    flipBtn: 'Flip',
     frontBtn: 'Front',
+    openToolsBtn: 'My Player Tools',
     openLightboxLabel: 'View full card',
     cardLabel: 'Card',
     cardOfTotal: (idx: number, total: number) => `Card ${idx} of ${total}`,
-    unnamedPrefix: 'Card',
+    jerseyLabel: 'Jersey',
     pillarsHeading: 'Blue Devils 3 Non-Negotiable Pillars',
     pillarsItems: ['1. Conditioning', '2. Teamwork', '3. Positive Attitude'],
-    pillarsTagline: 'Everyone Plays · Zero Solo Ego Stats',
-    coachShoutOutLabel: 'Coach Shout-Out',
+    pillarsTagline: 'Traditional 5-Position Basketball · Defense Wins CSD',
+    coachShoutOutLabel: 'Coach Note',
     defaultShoutOut:
-      'Competes with high energy every 2-minute shift and puts team defense first.',
+      'Competes with discipline, executes team spacing, and brings Blue Devils energy every day.',
+    defaultOpsShoutOut:
+      'Powers game-day execution, scorebook accuracy, film framing, and championship bench leadership.',
     gradeLabel: 'Grade',
-    roleLabel: 'Unit Role',
-    squadLabel: 'Squad',
-    placeholderSubtitle: '2026–27 Official Series',
-    placeholderAwaiting: 'Collector Portrait Ready',
+    roleLabel: 'Role',
+    tierLabel: 'Tier',
+    placeholderSubtitle: '2026–27 Girls Program',
+    placeholderAwaiting: 'Roster Slot Ready',
     noMatchesTitle: 'No player cards match that filter',
-    noMatchesBody: 'Try another squad color or clear your search to see all Blue Devils cards.',
+    noMatchesBody: 'Try another tier or role filter, or clear your search to see every Blue Devils card.',
     clearFiltersBtn: 'Clear Filters',
     pinGateTitle: 'Family PIN Required to View Player Portraits',
     pinGateSubtitle:
-      'Coach Green enabled Family PIN privacy protection for card photos. Enter the 4-digit Family PIN to reveal player portraits.',
+      'Coaches enabled Family PIN privacy protection for portraits. Enter the 4-digit Family PIN to reveal photos.',
     pinGatePlaceholder: 'Family PIN (e.g. 2027)',
     pinGateUnlockBtn: 'Unlock Cards',
     pinGateLockBtn: 'Re-Lock Portraits',
     pinGateUnlockedText: 'Family portraits unlocked for this session.',
-    pinGateError: 'Incorrect PIN. Check your parent handout or ask Coach Green in Room C105.',
+    pinGateError: 'Incorrect PIN. Check your parent handout or contact Co-Coaches Green & Nair.',
     pinHiddenFaceLabel: 'Family PIN Protected',
-    girlsBannerNote: (total: number, maxCardCode: string) =>
-      `Viewing the 2026–27 Boys 5-Color Platoon ${total}-card collector set (Cards #01–#${maxCardCode}). Switch squads or flip any card to see team pillars.`,
     closeLightbox: 'Close viewer',
     prevCard: 'Previous card',
     nextCard: 'Next card',
     lightboxHint: 'Swipe or use arrow keys · Press F to flip · Esc to close',
   },
   es: {
-    pageTitle: 'Tarjetas Oficiales Blue Devils 2026–27',
+    pageTitle: 'Plantel y Tarjetas Varonil 2026–27',
+    girlsPageTitle: 'Plantel y Tarjetas Femenil 2026–27',
     pageSubtitle:
-      'Cinco escuadrones equilibrados · Turnos intensos de 2 minutos · Victorias en equipo antes que estadísticas individuales.',
+      'Básquetbol Tradicional de 5 Posiciones · Plantel, Reservas Activas y Equipo de Operaciones · Tarjetas por posición.',
+    girlsPageSubtitle:
+      'Básquetbol Femenil 2026–27 · Plantel, Reservas Activas y Operaciones · Plantillas por posición listas para la temporada.',
+    girlsComingSoonTitle: 'Plantel Femenil y Números de Camiseta 2026–27 Próximamente',
+    girlsComingSoonBody:
+      'La Entrenadora Savana Hoover puede agregar nombres, grados, números y fotos en cualquier momento desde Configurar Tarjetas (PIN: MVG27). ¡Toca cualquier tarjeta para abrir su Guía de Posición, Nutrición y Entrenamiento!',
     coachSetupBtn: 'Configurar Tarjetas',
-    searchPlaceholder: (maxCardCode: string) =>
-      `Buscar nombre, tarjeta #01–#${maxCardCode}, código (R6, G6, BLK7) o grado...`,
-    allFilter: 'Todas',
+    searchPlaceholder: 'Buscar nombre, posición (PG, SG, SF, PF, C, Ops), nivel o grado...',
+    allTiersFilter: 'Todos',
+    allRolesFilter: 'Todas las Posiciones',
+    tierFilterLabel: 'Nivel de Equipo',
+    roleFilterLabel: 'Posición / Rol',
     showingCount: (shown: number, total: number) => `Mostrando ${shown} de ${total} tarjetas`,
     flipBtn: 'Voltear',
     frontBtn: 'Frente',
+    openToolsBtn: 'Mis Herramientas',
     openLightboxLabel: 'Ver tarjeta completa',
     cardLabel: 'Tarjeta',
     cardOfTotal: (idx: number, total: number) => `Tarjeta ${idx} de ${total}`,
-    unnamedPrefix: 'Tarjeta',
+    jerseyLabel: 'Camiseta',
     pillarsHeading: 'Los 3 Pilares No Negociables de Blue Devils',
     pillarsItems: ['1. Acondicionamiento', '2. Trabajo en Equipo', '3. Actitud Positiva'],
-    pillarsTagline: 'Todos Juegan · Cero Estadísticas de Ego Individual',
-    coachShoutOutLabel: 'Reconocimiento del Coach',
+    pillarsTagline: 'Básquetbol de 5 Posiciones · La Defensa Gana en CSD',
+    coachShoutOutLabel: 'Nota del Coach',
     defaultShoutOut:
-      'Compite con máxima energía en cada turno de 2 minutos y pone primero la defensa del equipo.',
+      'Compite con disciplina, ejecuta el espaciado del equipo y trae energía Blue Devils cada día.',
+    defaultOpsShoutOut:
+      'Impulsa la operación del partido, precisión en el libro, video y liderazgo en la banca.',
     gradeLabel: 'Grado',
-    roleLabel: 'Rol en Cancha',
-    squadLabel: 'Escuadrón',
-    placeholderSubtitle: 'Serie Oficial 2026–27',
-    placeholderAwaiting: 'Retrato de Colección Listo',
+    roleLabel: 'Posición',
+    tierLabel: 'Nivel',
+    placeholderSubtitle: 'Programa Femenil 2026–27',
+    placeholderAwaiting: 'Espacio Listo',
     noMatchesTitle: 'Ninguna tarjeta coincide con ese filtro',
-    noMatchesBody:
-      'Prueba otro color de escuadrón o borra tu búsqueda para ver todas las tarjetas.',
+    noMatchesBody: 'Prueba otro nivel o posición, o borra tu búsqueda para ver todas las tarjetas.',
     clearFiltersBtn: 'Borrar Filtros',
     pinGateTitle: 'PIN Familiar Requerido para Ver Retratos',
     pinGateSubtitle:
-      'El Coach Green activó la privacidad con PIN Familiar para las fotos. Ingresa el PIN Familiar de 4 dígitos para revelar las tarjetas.',
+      'Los entrenadores activaron la privacidad con PIN Familiar para las fotos. Ingresa el PIN de 4 dígitos para revelarlas.',
     pinGatePlaceholder: 'PIN Familiar (ej. 2027)',
     pinGateUnlockBtn: 'Desbloquear Tarjetas',
     pinGateLockBtn: 'Ocultar Retratos',
     pinGateUnlockedText: 'Retratos familiares desbloqueados para esta sesión.',
-    pinGateError: 'PIN incorrecto. Revisa tu guía para padres o pregunta al Coach Green en C105.',
+    pinGateError: 'PIN incorrecto. Revisa tu guía para padres o contacta a los Co-Entrenadores Green y Nair.',
     pinHiddenFaceLabel: 'Protegido con PIN Familiar',
-    girlsBannerNote: (total: number, maxCardCode: string) =>
-      `Viendo la colección varonil 2026–27 de ${total} tarjetas (Escuadrones de 5 colores, #01–#${maxCardCode}). Filtra o voltea cualquier tarjeta para ver los pilares del equipo.`,
     closeLightbox: 'Cerrar visor',
     prevCard: 'Tarjeta anterior',
     nextCard: 'Siguiente tarjeta',

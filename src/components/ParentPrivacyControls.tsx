@@ -19,22 +19,16 @@ interface ParentPrivacyControlsProps {
 type PrivacyTab = 'opt_in' | 'opt_out' | null;
 
 const CONSENT_TEXT_EN =
-  "As parent/legal guardian, I authorize Monte Vista Blue Devils Basketball (Coach Green) to publicly display my student's first and last name, squad/grade, and practice/game photographs on mvteam.win for team rosters, recognition, and the Season Photo Book. I understand this site is publicly viewable and I may revoke this permission at any time using the Opt-Out tab.";
+  "As parent/legal guardian, I authorize Monte Vista Blue Devils Basketball (Co-Coaches Mr. Green & Mr. Nair / Coach Ms. Hoover) to publicly display my student's name, grade/role, and practice/game photographs on mvteam.win for team rosters, recognition, and the Season Photo Book. I understand this site is publicly viewable and I may revoke this permission at any time using the Opt-Out tab.";
 
 const CONSENT_TEXT_ES =
-  'Como padre/tutor legal, autorizo al programa de baloncesto Monte Vista Blue Devils (Entrenador Green) a mostrar públicamente el nombre y apellido de mi estudiante, escuadrón/grado y fotografías de prácticas o juegos en mvteam.win para listas del equipo, reconocimientos y el Álbum de Fotos. Entiendo que el sitio es público y puedo revocar este permiso en cualquier momento en la pestaña de Exclusión.';
+  'Como padre/tutor legal, autorizo al programa de baloncesto Monte Vista Blue Devils (Co-Entrenadores Sr. Green y Sr. Nair / Entrenadora Sra. Hoover) a mostrar públicamente el nombre de mi estudiante, grado/rol y fotografías de prácticas o juegos en mvteam.win para listas del equipo, reconocimientos y el Álbum de Fotos. Entiendo que el sitio es público y puedo revocar este permiso en cualquier momento en la pestaña de Exclusión.';
 
-const SQUAD_OPTIONS: { value: string; labelEn: string; labelEs: string }[] = [
-  { value: 'Red Squad', labelEn: 'Red Squad (6th–8th)', labelEs: 'Escuadrón Rojo (6.º–8.º)' },
-  { value: 'Yellow Squad', labelEn: 'Yellow Squad (6th–8th)', labelEs: 'Escuadrón Amarillo (6.º–8.º)' },
-  { value: 'Blue Squad', labelEn: 'Blue Squad (6th–8th)', labelEs: 'Escuadrón Azul (6.º–8.º)' },
-  { value: 'Black Squad', labelEn: 'Black Squad (6th–8th)', labelEs: 'Escuadrón Negro (6.º–8.º)' },
-  { value: 'Green Squad', labelEn: 'Green Squad (6th–8th)', labelEs: 'Escuadrón Verde (6.º–8.º)' },
-  {
-    value: 'Support Crew / Manager',
-    labelEn: 'Support Crew / Manager',
-    labelEs: 'Equipo de Apoyo / Mánager',
-  },
+const TEAM_TIER_OPTIONS: { value: string; labelEn: string; labelEs: string }[] = [
+  { value: 'Boys Roster Player (6th-8th)', labelEn: 'Boys — Roster Player (6th–8th)', labelEs: 'Varonil — Jugador del Plantel (6.º–8.º)' },
+  { value: 'Boys Active Reserve (6th-8th)', labelEn: 'Boys — Active Reserve (6th–8th)', labelEs: 'Varonil — Reserva Activa (6.º–8.º)' },
+  { value: 'Boys Ops Crew (6th-8th)', labelEn: 'Boys — Ops Crew (6th–8th)', labelEs: 'Varonil — Equipo de Operaciones (6.º–8.º)' },
+  { value: 'Girls Basketball (6th-8th)', labelEn: 'Girls Basketball (6th–8th)', labelEs: 'Básquetbol Femenil (6.º–8.º)' },
 ];
 
 export const ParentPrivacyControls: React.FC<ParentPrivacyControlsProps> = ({ lang }) => {
@@ -326,7 +320,7 @@ export const ParentPrivacyControls: React.FC<ParentPrivacyControlsProps> = ({ la
               </label>
 
               <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-800">
-                {isEs ? 'Grado y Escuadrón de Color *' : 'Grade & Color Squad *'}
+                {isEs ? 'Equipo y Nivel *' : 'Team & Division Tier *'}
                 <select
                   required
                   value={optInSquad}
@@ -334,9 +328,9 @@ export const ParentPrivacyControls: React.FC<ParentPrivacyControlsProps> = ({ la
                   className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:border-emerald-700"
                 >
                   <option value="">
-                    {isEs ? '— Seleccionar Escuadrón —' : '— Select Color Squad —'}
+                    {isEs ? '— Seleccionar Equipo / Nivel —' : '— Select Team / Division —'}
                   </option>
-                  {SQUAD_OPTIONS.map((opt) => (
+                  {TEAM_TIER_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {isEs ? opt.labelEs : opt.labelEn}
                     </option>
@@ -496,8 +490,8 @@ export const ParentPrivacyControls: React.FC<ParentPrivacyControlsProps> = ({ la
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block text-xs font-extrabold uppercase tracking-wide text-red-950">
                 {isEs
-                  ? 'Nombre del Estudiante (o Número / Color) *'
-                  : 'Student Name (or Jersey / Color Squad) *'}
+                  ? 'Nombre del Estudiante (o Grado) *'
+                  : 'Student Name (or Grade) *'}
                 <input
                   type="text"
                   required
@@ -506,14 +500,14 @@ export const ParentPrivacyControls: React.FC<ParentPrivacyControlsProps> = ({ la
                   placeholder={
                     isEs
                       ? 'Nombre del estudiante para que el entrenador verifique'
-                      : 'Student name or jersey so Coach knows who to check'
+                      : 'Student name so Coach knows who to check'
                   }
                   className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-red-300 text-sm font-normal text-slate-900 focus:outline-none focus:border-red-600"
                 />
               </label>
 
               <label className="block text-xs font-extrabold uppercase tracking-wide text-red-950">
-                {isEs ? 'Escuadrón / Grado *' : 'Squad / Grade *'}
+                {isEs ? 'Equipo / Nivel *' : 'Team / Division *'}
                 <select
                   required
                   value={optOutSquad}
@@ -521,9 +515,9 @@ export const ParentPrivacyControls: React.FC<ParentPrivacyControlsProps> = ({ la
                   className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-red-300 text-sm font-bold text-slate-900 focus:outline-none focus:border-red-600"
                 >
                   <option value="">
-                    {isEs ? '— Seleccionar Escuadrón —' : '— Select Squad / Grade —'}
+                    {isEs ? '— Seleccionar Equipo / Nivel —' : '— Select Team / Division —'}
                   </option>
-                  {SQUAD_OPTIONS.map((opt) => (
+                  {TEAM_TIER_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {isEs ? opt.labelEs : opt.labelEn}
                     </option>
@@ -570,8 +564,8 @@ export const ParentPrivacyControls: React.FC<ParentPrivacyControlsProps> = ({ la
                   onChange={(e) => setOptOutNotes(e.target.value)}
                   placeholder={
                     isEs
-                      ? "Ej. Polaroid del Escuadrón Rojo del 12/9, o 'Todas las fotos actuales y futuras'"
-                      : "e.g., Red Squad polaroid from 12/9, or 'All future & current photos'"
+                      ? "Ej. Foto de práctica del 12/9, o 'Todas las fotos actuales y futuras'"
+                      : "e.g., Practice photo from 12/9, or 'All future & current photos'"
                   }
                   className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-red-300 text-sm font-normal text-slate-900 focus:outline-none focus:border-red-600"
                 />

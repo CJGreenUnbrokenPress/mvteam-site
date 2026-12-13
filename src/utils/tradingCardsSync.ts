@@ -1,27 +1,32 @@
+import { ScheduleTeam } from '../data/programData';
 import {
+  createDefaultGirlsTradingCardSlots,
   createDefaultTradingCardSlots,
+  DEFAULT_GIRLS_TRADING_CARDS_STATE,
   DEFAULT_TRADING_CARDS_STATE,
-  formatFerpaSafeDisplayName,
-  getSquadMeta,
-  OrangeLabelMode,
+  DivisionTierKey,
   PlayerGrade,
-  RawGroupFallbackCrop,
+  PlayerRoleKey,
+  sanitizeCardDisplayName,
   sanitizeFerpaShoutOut,
-  SquadKey,
+  sanitizeJerseyNumber,
   TradingCardImageMap,
   TradingCardsRosterState,
   TradingCardSlot,
-  UnitRoleKey,
 } from '../data/tradingCardsData';
 import { getAppsScriptUrl } from './appsScript';
 import { safeGetStorage, safeSetStorage } from './helpers';
 
-export const TRADING_CARDS_ROSTER_KEY = 'tradingCardsRoster_v1';
-export const TRADING_CARDS_IMG_CHUNK_PREFIX = 'tradingCardsImgs_part';
+export const TRADING_CARDS_ROSTER_KEY_BOYS = 'tradingCardsRoster_v2';
+export const TRADING_CARDS_ROSTER_KEY_GIRLS = 'tradingCardsGirlsRoster_v2';
+export const TRADING_CARDS_IMG_CHUNK_PREFIX_BOYS = 'tradingCardsImgs_part';
+export const TRADING_CARDS_IMG_CHUNK_PREFIX_GIRLS = 'tradingCardsGirlsImgs_part';
 
-const LOCAL_ROSTER_KEY = 'mv_trading_cards_roster_v1';
-const LOCAL_IMGS_KEY = 'mv_trading_cards_imgs_v1';
-const MAX_SHEET_CELL_CHARS = 44000; // Safe margin below Google Sheets 50,000-char cell limit
+const LOCAL_ROSTER_KEY_BOYS = 'mv_trading_cards_roster_v2';
+const LOCAL_ROSTER_KEY_GIRLS = 'mv_trading_cards_girls_roster_v2';
+const LOCAL_IMGS_KEY_BOYS = 'mv_trading_cards_imgs_v1';
+const LOCAL_IMGS_KEY_GIRLS = 'mv_trading_cards_girls_imgs_v1';
+const MAX_SHEET_CELL_CHARS = 44000;
 
 export interface CompressedCardImage {
   dataUrl: string;
@@ -31,34 +36,54 @@ export interface CompressedCardImage {
   mimeType: string;
 }
 
+function getKeysForTeam(team: ScheduleTeam) {
+  if (team === 'girls') {
+    return {
+      cloudRosterKey: TRADING_CARDS_ROSTER_KEY_GIRLS,
+      cloudImgPrefix: TRADING_CARDS_IMG_CHUNK_PREFIX_GIRLS,
+      localRosterKey: LOCAL_ROSTER_KEY_GIRLS,
+      localImgsKey: LOCAL_IMGS_KEY_GIRLS,
+    };
+  }
+  return {
+    cloudRosterKey: TRADING_CARDS_ROSTER_KEY_BOYS,
+    cloudImgPrefix: TRADING_CARDS_IMG_CHUNK_PREFIX_BOYS,
+    localRosterKey: LOCAL_ROSTER_KEY_BOYS,
+    localImgsKey: LOCAL_IMGS_KEY_BOYS,
+  };
+}
+
 function normalizeGrade(val: unknown): PlayerGrade {
-  if (val === '6th' || val === '7th' || val === '8th') return val;
+  if (val === '6th' || val === '7th' || val === '8th' || val === '7th/6th') return val;
   return '';
 }
 
-function normalizeRole(val: unknown): UnitRoleKey {
-  if (val === 'point' || val === 'wing' || val === 'rim' || val === 'anchor') return val;
-  return '';
+function normalizeTier(val: unknown, fallback: DivisionTierKey): DivisionTierKey {
+  if (val === 'roster' || val === 'reserve' || val === 'ops') return val;
+  return fallback;
 }
 
-function normalizeSquad(val: unknown): SquadKey {
-  if (val === 'red' || val === 'blue' || val === 'orange' || val === 'green' || val === 'black') {
+function normalizeRole(val: unknown, fallback: PlayerRoleKey): PlayerRoleKey {
+  if (val === 'PG' || val === 'SG' || val === 'SF' || val === 'PF' || val === 'C' || val === 'OPS') {
     return val;
   }
-  return 'blue';
+  return fallback;
 }
 
-export function normalizeTradingCardsState(raw: unknown): TradingCardsRosterState {
-  const defaults = createDefaultTradingCardSlots();
+export function normalizeTradingCardsState(
+  raw: unknown,
+  team: ScheduleTeam = 'boys'
+): TradingCardsRosterState {
+  const defaults =
+    team === 'girls' ? createDefaultGirlsTradingCardSlots() : createDefaultTradingCardSlots();
+  const defaultState =
+    team === 'girls' ? DEFAULT_GIRLS_TRADING_CARDS_STATE : DEFAULT_TRADING_CARDS_STATE;
+
   if (!raw || typeof raw !== 'object') {
-    return {
-      ...DEFAULT_TRADING_CARDS_STATE,
-      cards: defaults,
-    };
+    return { ...defaultState, cards: defaults };
   }
 
   const r = raw as Record<string, unknown>;
-  const orangeLabelMode: OrangeLabelMode = r.orangeLabelMode === 'yellow' ? 'yellow' : 'orange';
   const requireFamilyPinForFaces = Boolean(r.requireFamilyPinForFaces);
   const imageChunkCount =
     typeof r.imageChunkCount === 'number' && Number.isFinite(r.imageChunkCount)
@@ -66,73 +91,81 @@ export function normalizeTradingCardsState(raw: unknown): TradingCardsRosterStat
       : undefined;
 
   const rawCards = Array.isArray(r.cards) ? r.cards : [];
-  const byNumber = new Map<number, Record<string, unknown>>();
-  const extraSavedNums: number[] = [];
+  const defaultByCode = new Map<string, TradingCardSlot>(defaults.map((d) => [d.cardCode, d]));
+  const savedByCode = new Map<string, Record<string, unknown>>();
+  const extraSavedCodes: string[] = [];
 
   for (const item of rawCards) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
-    const num =
-      typeof obj.cardNumber === 'number'
-        ? obj.cardNumber
-        : Number.parseInt(String(obj.cardCode || ''), 10);
-    if (Number.isFinite(num) && num >= 1 && num <= 99) {
-      byNumber.set(num, obj);
-      if (num > defaults.length) {
-        extraSavedNums.push(num);
-      }
+    const code =
+      typeof obj.cardCode === 'string' && obj.cardCode.trim()
+        ? obj.cardCode.trim().toUpperCase()
+        : typeof obj.cardNumber === 'number'
+          ? (team === 'girls' ? 'G' : '') + String(obj.cardNumber).padStart(2, '0')
+          : '';
+    if (!code) continue;
+    // Skip deleted duplicate Boys cards #28 and #31
+    if (team === 'boys' && (code === '28' || code === '31')) continue;
+    savedByCode.set(code, obj);
+    if (!defaultByCode.has(code)) {
+      extraSavedCodes.push(code);
     }
   }
 
-  // Merge all 31 default slots (#01–#31) without losing any previously saved #01–#26 data
   const mergedCards: TradingCardSlot[] = defaults.map((def) => {
-    const saved = byNumber.get(def.cardNumber);
+    const saved = savedByCode.get(def.cardCode);
     if (!saved) return def;
+    const tier = normalizeTier(saved.tier, def.tier);
+    const role = tier === 'ops' ? 'OPS' : normalizeRole(saved.role, def.role);
+    const savedName =
+      typeof saved.displayName === 'string' ? sanitizeCardDisplayName(saved.displayName) : '';
     return {
       ...def,
-      displayName:
-        typeof saved.displayName === 'string'
-          ? formatFerpaSafeDisplayName(saved.displayName)
-          : def.displayName,
-      grade: normalizeGrade(saved.grade),
-      unitRole: normalizeRole(saved.unitRole),
+      tier,
+      role,
+      jerseyNumber:
+        typeof saved.jerseyNumber === 'string'
+          ? sanitizeJerseyNumber(saved.jerseyNumber)
+          : def.jerseyNumber,
+      displayName: savedName || def.displayName,
+      grade: normalizeGrade(saved.grade) || def.grade,
       shoutOut:
         typeof saved.shoutOut === 'string'
           ? sanitizeFerpaShoutOut(saved.shoutOut)
           : def.shoutOut,
       visible: typeof saved.visible === 'boolean' ? saved.visible : true,
+      isTemplatePlaceholder: team === 'girls' ? !savedName : false,
     };
   });
 
-  // Restore any Coach-added extra slots (#32+) saved in SiteState / localStorage
-  const uniqueExtraNums = Array.from(new Set(extraSavedNums)).sort((a, b) => a - b);
-  for (const num of uniqueExtraNums) {
-    const saved = byNumber.get(num);
+  // Restore any Coach-added extra slots
+  for (const code of Array.from(new Set(extraSavedCodes))) {
+    const saved = savedByCode.get(code);
     if (!saved) continue;
-    const cardCode = String(num).padStart(2, '0');
-    const squad = normalizeSquad(saved.squad);
-    const meta = getSquadMeta(squad);
-    const squadCode =
-      typeof saved.squadCode === 'string' && saved.squadCode.trim()
-        ? saved.squadCode.trim().toUpperCase().slice(0, 8)
-        : `${meta.codePrefix}${num}`;
-    const filename =
-      typeof saved.filename === 'string' && saved.filename.trim()
-        ? saved.filename.trim()
-        : `mv_card_${cardCode}_${meta.fileSlug}_player_${num}.png`;
-
+    const num =
+      typeof saved.cardNumber === 'number'
+        ? saved.cardNumber
+        : Number.parseInt(code.replace(/[^0-9]/g, ''), 10) || 32;
+    const tier = normalizeTier(saved.tier, 'roster');
+    const role = tier === 'ops' ? 'OPS' : normalizeRole(saved.role, 'SG');
     mergedCards.push({
       cardNumber: num,
-      cardCode,
-      squad,
-      squadCode,
-      filename,
-      assetPath: `./cards/${filename}`,
+      cardCode: code,
+      team,
+      tier,
+      role,
+      jerseyNumber:
+        typeof saved.jerseyNumber === 'string' ? sanitizeJerseyNumber(saved.jerseyNumber) : 'TBD',
+      filename:
+        typeof saved.filename === 'string' && saved.filename.trim()
+          ? saved.filename.trim()
+          : `mv_${team}_card_${code}.png`,
+      assetPath: '',
       bundledDataUrl: '',
       displayName:
-        typeof saved.displayName === 'string' ? formatFerpaSafeDisplayName(saved.displayName) : '',
+        typeof saved.displayName === 'string' ? sanitizeCardDisplayName(saved.displayName) : '',
       grade: normalizeGrade(saved.grade),
-      unitRole: normalizeRole(saved.unitRole),
       shoutOut: typeof saved.shoutOut === 'string' ? sanitizeFerpaShoutOut(saved.shoutOut) : '',
       visible: typeof saved.visible === 'boolean' ? saved.visible : true,
       isExtra: true,
@@ -140,8 +173,7 @@ export function normalizeTradingCardsState(raw: unknown): TradingCardsRosterStat
   }
 
   return {
-    version: 1,
-    orangeLabelMode,
+    version: 2,
     requireFamilyPinForFaces,
     imageChunkCount,
     updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : undefined,
@@ -149,33 +181,35 @@ export function normalizeTradingCardsState(raw: unknown): TradingCardsRosterStat
   };
 }
 
-export function loadCachedTradingCardsRoster(): TradingCardsRosterState {
-  const raw = safeGetStorage(LOCAL_ROSTER_KEY, '');
-  if (!raw) return DEFAULT_TRADING_CARDS_STATE;
+export function loadCachedTradingCardsRoster(team: ScheduleTeam = 'boys'): TradingCardsRosterState {
+  const { localRosterKey } = getKeysForTeam(team);
+  const raw = safeGetStorage(localRosterKey, '');
+  if (!raw) {
+    return team === 'girls' ? DEFAULT_GIRLS_TRADING_CARDS_STATE : DEFAULT_TRADING_CARDS_STATE;
+  }
   try {
-    return normalizeTradingCardsState(JSON.parse(raw));
+    return normalizeTradingCardsState(JSON.parse(raw), team);
   } catch {
-    return DEFAULT_TRADING_CARDS_STATE;
+    return team === 'girls' ? DEFAULT_GIRLS_TRADING_CARDS_STATE : DEFAULT_TRADING_CARDS_STATE;
   }
 }
 
 function serializeRosterForStorage(state: TradingCardsRosterState): string {
-  // Strip bundledDataUrl / assetPath when persisting metadata so SiteState stays tiny (~4 KB)
   const compact = {
-    version: state.version,
-    orangeLabelMode: state.orangeLabelMode,
+    version: 2,
     requireFamilyPinForFaces: state.requireFamilyPinForFaces,
     imageChunkCount: state.imageChunkCount,
     updatedAt: state.updatedAt,
     cards: state.cards.map((c) => ({
       cardNumber: c.cardNumber,
       cardCode: c.cardCode,
-      squad: c.squad,
-      squadCode: c.squadCode,
+      team: c.team,
+      tier: c.tier,
+      role: c.role,
+      jerseyNumber: sanitizeJerseyNumber(c.jerseyNumber),
       filename: c.filename,
-      displayName: formatFerpaSafeDisplayName(c.displayName),
+      displayName: sanitizeCardDisplayName(c.displayName),
       grade: c.grade,
-      unitRole: c.unitRole,
       shoutOut: sanitizeFerpaShoutOut(c.shoutOut),
       visible: c.visible,
       ...(c.isExtra ? { isExtra: true } : {}),
@@ -184,12 +218,17 @@ function serializeRosterForStorage(state: TradingCardsRosterState): string {
   return JSON.stringify(compact);
 }
 
-export function saveCachedTradingCardsRoster(state: TradingCardsRosterState): void {
-  safeSetStorage(LOCAL_ROSTER_KEY, serializeRosterForStorage(state));
+export function saveCachedTradingCardsRoster(
+  state: TradingCardsRosterState,
+  team: ScheduleTeam = 'boys'
+): void {
+  const { localRosterKey } = getKeysForTeam(team);
+  safeSetStorage(localRosterKey, serializeRosterForStorage(state));
 }
 
-export function loadCachedTradingCardImages(): TradingCardImageMap {
-  const raw = safeGetStorage(LOCAL_IMGS_KEY, '');
+export function loadCachedTradingCardImages(team: ScheduleTeam = 'boys'): TradingCardImageMap {
+  const { localImgsKey } = getKeysForTeam(team);
+  const raw = safeGetStorage(localImgsKey, '');
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw);
@@ -206,14 +245,17 @@ export function loadCachedTradingCardImages(): TradingCardImageMap {
   }
 }
 
-export function saveCachedTradingCardImages(images: TradingCardImageMap): void {
-  safeSetStorage(LOCAL_IMGS_KEY, JSON.stringify(images));
+export function saveCachedTradingCardImages(
+  images: TradingCardImageMap,
+  team: ScheduleTeam = 'boys'
+): void {
+  const { localImgsKey } = getKeysForTeam(team);
+  safeSetStorage(localImgsKey, JSON.stringify(images));
 }
 
 /**
  * Compresses an uploaded trading card PNG/JPG client-side via <canvas> to fit
- * cleanly inside 600x840 (5:7) with zero cropping. Prefers WebP 0.82 and
- * automatically falls back to JPEG 0.84 if the browser cannot encode WebP.
+ * cleanly inside 600x840 (5:7) with zero cropping.
  */
 export function compressTradingCardImage(file: File): Promise<CompressedCardImage> {
   return new Promise((resolve, reject) => {
@@ -267,70 +309,6 @@ export function compressTradingCardImage(file: File): Promise<CompressedCardImag
   });
 }
 
-/**
- * Crops a single 5:7 portrait from one of the raw outdoor squad group photos
- * (e.g. 05EBB08D...jpg, 6A7A9E0C...jpg, 49F5BBA8...jpg, 133271F3...jpg)
- * using normalized (cx, cy, width) coordinates and compresses to 600x840 WebP/JPEG.
- */
-export function cropRawGroupPhotoForSlot(
-  file: File,
-  crop: RawGroupFallbackCrop
-): Promise<CompressedCardImage> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read group photo file.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Invalid or unsupported group photo file.'));
-      img.onload = () => {
-        const cropW = Math.max(80, Math.min(img.width, img.width * crop.width));
-        const cropH = Math.min(img.height, cropW * (7 / 5));
-        const sx = Math.max(0, Math.min(img.width - cropW, img.width * crop.cx - cropW / 2));
-        const sy = Math.max(0, Math.min(img.height - cropH, img.height * crop.cy - cropH / 2));
-
-        const outW = 600;
-        const outH = 840;
-        const canvas = document.createElement('canvas');
-        canvas.width = outW;
-        canvas.height = outH;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas context unavailable.'));
-          return;
-        }
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, outW, outH);
-
-        let dataUrl = '';
-        let mimeType = 'image/webp';
-        try {
-          const webpAttempt = canvas.toDataURL('image/webp', 0.8);
-          if (webpAttempt.startsWith('data:image/webp')) {
-            dataUrl = webpAttempt;
-            mimeType = 'image/webp';
-          }
-        } catch {
-          // Fall through to JPEG
-        }
-        if (!dataUrl) {
-          dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-          mimeType = 'image/jpeg';
-        }
-
-        const approxKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
-        resolve({ dataUrl, width: outW, height: outH, approxKb, mimeType });
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-/**
- * Packs a TradingCardImageMap into JSON-string chunks strictly under 44,000 chars
- * so every chunk fits safely inside a single Google Sheet SiteState cell (<50k limit).
- */
 export function chunkTradingCardImages(images: TradingCardImageMap): string[] {
   const entries = Object.entries(images)
     .filter(([, val]) => typeof val === 'string' && val.startsWith('data:image/'))
@@ -370,10 +348,13 @@ function parseMaybeJson(val: unknown): unknown {
   return val;
 }
 
-function extractImageMapFromRecords(records: Record<string, unknown>): TradingCardImageMap {
+function extractImageMapFromRecords(
+  records: Record<string, unknown>,
+  prefix: string
+): TradingCardImageMap {
   const result: TradingCardImageMap = {};
   for (const [k, v] of Object.entries(records)) {
-    if (!k.startsWith(TRADING_CARDS_IMG_CHUNK_PREFIX)) continue;
+    if (!k.startsWith(prefix)) continue;
     const parsed = parseMaybeJson(v);
     if (parsed && typeof parsed === 'object') {
       for (const [cardCode, dataUrl] of Object.entries(parsed as Record<string, unknown>)) {
@@ -386,32 +367,28 @@ function extractImageMapFromRecords(records: Record<string, unknown>): TradingCa
   return result;
 }
 
-/**
- * Fetches tradingCardsRoster_v1 and chunked tradingCardsImgs_part* from Apps Script SiteState.
- * Gracefully falls back to localStorage / default 26-slot roster if offline or backend action is not yet added.
- */
-export async function fetchTradingCardsFromCloud(): Promise<{
+export async function fetchTradingCardsFromCloud(team: ScheduleTeam = 'boys'): Promise<{
   roster: TradingCardsRosterState;
   images: TradingCardImageMap;
   syncedFromCloud: boolean;
 }> {
-  const cachedRoster = loadCachedTradingCardsRoster();
-  const cachedImages = loadCachedTradingCardImages();
+  const { cloudRosterKey, cloudImgPrefix } = getKeysForTeam(team);
+  const cachedRoster = loadCachedTradingCardsRoster(team);
+  const cachedImages = loadCachedTradingCardImages(team);
   const url = getAppsScriptUrl();
 
   try {
     const sep = url.includes('?') ? '&' : '?';
-    // Request roster + up to 40 possible chunk keys (or backend can return all matching prefix)
     const baseKeys = [
-      TRADING_CARDS_ROSTER_KEY,
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}1`,
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}2`,
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}3`,
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}4`,
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}5`,
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}6`,
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}7`,
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}8`,
+      cloudRosterKey,
+      `${cloudImgPrefix}1`,
+      `${cloudImgPrefix}2`,
+      `${cloudImgPrefix}3`,
+      `${cloudImgPrefix}4`,
+      `${cloudImgPrefix}5`,
+      `${cloudImgPrefix}6`,
+      `${cloudImgPrefix}7`,
+      `${cloudImgPrefix}8`,
     ];
 
     const res = await fetch(
@@ -433,21 +410,26 @@ export async function fetchTradingCardsFromCloud(): Promise<{
       (data.state && typeof data.state === 'object' ? data.state : null) ??
       data;
 
-    const rawRoster = parseMaybeJson(container[TRADING_CARDS_ROSTER_KEY]);
+    const rawRoster = parseMaybeJson(container[cloudRosterKey]);
+    const images: TradingCardImageMap = extractImageMapFromRecords(container, cloudImgPrefix);
+
     if (!rawRoster || typeof rawRoster !== 'object') {
-      // Backend might not have tradingCardsRoster_v1 yet; keep local cache without wiping it
-      return { roster: cachedRoster, images: cachedImages, syncedFromCloud: false };
+      if (Object.keys(images).length > 0) {
+        saveCachedTradingCardImages(images, team);
+      }
+      return {
+        roster: cachedRoster,
+        images: Object.keys(images).length > 0 ? images : cachedImages,
+        syncedFromCloud: false,
+      };
     }
 
-    const roster = normalizeTradingCardsState(rawRoster);
-    const images: TradingCardImageMap = extractImageMapFromRecords(container);
-
-    // If roster indicates more chunks than we fetched in the initial request, fetch the remaining chunks
+    const roster = normalizeTradingCardsState(rawRoster, team);
     const totalChunks = roster.imageChunkCount ?? 0;
     if (totalChunks > 8) {
       const extraKeys: string[] = [];
       for (let i = 9; i <= Math.min(totalChunks, 40); i += 1) {
-        extraKeys.push(`${TRADING_CARDS_IMG_CHUNK_PREFIX}${i}`);
+        extraKeys.push(`${cloudImgPrefix}${i}`);
       }
       if (extraKeys.length > 0) {
         const extraRes = await fetch(
@@ -461,14 +443,14 @@ export async function fetchTradingCardsFromCloud(): Promise<{
             (extraData.values as Record<string, unknown> | undefined) ??
             (extraData.state as Record<string, unknown> | undefined) ??
             extraData;
-          Object.assign(images, extractImageMapFromRecords(extraContainer));
+          Object.assign(images, extractImageMapFromRecords(extraContainer, cloudImgPrefix));
         }
       }
     }
 
-    saveCachedTradingCardsRoster(roster);
+    saveCachedTradingCardsRoster(roster, team);
     if (Object.keys(images).length > 0) {
-      saveCachedTradingCardImages(images);
+      saveCachedTradingCardImages(images, team);
     }
 
     return {
@@ -484,7 +466,8 @@ export async function fetchTradingCardsFromCloud(): Promise<{
 async function postSiteStateKey(
   coachPin: string,
   key: string,
-  value: string
+  value: string,
+  team: ScheduleTeam
 ): Promise<{ ok: boolean; error?: string; syncedToCloud: boolean }> {
   const url = getAppsScriptUrl();
   try {
@@ -496,6 +479,7 @@ async function postSiteStateKey(
       },
       body: JSON.stringify({
         action: 'set_site_state',
+        team,
         pin: coachPin,
         coachPin,
         key,
@@ -528,15 +512,11 @@ async function postSiteStateKey(
   }
 }
 
-/**
- * Saves roster metadata under `tradingCardsRoster_v1` and chunks compressed images
- * into `tradingCardsImgs_part1`..`partN` (<44,000 chars per Google Sheet cell).
- * Always mirrors immediately to localStorage so updates are never lost offline.
- */
 export async function saveTradingCardsToCloud(
   coachPin: string,
   roster: TradingCardsRosterState,
   images: TradingCardImageMap,
+  team: ScheduleTeam = 'boys',
   onProgress?: (stepText: string) => void
 ): Promise<{
   ok: boolean;
@@ -544,45 +524,46 @@ export async function saveTradingCardsToCloud(
   chunkCount: number;
   message: string;
 }> {
+  const { cloudRosterKey, cloudImgPrefix } = getKeysForTeam(team);
   const chunks = chunkTradingCardImages(images);
   const previousChunkCount = roster.imageChunkCount ?? 0;
 
   const sanitizedCards = roster.cards.map((c) => ({
     ...c,
-    displayName: formatFerpaSafeDisplayName(c.displayName),
+    displayName: sanitizeCardDisplayName(c.displayName),
+    jerseyNumber: sanitizeJerseyNumber(c.jerseyNumber),
     shoutOut: sanitizeFerpaShoutOut(c.shoutOut),
   }));
 
   const nextRoster: TradingCardsRosterState = {
     ...roster,
+    version: 2,
     cards: sanitizedCards,
     imageChunkCount: chunks.length,
     updatedAt: new Date().toISOString(),
   };
 
-  // Mirror immediately to localStorage
-  saveCachedTradingCardsRoster(nextRoster);
-  saveCachedTradingCardImages(images);
+  saveCachedTradingCardsRoster(nextRoster, team);
+  saveCachedTradingCardImages(images, team);
 
-  // Save compact FERPA-safe metadata first
   const totalSlots = nextRoster.cards.length;
   onProgress?.(`Syncing ${totalSlots}-card roster metadata...`);
   const metaRes = await postSiteStateKey(
     coachPin.trim(),
-    TRADING_CARDS_ROSTER_KEY,
-    serializeRosterForStorage(nextRoster)
+    cloudRosterKey,
+    serializeRosterForStorage(nextRoster),
+    team
   );
 
   if (!metaRes.ok) {
     if (metaRes.syncedToCloud) {
-      // Apps Script reachable, check if rejected due to PIN or unsupported action
       return {
         ok: false,
         syncedToCloud: true,
         chunkCount: chunks.length,
         message:
           metaRes.error ||
-          'Apps Script rejected save (check Coach PIN or set_site_state handler). Saved locally on this device.',
+          'Apps Script rejected save (check Coach PIN). Saved locally on this device.',
       };
     }
     return {
@@ -593,14 +574,14 @@ export async function saveTradingCardsToCloud(
     };
   }
 
-  // Save each compressed image chunk (<44k chars/cell)
   let cloudChunksSynced = 0;
   for (let i = 0; i < chunks.length; i += 1) {
     onProgress?.(`Syncing card portraits (${i + 1} of ${chunks.length})...`);
     const chunkRes = await postSiteStateKey(
       coachPin.trim(),
-      `${TRADING_CARDS_IMG_CHUNK_PREFIX}${i + 1}`,
-      chunks[i]
+      `${cloudImgPrefix}${i + 1}`,
+      chunks[i],
+      team
     );
     if (!chunkRes.ok) {
       return {
@@ -613,10 +594,9 @@ export async function saveTradingCardsToCloud(
     cloudChunksSynced += 1;
   }
 
-  // Clear any leftover trailing chunk cells if image count shrank
   if (previousChunkCount > chunks.length) {
     for (let i = chunks.length + 1; i <= previousChunkCount; i += 1) {
-      await postSiteStateKey(coachPin.trim(), `${TRADING_CARDS_IMG_CHUNK_PREFIX}${i}`, '{}');
+      await postSiteStateKey(coachPin.trim(), `${cloudImgPrefix}${i}`, '{}', team);
     }
   }
 

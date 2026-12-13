@@ -676,7 +676,7 @@ export const PhotoBookStudio: React.FC<PhotoBookStudioProps> = ({
                 required
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
-                placeholder="e.g., 5-Out spacing scrimmage — Blue vs. Red Squad"
+                placeholder="e.g., Motion offense spacing drill at Monte Vista Gym"
                 className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900"
               />
             </label>

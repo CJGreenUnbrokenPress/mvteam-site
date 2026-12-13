@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
   ClipboardList,
+  Dumbbell,
   HeartHandshake,
   Languages,
   Printer,
@@ -17,6 +18,7 @@ import {
   ScheduleTeam,
   SHELL_COPY,
 } from './data/programData';
+import { PlayerRoleKey, TradingCardSlot } from './data/tradingCardsData';
 import {
   getPhoenixNow,
   safeGetStorage,
@@ -33,6 +35,11 @@ import { ParentsFamiliesTab } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
 import { CoachToolkitTab } from './components/CoachToolkitTab';
 import { PlayerCardsTab } from './components/PlayerCardsTab';
+import { PlayerToolsPrintContext, PlayerToolsTab } from './components/PlayerToolsTab';
+import {
+  createEmptyParentIntakeData,
+  ParentIntakePrintPayload,
+} from './components/ParentIntakeForm';
 import { PrintSheets } from './components/PrintSheets';
 import { TeamSplashScreen } from './components/TeamSplashScreen';
 
@@ -66,8 +73,9 @@ const BasketballCardIcon: React.FC<{ className?: string; 'aria-hidden'?: boolean
 const AUDIENCE_TABS: NavTabDef[] = [
   { id: 'today', icon: CalendarDays },
   { id: 'cards', icon: BasketballCardIcon },
-  { id: 'parents', icon: HeartHandshake },
+  { id: 'tools', icon: Dumbbell },
   { id: 'players', icon: Users },
+  { id: 'parents', icon: HeartHandshake },
   { id: 'coach', icon: ClipboardList },
 ];
 
@@ -91,6 +99,7 @@ function readInitialRouteParams(): InitialRouteParams {
     if (
       rawTab === 'coach' ||
       rawTab === 'cards' ||
+      rawTab === 'tools' ||
       rawTab === 'parents' ||
       rawTab === 'players' ||
       rawTab === 'today'
@@ -98,8 +107,9 @@ function readInitialRouteParams(): InitialRouteParams {
       initialTab = rawTab;
     }
 
-    // If ?tab=coach or ?tab=cards is passed directly (with or without ?team=), jump straight into the hub
-    const showSplash = !hasValidTeam && rawTab !== 'coach' && rawTab !== 'cards';
+    // If ?tab=coach, ?tab=cards, or ?tab=tools is passed directly, jump straight into the hub
+    const showSplash =
+      !hasValidTeam && rawTab !== 'coach' && rawTab !== 'cards' && rawTab !== 'tools';
     const autoScrollToPin = rawTab === 'coach';
 
     return {
@@ -122,7 +132,7 @@ function syncUrlTeamParam(team: ScheduleTeam, tab?: AudienceTabId) {
   try {
     const url = new URL(window.location.href);
     url.searchParams.set('team', team);
-    if (tab === 'coach' || tab === 'cards') {
+    if (tab === 'coach' || tab === 'cards' || tab === 'tools') {
       url.searchParams.set('tab', tab);
     } else if (url.searchParams.has('tab') && tab) {
       url.searchParams.delete('tab');
@@ -147,14 +157,24 @@ export function App() {
   const [selectedWeekDate, setSelectedWeekDate] = useState<string>(() => getPhoenixNow().isoDate);
   const [publicState, setPublicState] = useState<PublicProgramState>(() => loadCachedPublicState());
 
+  // Personalized Player Tools deep-link context (from Player Cards or Playbook positions)
+  const [selectedToolsCardCode, setSelectedToolsCardCode] = useState<string | null>(null);
+  const [selectedToolsRole, setSelectedToolsRole] = useState<PlayerRoleKey | null>(null);
+
+  // Print Sheet payloads for Player Tools & Parent Intake Form
+  const [playerToolsPrint, setPlayerToolsPrint] = useState<PlayerToolsPrintContext | null>(null);
+  const [parentIntakePrint, setParentIntakePrint] = useState<ParentIntakePrintPayload | null>(null);
+  const [pendingScrollToIntake, setPendingScrollToIntake] = useState<boolean>(false);
+
   const rootRef = useRef<HTMLDivElement | null>(null);
   const hasMountedRef = useRef<boolean>(false);
 
   const desktopTabRefs = useRef<Record<AudienceTabId, HTMLButtonElement | null>>({
     today: null,
     cards: null,
-    parents: null,
+    tools: null,
     players: null,
+    parents: null,
     coach: null,
   });
 
@@ -175,13 +195,25 @@ export function App() {
     };
   }, []);
 
-  // Scroll immediately to top on EVERY tab change (except initial deep-link to Coach PIN)
+  // Scroll immediately to top on EVERY tab change (except when jumping directly to intake form)
   useEffect(() => {
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       return;
     }
     if (showSplash) return;
+
+    if (activeTab === 'parents' && pendingScrollToIntake) {
+      setPendingScrollToIntake(false);
+      window.setTimeout(() => {
+        const el = document.getElementById('parent-intake-form');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+      return;
+    }
+
     try {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     } catch {
@@ -192,7 +224,7 @@ export function App() {
     } catch {
       rootRef.current?.scrollIntoView();
     }
-  }, [activeTab, showSplash]);
+  }, [activeTab, showSplash, pendingScrollToIntake]);
 
   // Ensure print mode attribute cleans up cleanly after printing
   useEffect(() => {
@@ -243,24 +275,63 @@ export function App() {
     [activeTab]
   );
 
-  const switchTab = (next: AudienceTabId) => {
-    if (next !== 'coach') setAutoScrollToPin(false);
-    setActiveTab(next);
-    syncUrlTeamParam(activeTeam, next);
-    // Also reset scroll immediately if user clicks the already-active tab
-    if (next === activeTab) {
-      try {
-        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-      } catch {
-        window.scrollTo(0, 0);
+  const switchTab = useCallback(
+    (next: AudienceTabId) => {
+      if (next !== 'coach') setAutoScrollToPin(false);
+      setActiveTab(next);
+      syncUrlTeamParam(activeTeam, next);
+      // Also reset scroll immediately if user clicks the already-active tab
+      if (next === activeTab) {
+        try {
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        } catch {
+          window.scrollTo(0, 0);
+        }
+        try {
+          rootRef.current?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
+        } catch {
+          rootRef.current?.scrollIntoView();
+        }
       }
-      try {
-        rootRef.current?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
-      } catch {
-        rootRef.current?.scrollIntoView();
-      }
-    }
-  };
+    },
+    [activeTab, activeTeam]
+  );
+
+  const handleOpenPlayerToolsFromCard = useCallback(
+    (card: TradingCardSlot) => {
+      setSelectedToolsCardCode(card.cardCode);
+      setSelectedToolsRole(card.role);
+      setActiveTab('tools');
+      syncUrlTeamParam(activeTeam, 'tools');
+    },
+    [activeTeam]
+  );
+
+  const handleJumpToPlayerToolsByRole = useCallback(
+    (role: PlayerRoleKey) => {
+      setSelectedToolsCardCode(null);
+      setSelectedToolsRole(role);
+      setActiveTab('tools');
+      syncUrlTeamParam(activeTeam, 'tools');
+    },
+    [activeTeam]
+  );
+
+  const handleJumpToParentForm = useCallback(() => {
+    setPendingScrollToIntake(true);
+    setActiveTab('parents');
+    syncUrlTeamParam(activeTeam, 'parents');
+  }, [activeTeam]);
+
+  const handleFooterPrintBlankIntake = useCallback(() => {
+    setParentIntakePrint({
+      mode: 'blank',
+      data: createEmptyParentIntakeData(activeTeam, lang),
+    });
+    window.setTimeout(() => {
+      triggerPrintDocument('parent-intake');
+    }, 50);
+  }, [activeTeam, lang]);
 
   const handleTabKeyDown = (
     e: React.KeyboardEvent<HTMLButtonElement>,
@@ -287,7 +358,7 @@ export function App() {
   const shell = SHELL_COPY[lang];
   const isGirls = activeTeam === 'girls';
 
-  // Opening Team Selector Splash Screen (skipped automatically if ?team=boys or ?team=girls or ?tab=coach)
+  // Opening Team Selector Splash Screen (skipped automatically if ?team=boys or ?team=girls or ?tab=coach/cards/tools)
   if (showSplash) {
     return (
       <TeamSplashScreen
@@ -314,7 +385,7 @@ export function App() {
           {shell.skipToContent}
         </a>
 
-        {/* STICKY TOP BAR (Mascot Brand + Non-Truncating Boys↔Girls Pill + Desktop Tabs + EN|ES) */}
+        {/* STICKY TOP BAR (Mascot Brand + Non-Truncating Boys↔Girls Pill + Desktop 6-Tab Bar + EN|ES) */}
         <header
           className={`sticky top-0 z-40 bg-[#172554] text-white border-b-4 shadow-sm ${
             isGirls ? 'border-sky-400' : 'border-yellow-400'
@@ -383,9 +454,13 @@ export function App() {
                 </div>
               </div>
 
-              {/* Desktop 5-Tab Audience Bar (xl+ single row; md..xl uses clean 5-col bar below) */}
+              {/* Desktop 6-Tab Audience Bar (xl+ single row; md..xl uses clean 6-col bar below) */}
               <nav aria-label="Primary audience sections" className="hidden xl:block">
-                <div role="tablist" aria-label="Audience navigation" className="flex items-center gap-1">
+                <div
+                  role="tablist"
+                  aria-label="Audience navigation"
+                  className="flex items-center gap-0.5"
+                >
                   {AUDIENCE_TABS.map((tab, idx) => {
                     const Icon = tab.icon;
                     const selected = activeTab === tab.id;
@@ -404,7 +479,7 @@ export function App() {
                         tabIndex={selected ? 0 : -1}
                         onClick={() => switchTab(tab.id)}
                         onKeyDown={(e) => handleTabKeyDown(e, idx, true)}
-                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-xl text-xs xl:text-sm font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        className={`inline-flex items-center gap-1 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                           selected
                             ? isGirls
                               ? 'bg-sky-400 text-slate-950 shadow-xs'
@@ -412,7 +487,7 @@ export function App() {
                             : 'text-blue-100 hover:bg-white/15 hover:text-white'
                         }`}
                       >
-                        <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
+                        <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
                         <span>{tabCopy.label}</span>
                       </button>
                     );
@@ -455,9 +530,13 @@ export function App() {
               </div>
             </div>
 
-            {/* Tablet & compact laptop secondary row (md..xl) so 5 tabs never crowd the team/language pills */}
+            {/* Tablet & compact laptop secondary row (md..xl) so 6 tabs never crowd the team/language pills */}
             <nav aria-label="Tablet audience sections" className="hidden md:block xl:hidden pb-2.5">
-              <div role="tablist" aria-label="Audience navigation tablet" className="grid grid-cols-5 gap-1.5">
+              <div
+                role="tablist"
+                aria-label="Audience navigation tablet"
+                className="grid grid-cols-6 gap-1.5"
+              >
                 {AUDIENCE_TABS.map((tab, idx) => {
                   const Icon = tab.icon;
                   const selected = activeTab === tab.id;
@@ -473,7 +552,7 @@ export function App() {
                       tabIndex={selected ? 0 : -1}
                       onClick={() => switchTab(tab.id)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
-                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold transition-colors ${
+                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 py-2 rounded-xl text-xs font-extrabold transition-colors ${
                         selected
                           ? isGirls
                             ? 'bg-sky-400 text-slate-950 shadow-xs'
@@ -481,7 +560,7 @@ export function App() {
                           : 'bg-white/10 text-blue-100 hover:bg-white/20'
                       }`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
+                      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
                       <span className="truncate">{tabCopy.label}</span>
                     </button>
                   );
@@ -513,13 +592,20 @@ export function App() {
               />
             )}
             {activeTab === 'cards' && (
-              <PlayerCardsTab lang={lang} activeTeam={activeTeam} />
-            )}
-            {activeTab === 'parents' && (
-              <ParentsFamiliesTab
+              <PlayerCardsTab
                 lang={lang}
                 activeTeam={activeTeam}
-                onChangeLang={setLang}
+                onOpenPlayerTools={handleOpenPlayerToolsFromCard}
+              />
+            )}
+            {activeTab === 'tools' && (
+              <PlayerToolsTab
+                lang={lang}
+                activeTeam={activeTeam}
+                initialCardCode={selectedToolsCardCode}
+                initialRole={selectedToolsRole}
+                onJumpToParentForm={handleJumpToParentForm}
+                onPreparePrintTools={setPlayerToolsPrint}
               />
             )}
             {activeTab === 'players' && (
@@ -528,6 +614,15 @@ export function App() {
                 activeTeam={activeTeam}
                 selectedWeekDate={selectedWeekDate}
                 onChangeWeekDate={setSelectedWeekDate}
+                onJumpToPlayerTools={handleJumpToPlayerToolsByRole}
+              />
+            )}
+            {activeTab === 'parents' && (
+              <ParentsFamiliesTab
+                lang={lang}
+                activeTeam={activeTeam}
+                onChangeLang={setLang}
+                onPreparePrintIntake={setParentIntakePrint}
               />
             )}
             {activeTab === 'coach' && (
@@ -569,9 +664,10 @@ export function App() {
                     </>
                   ) : (
                     <>
-                      Coach {PROGRAM_INFO.headCoach} ({lang === 'es' ? 'Salón C105' : 'Room C105'}) ·{' '}
-                      {PROGRAM_INFO.coachEmail} · {lang === 'es' ? 'Texto' : 'Text'}{' '}
-                      {PROGRAM_INFO.parentText}
+                      {lang === 'es' ? 'Co-Entrenadores' : 'Co-Coaches'} {PROGRAM_INFO.headCoach} (
+                      {lang === 'es' ? 'Salón C105' : 'Room C105'} · {PROGRAM_INFO.coachEmail} ·{' '}
+                      {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}) &amp;{' '}
+                      {PROGRAM_INFO.coCoach} ({PROGRAM_INFO.coCoachEmail})
                     </>
                   )}
                 </p>
@@ -580,8 +676,16 @@ export function App() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
+                onClick={handleFooterPrintBlankIntake}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-slate-950 font-bold text-xs transition-colors"
+              >
+                <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {shell.footerPrintIntake}
+              </button>
+              <button
+                type="button"
                 onClick={() => triggerPrintDocument('eligibility')}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
               >
                 <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {shell.footerPrintEligibility}
@@ -589,7 +693,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => triggerPrintDocument('family-rules')}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
               >
                 <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {shell.footerPrintFamilyRules}
@@ -598,14 +702,14 @@ export function App() {
           </div>
         </footer>
 
-        {/* MOBILE ACCESSIBLE BOTTOM 5-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
+        {/* MOBILE ACCESSIBLE BOTTOM 6-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
         <nav
           aria-label="Mobile audience navigation"
           className={`md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 shadow-lg ${
             isGirls ? 'border-sky-400' : 'border-yellow-400'
           }`}
         >
-          <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-5">
+          <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-6">
             {AUDIENCE_TABS.map((tab, idx) => {
               const Icon = tab.icon;
               const selected = activeTab === tab.id;
@@ -629,8 +733,8 @@ export function App() {
                       : 'text-blue-100 hover:bg-white/10'
                   }`}
                 >
-                  <Icon className="w-5 h-5 shrink-0" aria-hidden={true} />
-                  <span className="truncate max-w-full">{tabCopy.short}</span>
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
+                  <span className="truncate max-w-full leading-tight">{tabCopy.short}</span>
                 </button>
               );
             })}
@@ -643,6 +747,8 @@ export function App() {
         selectedWeekDate={selectedWeekDate}
         parentLang={lang}
         activeTeam={activeTeam}
+        playerToolsPrint={playerToolsPrint}
+        parentIntakePrint={parentIntakePrint}
       />
     </>
   );

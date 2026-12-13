@@ -1,742 +1,911 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowRight,
+  BookOpen,
   Calendar,
-  ChevronDown,
-  ChevronUp,
+  CheckCircle2,
   ClipboardCheck,
+  Clock,
+  Layers,
   Printer,
-  Search,
+  Shield,
   ShieldCheck,
+  Trophy,
   Users,
 } from 'lucide-react';
 import {
-  COLOR_PLATOONS,
   COURT_BRIGADE_ROLES,
   GIRLS_MANAGER_ROLES,
   ParentLang,
   PLAYER_CSD_RULES,
   PROGRAM_INFO,
   ScheduleTeam,
+  TRADITIONAL_GAME_SYSTEMS,
+  TraditionalGameSystem,
   UNIT_POSITIONS,
 } from '../data/programData';
 import {
-  getPhoenixNow,
-  getSchoolWeekBounds,
-  triggerPrintDocument,
-} from '../utils/helpers';
+  createDefaultTradingCardSlots,
+  getRoleMeta,
+  PlayerRoleKey,
+} from '../data/tradingCardsData';
+import { getSchoolWeekBounds, triggerPrintDocument } from '../utils/helpers';
+import { OfficialRosterPosters } from './OfficialRosterPosters';
 
 interface PlayersBrigadeTabProps {
   lang: ParentLang;
   activeTeam: ScheduleTeam;
   selectedWeekDate: string;
   onChangeWeekDate: (isoDate: string) => void;
+  onJumpToPlayerTools?: (role: PlayerRoleKey) => void;
 }
 
-function addDaysIso(iso: string, days: number): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() + days);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
-    dt.getDate()
-  ).padStart(2, '0')}`;
-}
+type CourtMode = 'rotations' | 'reserves' | 'defense';
+type DefenseScheme = 'man' | 'zone23';
+
+const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ id }) => {
+  return (
+    <svg
+      viewBox="0 0 220 120"
+      className="w-full h-28 rounded-xl bg-slate-950 border border-slate-800"
+      aria-hidden="true"
+    >
+      {/* Half-court outline */}
+      <rect x="8" y="8" width="204" height="104" rx="6" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
+      <rect x="82" y="8" width="56" height="44" fill="#172554" fillOpacity="0.6" stroke="#475569" strokeWidth="1.2" />
+      <circle cx="110" cy="18" r="5" fill="none" stroke="#f59e0b" strokeWidth="1.8" />
+      <path d="M 32 8 A 78 72 0 0 0 188 8" fill="none" stroke="#475569" strokeWidth="1.2" strokeDasharray="3 3" />
+
+      {id === 'motion' && (
+        <>
+          {/* Pass PG -> SG + Basket Cut + Away Screen */}
+          <line x1="110" y1="92" x2="54" y2="66" stroke="#f59e0b" strokeWidth="1.8" strokeDasharray="4 3" />
+          <path d="M 110 88 Q 108 54 114 34" fill="none" stroke="#38bdf8" strokeWidth="2" />
+          <line x1="146" y1="42" x2="162" y2="62" stroke="#10b981" strokeWidth="2.5" />
+          <circle cx="110" cy="94" r="8" fill="#D97706" />
+          <text x="110" y="97" textAnchor="middle" fill="#0f172a" fontSize="8" fontWeight="900">1</text>
+          <circle cx="50" cy="64" r="8" fill="#2563EB" />
+          <text x="50" y="67" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">2</text>
+          <circle cx="170" cy="64" r="8" fill="#059669" />
+          <text x="170" y="67" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">3</text>
+          <circle cx="56" cy="28" r="8" fill="#EA580C" />
+          <text x="56" y="31" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">4</text>
+          <circle cx="152" cy="34" r="8" fill="#DC2626" />
+          <text x="152" y="37" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">5</text>
+        </>
+      )}
+
+      {id === 'press-break' && (
+        <>
+          {/* 2-1-2 Press Break middle flash */}
+          <line x1="110" y1="16" x2="74" y2="48" stroke="#f59e0b" strokeWidth="1.8" strokeDasharray="4 3" />
+          <line x1="74" y1="48" x2="110" y2="66" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" />
+          <line x1="110" y1="66" x2="152" y2="96" stroke="#10b981" strokeWidth="2" />
+          <circle cx="110" cy="18" r="8" fill="#DC2626" />
+          <text x="110" y="21" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">5</text>
+          <circle cx="72" cy="48" r="8" fill="#D97706" />
+          <text x="72" y="51" textAnchor="middle" fill="#0f172a" fontSize="8" fontWeight="900">1</text>
+          <circle cx="148" cy="48" r="8" fill="#2563EB" />
+          <text x="148" y="51" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">2</text>
+          <circle cx="110" cy="68" r="8" fill="#059669" />
+          <text x="110" y="71" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">3</text>
+          <circle cx="152" cy="96" r="8" fill="#EA580C" />
+          <text x="152" y="99" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">4</text>
+        </>
+      )}
+
+      {id === 'blob' && (
+        <>
+          {/* BLOB Box Set */}
+          <line x1="84" y1="30" x2="134" y2="30" stroke="#f59e0b" strokeWidth="2" />
+          <path d="M 136 52 Q 160 36 178 24" fill="none" stroke="#38bdf8" strokeWidth="1.8" />
+          <line x1="84" y1="52" x2="110" y2="88" stroke="#10b981" strokeWidth="1.8" strokeDasharray="3 3" />
+          <circle cx="156" cy="12" r="7.5" fill="#059669" />
+          <text x="156" y="15" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">3</text>
+          <circle cx="84" cy="30" r="8" fill="#EA580C" />
+          <text x="84" y="33" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">4</text>
+          <circle cx="136" cy="30" r="8" fill="#DC2626" />
+          <text x="136" y="33" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">5</text>
+          <circle cx="84" cy="54" r="8" fill="#D97706" />
+          <text x="84" y="57" textAnchor="middle" fill="#0f172a" fontSize="8" fontWeight="900">1</text>
+          <circle cx="136" cy="54" r="8" fill="#2563EB" />
+          <text x="136" y="57" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">2</text>
+        </>
+      )}
+
+      {id === 'transition' && (
+        <>
+          {/* Protect the Paint + Stop Ball */}
+          <rect x="82" y="12" width="56" height="36" rx="4" fill="#ef4444" fillOpacity="0.22" stroke="#ef4444" strokeWidth="1.5" strokeDasharray="3 2" />
+          <line x1="110" y1="92" x2="110" y2="62" stroke="#f59e0b" strokeWidth="2" />
+          <line x1="56" y1="78" x2="92" y2="42" stroke="#38bdf8" strokeWidth="1.8" strokeDasharray="3 2" />
+          <line x1="164" y1="78" x2="128" y2="42" stroke="#38bdf8" strokeWidth="1.8" strokeDasharray="3 2" />
+          <circle cx="110" cy="30" r="8" fill="#DC2626" />
+          <text x="110" y="33" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">5</text>
+          <circle cx="110" cy="64" r="8" fill="#D97706" />
+          <text x="110" y="67" textAnchor="middle" fill="#0f172a" fontSize="8" fontWeight="900">1</text>
+          <circle cx="86" cy="44" r="8" fill="#EA580C" />
+          <text x="86" y="47" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">4</text>
+          <circle cx="134" cy="44" r="8" fill="#059669" />
+          <text x="134" y="47" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">3</text>
+          <circle cx="58" cy="76" r="8" fill="#2563EB" />
+          <text x="58" y="79" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">2</text>
+        </>
+      )}
+    </svg>
+  );
+};
 
 export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
   lang,
   activeTeam,
   selectedWeekDate,
   onChangeWeekDate,
+  onJumpToPlayerTools,
 }) => {
+  const isEs = lang === 'es';
   const isGirls = activeTeam === 'girls';
-  const [activePosIdx, setActivePosIdx] = useState<number>(0);
-  const [activeSquadIdx, setActiveSquadIdx] = useState<number>(2); // default Blue
-  const [brigadeQuery, setBrigadeQuery] = useState<string>('');
-  const [brigadeFilter, setBrigadeFilter] = useState<'all' | 'ops' | 'court' | 'analytics'>('all');
-  const [expandedRole, setExpandedRole] = useState<number | null>(1);
 
-  const weekBounds = useMemo(
-    () => getSchoolWeekBounds(selectedWeekDate),
-    [selectedWeekDate]
+  const [courtMode, setCourtMode] = useState<CourtMode>('rotations');
+  const [defenseScheme, setDefenseScheme] = useState<DefenseScheme>('man');
+  const [selectedPosIdx, setSelectedPosIdx] = useState<number>(0);
+
+  const selectedPos = UNIT_POSITIONS[selectedPosIdx];
+  const selectedRoleMeta = getRoleMeta(selectedPos.roleKey);
+  const weekBounds = getSchoolWeekBounds(selectedWeekDate);
+  const weekRangeLabel = isEs ? weekBounds.rangeEs : weekBounds.rangeEn;
+
+  const boysCards = useMemo(() => createDefaultTradingCardSlots(), []);
+
+  const playersByRoleAndTier = useMemo(() => {
+    const map: Record<string, { roster: string[]; reserve: string[] }> = {
+      PG: { roster: [], reserve: [] },
+      SG: { roster: [], reserve: [] },
+      SF: { roster: [], reserve: [] },
+      PF: { roster: [], reserve: [] },
+      C: { roster: [], reserve: [] },
+    };
+    for (const c of boysCards) {
+      if (c.role === 'OPS') continue;
+      if (c.tier === 'roster') map[c.role].roster.push(`${c.displayName} (${c.grade})`);
+      if (c.tier === 'reserve') map[c.role].reserve.push(`${c.displayName} (${c.grade})`);
+    }
+    return map;
+  }, [boysCards]);
+
+  const opsNames = useMemo(
+    () => boysCards.filter((c) => c.tier === 'ops').map((c) => c.displayName),
+    [boysCards]
   );
 
-  const activePosition = UNIT_POSITIONS[activePosIdx];
-  const activeSquad = COLOR_PLATOONS[activeSquadIdx];
-
-  const filteredBrigade = useMemo(() => {
-    const q = brigadeQuery.trim().toLowerCase();
-    return COURT_BRIGADE_ROLES.filter((role) => {
-      if (brigadeFilter !== 'all' && role.category !== brigadeFilter) return false;
-      if (!q) return true;
-      return (
-        role.title.toLowerCase().includes(q) ||
-        role.leadDuty.toLowerCase().includes(q) ||
-        role.crossoverDuty.toLowerCase().includes(q)
-      );
-    });
-  }, [brigadeQuery, brigadeFilter]);
+  // 2-3 Zone court coordinates vs standard 5-position spacing
+  const getCourtCoords = (pos: (typeof UNIT_POSITIONS)[number]) => {
+    if (courtMode === 'defense' && defenseScheme === 'zone23') {
+      switch (pos.roleKey) {
+        case 'PG':
+          return { x: 112, y: 146 };
+        case 'SG':
+          return { x: 208, y: 146 };
+        case 'SF':
+          return { x: 64, y: 68 };
+        case 'PF':
+          return { x: 256, y: 68 };
+        case 'C':
+          return { x: 160, y: 54 };
+      }
+    }
+    return { x: pos.courtX, y: pos.courtY };
+  };
 
   return (
     <div className="space-y-6">
-      {/* 1. TEAM-SCOPED INTRO: BOYS 5-COLOR PLATOON SYSTEM OR GIRLS PLAYER STANDARDS */}
-      {!isGirls ? (
-        <section className="rounded-2xl bg-white border-2 border-[#1e3a8a] p-5 sm:p-6 shadow-sm space-y-5">
+      {/* HERO HEADER */}
+      <section
+        className={`rounded-2xl text-white p-5 sm:p-6 shadow-sm border-2 ${
+          isGirls
+            ? 'bg-gradient-to-br from-[#0c4a6e] via-[#123763] to-[#172554] border-sky-400'
+            : 'bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400'
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#1e3a8a]">
-              {lang === 'es'
-                ? 'Sistema de Juego Blue Devils · Sin Jugadas Memorizadas'
-                : 'Blue Devils Playing System · Zero Scripted Plays'}
+            <p
+              className={`text-xs font-extrabold uppercase tracking-wider ${
+                isGirls ? 'text-sky-300' : 'text-yellow-300'
+              }`}
+            >
+              {isGirls
+                ? isEs
+                  ? 'Básquetbol Femenil Blue Devils · Grados 6–8'
+                  : 'Blue Devils Girls Basketball · Grades 6–8'
+                : isEs
+                  ? 'Básquetbol Tradicional de 5 Posiciones · Grados 6–8'
+                  : 'Traditional 5-Position Basketball · Grades 6–8'}
             </p>
-            <h1 className="font-athletic text-2xl sm:text-3xl font-black text-[#172554] mt-1">
-              {lang === 'es'
-                ? 'Sistema de 5 Escuadras de Colores y Posiciones #1–#5'
-                : '5-Color Platoon System & Unit Positions'}
+            <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-1">
+              {isGirls
+                ? isEs
+                  ? 'Libro de Jugadas Femenil, Reglas CSD y Elegibilidad'
+                  : 'Girls Playbook, Game Systems & Weekly Eligibility'
+                : isEs
+                  ? 'Libro de Jugadas, Operaciones y Elegibilidad'
+                  : 'Traditional Playbook, Ops Crew & Weekly Eligibility'}
             </h1>
-            <p className="text-base text-slate-700 mt-1">
-              {lang === 'es' ? (
-                <>
-                  Cada jugador compite en una Escuadra de Color de 5 jugadores en{' '}
-                  <strong>turnos intensos de 2 minutos al 100%</strong>. Sin jugadas lentas memorizadas — juega rápido, lee los espacios, comparte el balón y corre de regreso a la defensa.
-                </>
-              ) : (
-                <>
-                  Every player competes in a 5-man Color Squad running relentless{' '}
-                  <strong>2-minute all-out shifts</strong>. No slow memorized plays — play fast, read space, share the ball, and sprint back on defense.
-                </>
-              )}
+            <p className="text-xs sm:text-sm text-blue-100 mt-1 max-w-2xl">
+              {isEs
+                ? 'Alineación de 5 posiciones, sistemas ofensivos y defensivos de secundaria, rastreador rápido de reglas CSD y hoja semanal del Salón C105.'
+                : '5-position court alignment, middle school offensive & defensive systems, CSD game-day quick-tracker, and Room C105 eligibility.'}
+            </p>
+          </div>
+          {onJumpToPlayerTools && (
+            <button
+              type="button"
+              onClick={() => onJumpToPlayerTools(selectedPos.roleKey)}
+              className={`shrink-0 inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-xl font-extrabold text-sm shadow-xs transition-colors ${
+                isGirls
+                  ? 'bg-sky-400 hover:bg-sky-300 text-slate-950'
+                  : 'bg-yellow-400 hover:bg-yellow-300 text-slate-950'
+              }`}
+            >
+              <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {isEs ? 'Abrir Herramientas del Jugador' : 'Open Player Tools'}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 1. INTERACTIVE 5-POSITION COURT ALIGNMENT & DEPTH CHART VIEWER */}
+      <section
+        aria-label={isEs ? 'Diagrama de 5 Posiciones y Rotación' : '5-Position Court Alignment and Depth Chart'}
+        className="rounded-2xl bg-white border-2 border-slate-200 p-5 sm:p-6 shadow-xs space-y-5"
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554] flex items-center gap-2">
+              <Layers className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
+              {isEs
+                ? 'Alineación de 5 Posiciones y Tabla de Profundidad'
+                : '5-Position Court Alignment & Depth Chart'}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              {isEs
+                ? 'Toca cualquier posición (1–5) en la cancha para ver responsabilidades y jugadores asignados.'
+                : 'Tap any position (1–5) on the court to inspect responsibilities and depth-chart players.'}
             </p>
           </div>
 
-          {/* Official 5 Shirt Colors (clickable to preview squad jersey color on court diagram) */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-            {COLOR_PLATOONS.map((squad, idx) => (
+          {/* 3 Mode Tabs */}
+          <div className="flex flex-wrap gap-1.5" role="tablist">
+            {(
+              [
+                {
+                  id: 'rotations' as const,
+                  labelEn: 'Starting / Unit Rotations',
+                  labelEs: 'Rotación del Plantel',
+                },
+                {
+                  id: 'reserves' as const,
+                  labelEn: 'Active Reserves Call-Up',
+                  labelEs: 'Reservas Activas',
+                },
+                {
+                  id: 'defense' as const,
+                  labelEn: 'Man-to-Man / 2-3 Zone',
+                  labelEs: 'Defensa Personal / Zona 2-3',
+                },
+              ]
+            ).map((m) => (
               <button
-                key={squad.id}
+                key={m.id}
                 type="button"
-                aria-pressed={idx === activeSquadIdx}
-                onClick={() => setActiveSquadIdx(idx)}
-                className={`${squad.cssClass} text-left rounded-xl p-3.5 shadow-xs border border-black/10 flex flex-col justify-between min-h-[88px] transition-transform ${
-                  idx === activeSquadIdx
-                    ? 'ring-2 ring-offset-2 ring-[#172554] scale-[1.01]'
-                    : 'opacity-90 hover:opacity-100'
+                role="tab"
+                aria-selected={courtMode === m.id}
+                onClick={() => setCourtMode(m.id)}
+                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
+                  courtMode === m.id
+                    ? 'bg-[#172554] text-amber-300 border-[#172554]'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-300'
                 }`}
               >
-                <span className="font-athletic text-lg font-black leading-tight">
-                  {lang === 'es' ? squad.nameEs : squad.name}
-                </span>
-                <span className="text-xs font-semibold opacity-90 mt-1">
-                  {lang === 'es' ? 'Turno 2 Min · 5 Jugadores' : '2-Min 5-Man Shift'}
-                </span>
+                {isEs ? m.labelEs : m.labelEn}
               </button>
             ))}
           </div>
-
-          {/* Interactive #1-#5 Half-Court Spacer Diagram + Selector (100% Bilingual EN/ES) */}
-          <div className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-athletic text-lg font-black text-[#172554]">
-                {lang === 'es'
-                  ? 'Conoce Tu Posición (#1–#5) en Cualquier Unidad de 5'
-                  : 'Know Your Spot (#1–#5) Inside Any 5-Man Unit'}
-              </h2>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                {lang === 'es'
-                  ? 'Toca una posición en la cancha o los botones de abajo'
-                  : 'Tap a spot on the court or buttons below'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-              {/* Inline SVG 5-Out Half-Court Spacer Diagram */}
-              <div className="md:col-span-5">
-                <svg
-                  viewBox="0 0 320 205"
-                  role="img"
-                  aria-label={
-                    lang === 'es'
-                      ? 'Diagrama interactivo de media cancha 5-Out para las posiciones 1 a 5'
-                      : 'Interactive 5-Out half-court spacing diagram for positions 1 through 5'
-                  }
-                  className="w-full h-auto rounded-xl border-2 border-[#172554] bg-[#fef3c7]"
-                >
-                  {/* Court lines */}
-                  <rect x="6" y="6" width="308" height="193" fill="#fef3c7" stroke="#172554" strokeWidth="2.5" />
-                  {/* Paint / Key */}
-                  <rect x="112" y="6" width="96" height="92" fill="#dbeafe" stroke="#172554" strokeWidth="2" />
-                  {/* Free-throw circle */}
-                  <circle cx="160" cy="98" r="28" fill="none" stroke="#172554" strokeWidth="2" strokeDasharray="4 4" />
-                  {/* 3-Point Arc */}
-                  <path
-                    d="M 28 6 L 28 68 A 132 118 0 0 0 292 68 L 292 6"
-                    fill="none"
-                    stroke="#172554"
-                    strokeWidth="2.2"
-                  />
-                  {/* Backboard & Rim */}
-                  <line x1="138" y1="18" x2="182" y2="18" stroke="#172554" strokeWidth="3.5" />
-                  <circle cx="160" cy="28" r="7" fill="none" stroke="#d97706" strokeWidth="3" />
-
-                  {/* Spacing connectors */}
-                  <polyline
-                    points="46,46 54,118 160,168 266,118 274,46"
-                    fill="none"
-                    stroke="#1e3a8a"
-                    strokeWidth="1.5"
-                    strokeDasharray="5 5"
-                    opacity="0.55"
-                  />
-
-                  {/* Clickable #1–#5 Player Nodes */}
-                  {UNIT_POSITIONS.map((pos, idx) => {
-                    const selected = idx === activePosIdx;
-                    const fillColor = selected ? activeSquad.hex : '#ffffff';
-                    const textColor = selected
-                      ? activeSquad.id === 'yellow'
-                        ? '#0f172a'
-                        : '#ffffff'
-                      : '#172554';
-
-                    return (
-                      <g
-                        key={pos.num}
-                        onClick={() => setActivePosIdx(idx)}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        {selected && (
-                          <circle
-                            cx={pos.courtX}
-                            cy={pos.courtY}
-                            r="22"
-                            fill="none"
-                            stroke="#172554"
-                            strokeWidth="2.5"
-                            strokeDasharray="3 3"
-                          />
-                        )}
-                        <circle
-                          cx={pos.courtX}
-                          cy={pos.courtY}
-                          r="16"
-                          fill={fillColor}
-                          stroke="#172554"
-                          strokeWidth="2.5"
-                        />
-                        <text
-                          x={pos.courtX}
-                          y={pos.courtY + 5}
-                          textAnchor="middle"
-                          fontSize="12"
-                          fontWeight="900"
-                          fill={textColor}
-                        >
-                          {pos.num}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
-
-              {/* Position Buttons & Role Details (Fully Bilingual) */}
-              <div className="md:col-span-7 space-y-3">
-                <div
-                  role="group"
-                  aria-label={
-                    lang === 'es'
-                      ? 'Seleccionar posición de básquetbol del 1 al 5'
-                      : 'Select basketball unit position 1 through 5'
-                  }
-                  className="grid grid-cols-5 gap-2"
-                >
-                  {UNIT_POSITIONS.map((pos, idx) => {
-                    const selected = idx === activePosIdx;
-                    return (
-                      <button
-                        key={pos.num}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setActivePosIdx(idx)}
-                        className={`min-h-[48px] rounded-xl font-athletic font-black text-base sm:text-lg border transition-colors ${
-                          selected
-                            ? 'bg-[#172554] text-white border-[#172554] shadow-xs'
-                            : 'bg-white text-slate-900 border-slate-300 hover:bg-blue-50'
-                        }`}
-                      >
-                        {pos.num}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-athletic text-lg font-black text-[#172554]">
-                      {activePosition.num} ·{' '}
-                      {lang === 'es' ? activePosition.titleEs : activePosition.title}
-                    </h3>
-                    <span className="rounded-md bg-amber-100 border border-amber-300 px-2.5 py-1 text-xs font-extrabold text-amber-950">
-                      {lang === 'es' ? 'Aviso:' : 'Callout:'}{' '}
-                      {lang === 'es' ? activePosition.calloutEs : activePosition.callout}
-                    </span>
-                  </div>
-                  <p className="text-sm sm:text-base text-slate-800">
-                    <strong className="text-[#1e3a8a]">
-                      {lang === 'es' ? 'Ofensiva:' : 'Offense:'}
-                    </strong>{' '}
-                    {lang === 'es' ? activePosition.offenseEs : activePosition.offense}
-                  </p>
-                  <p className="text-sm sm:text-base text-slate-800">
-                    <strong className="text-[#1e3a8a]">
-                      {lang === 'es' ? 'Defensiva:' : 'Defense:'}
-                    </strong>{' '}
-                    {lang === 'es' ? activePosition.defenseEs : activePosition.defense}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section className="rounded-2xl bg-gradient-to-br from-[#0c4a6e] via-[#123763] to-[#172554] border-2 border-sky-400 text-white p-5 sm:p-6 shadow-sm space-y-3">
-          <span className="inline-flex items-center rounded-md bg-sky-400 text-slate-950 px-2.5 py-1 text-xs font-black uppercase tracking-wider">
-            {lang === 'es'
-              ? `Básquetbol Femenil (6–8) · Entrenadora ${PROGRAM_INFO.girlsCoach}`
-              : `Girls Basketball (6–8) · Coach ${PROGRAM_INFO.girlsCoach}`}
-          </span>
-          <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white leading-tight">
-            {lang === 'es'
-              ? 'Jugadoras Blue Devils Femenil, Reglas CSD y Mesa de Operaciones'
-              : 'Blue Devils Girls Players, CSD Rules & Game-Day Crew'}
-          </h1>
-          <p className="text-sm sm:text-base text-sky-100">
-            {lang === 'es'
-              ? 'Reglas oficiales CSD de agosto 2026 (balón oficial femenil 28.5"), Hoja Semanal de Elegibilidad académica y roles de apoyo de mesa y banca para nuestras noches de juego.'
-              : 'Official August 2026 CSD on-court rules (28.5" official girls game ball), Weekly C+ & Behavior Eligibility Form, and Girls game-day student manager & table roles.'}
-          </p>
-        </section>
-      )}
-
-      {/* 2. 5 MUST-KNOW CSD ON-COURT RULES FOR PLAYERS (100% BILINGUAL + GIRLS 28.5" TAILORED) */}
-      <section
-        aria-label={
-          lang === 'es'
-            ? '5 Reglas Esenciales CSD en Cancha'
-            : '5 Must-Know CSD On-Court Rules'
-        }
-        className="space-y-3"
-      >
-        <div className="flex items-center gap-2">
-          <ShieldCheck
-            className={`w-6 h-6 ${isGirls ? 'text-sky-600' : 'text-[#1e3a8a]'}`}
-            aria-hidden="true"
-          />
-          <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554]">
-            {lang === 'es'
-              ? '5 Reglas Esenciales CSD en Cancha (Manual Agosto 2026)'
-              : '5 Must-Know CSD On-Court Rules (August 2026 Rule Book)'}
-          </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {PLAYER_CSD_RULES.map((rule) => {
-            const title = isGirls
-              ? lang === 'es'
-                ? rule.girlsTitleEs || rule.titleEs
-                : rule.girlsTitle || rule.title
-              : lang === 'es'
-                ? rule.titleEs
-                : rule.title;
-            const summary = isGirls
-              ? lang === 'es'
-                ? rule.girlsSummaryEs || rule.summaryEs
-                : rule.girlsSummary || rule.summary
-              : lang === 'es'
-                ? rule.summaryEs
-                : rule.summary;
+        {/* Defense scheme sub-toggle when in Defense mode */}
+        {courtMode === 'defense' && (
+          <div className="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-600 px-2">
+              {isEs ? 'Esquema Defensivo:' : 'Defense Scheme:'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setDefenseScheme('man')}
+              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-extrabold border ${
+                defenseScheme === 'man'
+                  ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
+                  : 'bg-white text-slate-800 border-slate-300'
+              }`}
+            >
+              {isEs ? 'Defensa Personal (Man-to-Man)' : 'Man-to-Man Defense'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDefenseScheme('zone23')}
+              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-extrabold border ${
+                defenseScheme === 'zone23'
+                  ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
+                  : 'bg-white text-slate-800 border-slate-300'
+              }`}
+            >
+              {isEs ? 'Zona 2-3 (Protege la Pintura)' : '2-3 Zone Defense (Protect Paint)'}
+            </button>
+          </div>
+        )}
 
-            return (
-              <article
-                key={rule.num}
-                className={`rounded-2xl bg-white border border-slate-300 p-4 sm:p-5 shadow-xs ${
-                  rule.num === 5
-                    ? isGirls
-                      ? 'md:col-span-2 border-l-4 border-l-sky-500'
-                      : 'md:col-span-2 border-l-4 border-l-amber-500'
-                    : ''
-                }`}
+        {/* Interactive Half-Court Diagram + Position Detail Panel */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Interactive Half-Court SVG */}
+          <div className="lg:col-span-6 space-y-3">
+            <div className="rounded-2xl bg-slate-950 p-3 border-2 border-slate-800">
+              <svg
+                viewBox="0 0 320 210"
+                className="w-full h-auto"
+                role="img"
+                aria-label="Half court 5-position alignment diagram"
               >
-                <div className="flex items-start gap-3">
-                  <span
-                    className={`inline-flex items-center justify-center w-8 h-8 rounded-lg font-athletic font-black text-base shrink-0 ${
-                      isGirls ? 'bg-[#0c4a6e] text-sky-300' : 'bg-[#172554] text-amber-300'
+                {/* Hardwood surface */}
+                <rect x="10" y="10" width="300" height="190" rx="8" fill="#1e293b" stroke="#64748b" strokeWidth="2" />
+                {/* Key / Paint */}
+                <rect x="115" y="10" width="90" height="84" fill="#172554" fillOpacity="0.8" stroke="#94a3b8" strokeWidth="1.5" />
+                {/* Free throw circle */}
+                <circle cx="160" cy="94" r="26" fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 4" />
+                {/* 3-point arc */}
+                <path d="M 38 10 L 38 68 A 122 118 0 0 0 282 68 L 282 10" fill="none" stroke="#eab308" strokeWidth="1.8" strokeOpacity="0.65" />
+                {/* Backboard & Rim */}
+                <line x1="142" y1="20" x2="178" y2="20" stroke="#f8fafc" strokeWidth="2.5" />
+                <circle cx="160" cy="28" r="6" fill="none" stroke="#f59e0b" strokeWidth="2.2" />
+
+                {/* 5 Interactive Position Nodes */}
+                {UNIT_POSITIONS.map((pos, idx) => {
+                  const coords = getCourtCoords(pos);
+                  const rMeta = getRoleMeta(pos.roleKey);
+                  const active = idx === selectedPosIdx;
+                  return (
+                    <g
+                      key={pos.roleKey}
+                      onClick={() => setSelectedPosIdx(idx)}
+                      className="cursor-pointer"
+                    >
+                      {active && (
+                        <circle
+                          cx={coords.x}
+                          cy={coords.y}
+                          r="24"
+                          fill={rMeta.accentBrightHex}
+                          fillOpacity="0.28"
+                        />
+                      )}
+                      <circle
+                        cx={coords.x}
+                        cy={coords.y}
+                        r="18"
+                        fill={rMeta.accentHex}
+                        stroke={active ? '#ffffff' : '#0f172a'}
+                        strokeWidth={active ? '3' : '2'}
+                      />
+                      <text
+                        x={coords.x}
+                        y={coords.y - 2}
+                        textAnchor="middle"
+                        fill={pos.roleKey === 'PG' ? '#0f172a' : '#ffffff'}
+                        fontSize="11"
+                        fontWeight="900"
+                      >
+                        {pos.num}
+                      </text>
+                      <text
+                        x={coords.x}
+                        y={coords.y + 10}
+                        textAnchor="middle"
+                        fill={pos.roleKey === 'PG' ? '#0f172a' : '#ffffff'}
+                        fontSize="8.5"
+                        fontWeight="900"
+                      >
+                        {pos.roleKey}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            {/* Quick Position Pills */}
+            <div className="grid grid-cols-5 gap-1.5">
+              {UNIT_POSITIONS.map((pos, idx) => {
+                const rMeta = getRoleMeta(pos.roleKey);
+                const active = idx === selectedPosIdx;
+                return (
+                  <button
+                    key={pos.roleKey}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedPosIdx(idx)}
+                    className={`min-h-[44px] rounded-xl text-xs font-black border-2 transition-all ${
+                      active
+                        ? 'text-white shadow-xs scale-[1.02]'
+                        : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
                     }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: rMeta.accentHex,
+                            borderColor: rMeta.accentDarkHex,
+                            color: pos.roleKey === 'PG' ? '#0f172a' : '#ffffff',
+                          }
+                        : undefined
+                    }
                   >
-                    {rule.num}
-                  </span>
-                  <div>
-                    <h3 className="font-athletic text-lg font-black text-[#172554] leading-snug">
-                      {title}
-                    </h3>
-                    <p className="mt-1.5 text-sm sm:text-base text-slate-800 leading-relaxed">
-                      {summary}
-                    </p>
-                  </div>
+                    {pos.num} · {pos.roleKey}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right: Active Position Breakdown + Live Depth Chart */}
+          <div
+            className="lg:col-span-6 rounded-2xl border-2 p-4 sm:p-5 bg-slate-50/70 space-y-4"
+            style={{ borderColor: selectedRoleMeta.accentHex }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl font-athletic text-lg font-black"
+                  style={{
+                    backgroundColor: selectedRoleMeta.accentHex,
+                    color: selectedPos.roleKey === 'PG' ? '#0f172a' : '#ffffff',
+                  }}
+                >
+                  {selectedPos.num}
+                </span>
+                <div>
+                  <h3 className="font-athletic text-xl font-black text-[#172554]">
+                    {isEs ? selectedPos.titleEs : selectedPos.title}
+                  </h3>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                    {isEs ? selectedPos.calloutEs : selectedPos.callout}
+                  </p>
                 </div>
-              </article>
+              </div>
+            </div>
+
+            {/* Depth Chart Assignment Box */}
+            <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2">
+              <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                {courtMode === 'reserves'
+                  ? isEs
+                    ? 'Reserva Activa (Llamado Directo)'
+                    : 'Active Reserve Call-Up'
+                  : isEs
+                    ? 'Jugadores del Plantel en Esta Posición'
+                    : 'Roster Players at This Position'}
+              </p>
+
+              {isGirls ? (
+                <p className="text-xs sm:text-sm font-bold text-[#0c4a6e]">
+                  {isEs
+                    ? `Plantel Femenil 2026–27 · Posición ${selectedPos.titleEs} (Nombres y números próximamente con Coach Hoover).`
+                    : `2026–27 Girls Roster · ${selectedPos.title} depth chart (Names & jersey #s coming soon via Coach Hoover).`}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {(courtMode === 'reserves'
+                    ? playersByRoleAndTier[selectedPos.roleKey].reserve
+                    : playersByRoleAndTier[selectedPos.roleKey].roster
+                  ).map((name) => (
+                    <span
+                      key={name}
+                      className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold border"
+                      style={{
+                        backgroundColor: `${selectedRoleMeta.accentBrightHex}18`,
+                        borderColor: selectedRoleMeta.accentHex,
+                        color: '#0f172a',
+                      }}
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Offense / Defense / 2-3 Zone Details */}
+            <div className="space-y-2.5 text-sm">
+              <div className="rounded-xl bg-white border border-slate-200 p-3">
+                <p className="text-[11px] font-black uppercase tracking-wider text-[#1e3a8a]">
+                  {isEs ? 'Rol Ofensivo' : 'Offensive Role'}
+                </p>
+                <p className="text-slate-800 mt-0.5 leading-relaxed">
+                  {isEs ? selectedPos.offenseEs : selectedPos.offense}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white border border-slate-200 p-3">
+                <p className="text-[11px] font-black uppercase tracking-wider text-emerald-800">
+                  {courtMode === 'defense' && defenseScheme === 'zone23'
+                    ? isEs
+                      ? 'Responsabilidad en Zona 2-3'
+                      : '2-3 Zone Defensive Assignment'
+                    : isEs
+                      ? 'Defensa Personal (Man-to-Man)'
+                      : 'Man-to-Man Defensive Assignment'}
+                </p>
+                <p className="text-slate-800 mt-0.5 leading-relaxed">
+                  {courtMode === 'defense' && defenseScheme === 'zone23'
+                    ? isEs
+                      ? selectedPos.zoneDefenseEs
+                      : selectedPos.zoneDefense
+                    : isEs
+                      ? selectedPos.defenseEs
+                      : selectedPos.defense}
+                </p>
+              </div>
+            </div>
+
+            {onJumpToPlayerTools && (
+              <button
+                type="button"
+                onClick={() => onJumpToPlayerTools(selectedPos.roleKey)}
+                className="w-full min-h-[44px] px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-opacity hover:opacity-95"
+                style={{
+                  backgroundColor: selectedRoleMeta.accentHex,
+                  color: selectedPos.roleKey === 'PG' ? '#0f172a' : '#ffffff',
+                }}
+              >
+                <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {isEs
+                  ? `Ver Guía Completa de ${selectedPos.titleEs}`
+                  : `Open Full ${selectedPos.title} Guide in Player Tools`}
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+        {!isGirls && (
+          <div className="pt-2">
+            <OfficialRosterPosters
+              lang={lang}
+              variant="single"
+              posterId={courtMode === 'reserves' ? 'reserve' : 'roster'}
+            />
+          </div>
+        )}
+      </section>
+
+      {/* 2. CORE MIDDLE SCHOOL GAME SYSTEMS (4 VISUAL CARDS) */}
+      <section aria-label={isEs ? 'Sistemas de Juego' : 'Core Middle School Game Systems'} className="space-y-4">
+        <div>
+          <h2 className="font-athletic text-2xl font-black text-[#172554]">
+            {isEs ? 'Sistemas Fundamentales de Juego (Secundaria)' : 'Core Middle School Game Systems'}
+          </h2>
+          <p className="text-sm text-slate-600">
+            {isEs
+              ? 'Los 4 pilares tácticos que ejecuta Monte Vista tanto en Varonil como en Femenil.'
+              : 'The 4 core tactical systems executed by both Monte Vista Boys & Girls squads.'}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {TRADITIONAL_GAME_SYSTEMS.map((sys) => (
+            <article
+              key={sys.id}
+              className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#1e3a8a]">
+                    {isEs ? sys.badgeEs : sys.badgeEn}
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-athletic text-lg font-black text-[#172554] leading-snug">
+                    {isEs ? sys.titleEs : sys.titleEn}
+                  </h3>
+                  <p className="text-xs sm:text-sm font-semibold text-slate-600 mt-0.5">
+                    {isEs ? sys.taglineEs : sys.taglineEn}
+                  </p>
+                </div>
+
+                <GameSystemMiniDiagram id={sys.id} />
+
+                <ol className="space-y-1.5 text-xs sm:text-sm text-slate-800 list-decimal pl-5">
+                  {(isEs ? sys.stepsEs : sys.stepsEn).map((step, i) => (
+                    <li key={i} className="leading-snug">
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs font-extrabold text-amber-950">
+                {isEs ? sys.keyCueEs : sys.keyCueEn}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. GAME-DAY OPERATIONS & CSD RULE QUICK-TRACKER */}
+      <section
+        aria-label={isEs ? 'Rastreador Rápido de Reglas CSD' : 'Game-Day Operations and CSD Quick-Tracker'}
+        className="rounded-2xl bg-white border-2 border-[#1e3a8a] p-5 sm:p-6 shadow-xs space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554] flex items-center gap-2">
+              <Shield className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
+              {isEs
+                ? 'Operaciones de Partido y Reglas Rápidas CSD (Agosto 2026)'
+                : 'Game-Day Operations & CSD Rule Quick-Tracker (Aug 2026)'}
+            </h2>
+          </div>
+          <span className="rounded-lg bg-[#172554] text-amber-300 px-3 py-1 text-xs font-black uppercase">
+            {isGirls ? '28.5" Girls Ball' : '29.5" Boys Ball'}
+          </span>
+        </div>
+
+        {/* 4 Quick Reference Tiles */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+            <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 text-[#1e3a8a]" aria-hidden="true" />
+              {isEs ? 'Reloj de Juego' : 'Quarter Clock'}
+            </p>
+            <p className="font-athletic text-lg font-black text-[#172554] mt-1">
+              4 × 8:00 {isEs ? 'Corrido' : 'Running'}
+            </p>
+            <p className="text-xs text-slate-700 mt-0.5">
+              {isEs
+                ? '5 min medio tiempo · Para en últimos 2:00 del 4.º cuarto si diferencia ≤10.'
+                : '5-min half · Stops final 2:00 of Q4 if score is within 10 pts.'}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-red-50/70 border border-red-200 p-3.5">
+            <p className="text-[11px] font-black uppercase tracking-wider text-red-800">
+              {isEs ? 'Bono por Cuarto' : 'Quarterly Foul Bonus'}
+            </p>
+            <p className="font-athletic text-lg font-black text-red-950 mt-1">
+              {isEs ? '5.ª Falta = 2 Tiros' : '5th Foul = 2 Shots'}
+            </p>
+            <p className="text-xs text-red-900 mt-0.5">
+              {isEs
+                ? 'Sin 1-y-1 · Se reinicia cada cuarto · Rebote hasta que toque el aro.'
+                : 'No 1-and-1 · Resets every quarter · Rim-contact free throws.'}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-amber-50/80 border border-amber-300 p-3.5">
+            <p className="text-[11px] font-black uppercase tracking-wider text-amber-900 flex items-center gap-1">
+              <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
+              {isEs ? 'Posiciones y Desempate' : 'CSD Standings & Defense'}
+            </p>
+            <p className="font-athletic text-lg font-black text-slate-950 mt-1">
+              {isEs ? 'Vic = 3 · Emp = 1' : 'Win = 3 · Tie = 1'}
+            </p>
+            <p className="text-xs text-amber-950 mt-0.5">
+              {isEs
+                ? 'Desempate #2: Menos Puntos Permitidos (¡defensa!).'
+                : 'Tiebreaker #2: Fewest Points Allowed (defense wins!).'}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-blue-50/80 border border-blue-200 p-3.5">
+            <p className="text-[11px] font-black uppercase tracking-wider text-[#1e3a8a]">
+              {isEs ? 'Balón y Regla +10' : 'Ball Spec & +10 Cap'}
+            </p>
+            <p className="font-athletic text-lg font-black text-[#172554] mt-1">
+              {isGirls ? '28.5" Femenil' : '29.5" Varonil'}
+            </p>
+            <p className="text-xs text-slate-700 mt-0.5">
+              {isEs
+                ? 'Al liderar por +10 puntos, retroceder de inmediato a media cancha.'
+                : 'At +10 point lead, drop full-court press immediately to half-court.'}
+            </p>
+          </div>
+        </div>
+
+        {/* 5 Official CSD Rules */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {PLAYER_CSD_RULES.map((rule) => {
+            const title =
+              isGirls && rule.girlsTitle
+                ? isEs
+                  ? rule.girlsTitleEs ?? rule.titleEs
+                  : rule.girlsTitle
+                : isEs
+                  ? rule.titleEs
+                  : rule.title;
+            const summary =
+              isGirls && rule.girlsSummary
+                ? isEs
+                  ? rule.girlsSummaryEs ?? rule.summaryEs
+                  : rule.girlsSummary
+                : isEs
+                  ? rule.summaryEs
+                  : rule.summary;
+            return (
+              <div
+                key={rule.num}
+                className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex items-start gap-3"
+              >
+                <span className="w-7 h-7 rounded-lg bg-[#172554] text-amber-300 font-athletic font-black text-sm flex items-center justify-center shrink-0">
+                  {rule.num}
+                </span>
+                <div>
+                  <h3 className="font-bold text-sm text-[#172554]">{title}</h3>
+                  <p className="text-xs text-slate-700 mt-1 leading-relaxed">{summary}</p>
+                </div>
+              </div>
             );
           })}
         </div>
       </section>
 
-      {/* 3. WEEKLY ELIGIBILITY FORM + DYNAMIC WEEK PICKER + 1-PAGE PRINT (SCOPED TO BOYS OR GIRLS) */}
+      {/* 4. WEEKLY ROOM C105 ELIGIBILITY FORM (PRESERVED + PRINTABLE) */}
       <section
-        aria-label={
-          isGirls
-            ? 'Weekly Girls Basketball Eligibility Form'
-            : 'Weekly Room C105 Eligibility Form'
-        }
-        className={`rounded-2xl bg-white border-2 p-5 sm:p-6 shadow-sm space-y-4 ${
-          isGirls ? 'border-sky-500' : 'border-[#172554]'
-        }`}
+        aria-label={isEs ? 'Hoja Semanal de Elegibilidad' : 'Weekly Academic Eligibility Form'}
+        className="rounded-2xl bg-white border-2 border-slate-300 p-5 sm:p-6 shadow-xs space-y-4"
       >
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider ${
-                isGirls
-                  ? 'bg-sky-50 border-sky-300 text-[#0c4a6e]'
-                  : 'bg-blue-50 border-blue-200 text-[#1e3a8a]'
-              }`}
-            >
-              <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              {isGirls
-                ? lang === 'es'
-                  ? `Estándar Académico y Conducta · Entrenadora ${PROGRAM_INFO.girlsCoach}`
-                  : `Girls Academic & Behavior Standard · Coach ${PROGRAM_INFO.girlsCoach}`
-                : lang === 'es'
-                  ? 'Estándar Académico y Conducta · Salón C105'
-                  : 'Room C105 Academic & Behavior Standard'}
-            </span>
-            <h2 className="font-athletic text-2xl font-black text-[#172554] mt-1.5">
-              {isGirls
-                ? lang === 'es'
-                  ? 'Hoja Semanal de Elegibilidad Femenil (C+ y Conducta)'
-                  : 'Monte Vista Girls Weekly Eligibility Form'
-                : lang === 'es'
-                  ? 'Hoja Semanal de Elegibilidad (Salón C105)'
-                  : 'Weekly Room C105 Eligibility Form'}
+            <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554] flex items-center gap-2">
+              <ClipboardCheck className="w-5 h-5 text-emerald-700" aria-hidden="true" />
+              {isEs
+                ? 'Hoja Semanal de Elegibilidad Académica (Salón C105)'
+                : 'Weekly Academic Eligibility Form (Room C105)'}
             </h2>
-            <p className="text-sm sm:text-base text-slate-700 mt-1">
-              {lang === 'es' ? (
-                <>
-                  Mantén una calificación de <strong>C o superior</strong> en todas las clases con conducta satisfactoria (S). Una calificación reprobatoria o reporte de conducta activa{' '}
-                  <strong>1 semana de prueba sin jugar</strong> (puede practicar; si no mejora en 1 semana, sale de la plantilla).
-                </>
-              ) : (
-                <>
-                  Maintain a <strong>C or above</strong> in every class with satisfactory behavior. A failing grade or behavior flag triggers <strong>1 week of non-playing probation</strong> (practice allowed; unresolved after 1 week = removed from roster).
-                </>
-              )}
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              {isEs
+                ? 'Se requiere calificación C o superior en todas las materias + conducta satisfactoria + asistencia de medio día.'
+                : 'Requires C or above in every class + satisfactory behavior + half-day attendance on game days.'}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => triggerPrintDocument('eligibility')}
-            className={`shrink-0 inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl font-extrabold text-sm sm:text-base shadow-xs transition-colors ${
-              isGirls
-                ? 'bg-sky-400 hover:bg-sky-300 text-slate-950'
-                : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-            }`}
-          >
-            <Printer className="w-5 h-5 shrink-0" aria-hidden="true" />
-            {lang === 'es'
-              ? 'Imprimir Hoja de Esta Semana'
-              : 'Print This Week’s Eligibility Form'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-700 bg-slate-50 border border-slate-300 rounded-xl px-3 min-h-[44px]">
+              <Calendar className="w-4 h-4 text-[#1e3a8a]" aria-hidden="true" />
+              <span>{isEs ? 'Semana:' : 'Week:'}</span>
+              <input
+                type="date"
+                value={selectedWeekDate}
+                onChange={(e) => onChangeWeekDate(e.target.value)}
+                className="bg-transparent font-bold text-slate-900 focus:outline-none"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => triggerPrintDocument('eligibility')}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white font-extrabold text-sm transition-colors"
+            >
+              <Printer className="w-4 h-4" aria-hidden="true" />
+              {isEs ? 'Imprimir Hoja (1 Pág.)' : 'Print 1-Page Form'}
+            </button>
+          </div>
         </div>
 
-        {/* Dynamic School Week Picker */}
-        <div className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-                {lang === 'es'
-                  ? 'Semana Escolar Seleccionada (Se Llena Automáticamente al Imprimir)'
-                  : 'Selected School Week (Auto-Populates Printed Form)'}
-              </p>
-              <p className="font-athletic text-lg sm:text-xl font-black text-[#172554] flex items-center gap-2 mt-0.5">
-                <Calendar className="w-5 h-5 text-[#1e3a8a] shrink-0" aria-hidden="true" />
-                {lang === 'es' ? weekBounds.rangeEs : weekBounds.rangeEn}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onChangeWeekDate(getPhoenixNow().isoDate)}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-white hover:bg-blue-50 text-[#172554] border border-slate-300 font-bold text-sm transition-colors"
-              >
-                {lang === 'es' ? 'Esta Semana' : 'This Week'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeWeekDate(addDaysIso(weekBounds.mondayIso, 7))}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-white hover:bg-blue-50 text-[#172554] border border-slate-300 font-bold text-sm transition-colors"
-              >
-                {lang === 'es' ? 'Próxima Semana' : 'Next Week'}
-              </button>
-              <label className="inline-flex items-center gap-2 min-h-[44px] px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-semibold text-slate-800">
-                <span className="sr-only">Pick any date in the target school week</span>
-                <input
-                  type="date"
-                  value={selectedWeekDate}
-                  onChange={(e) => {
-                    if (e.target.value) onChangeWeekDate(e.target.value);
-                  }}
-                  aria-label="Choose any date in the school week"
-                  className="bg-transparent text-slate-900 font-bold focus:outline-none"
-                />
-              </label>
-            </div>
+        <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5 text-xs sm:text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-bold text-[#172554]">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span>
+              {isEs ? 'Semana Seleccionada:' : 'Selected Week:'} {weekRangeLabel}
+            </span>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs sm:text-sm text-slate-800 pt-1">
-            <div className="rounded-lg bg-white border border-slate-200 px-3 py-2">
-              <strong>{lang === 'es' ? 'Incluye:' : 'Includes:'}</strong>{' '}
-              {isGirls
-                ? lang === 'es'
-                  ? 'Nombre de la Estudiante, Grado (6–8), Equipo Femenil y # de Camiseta'
-                  : 'Student Name, Grade (6–8), Girls Team & Jersey #'
-                : lang === 'es'
-                  ? 'Nombre del Estudiante, Grado (6–8), Escuadra de Color y # de Camiseta'
-                  : 'Student Name, Grade (6–8), 5-Color Squad, & Jersey #'}
-            </div>
-            <div className="rounded-lg bg-white border border-slate-200 px-3 py-2">
-              <strong>{lang === 'es' ? '7 Filas de Clase:' : '7 Class Rows:'}</strong>{' '}
-              {lang === 'es'
-                ? 'Materia, Calificación (A–F), Conducta (S/N/U), Firma del Maestro'
-                : 'Subject, Grade (A–F), Behavior (S/N/U), Teacher Sign-Off'}
-            </div>
-            <div className="rounded-lg bg-white border border-slate-200 px-3 py-2">
-              <strong>{lang === 'es' ? 'Firmas:' : 'Sign-Offs:'}</strong>{' '}
-              {isGirls
-                ? lang === 'es'
-                  ? `Firma de Padres + Entrenadora ${PROGRAM_INFO.girlsCoach} + Regla de Enfermedad CSD`
-                  : `Parent Signature + Coach ${PROGRAM_INFO.girlsCoach} + CSD Sick Rule`
-                : lang === 'es'
-                  ? 'Firma de Padres + Coach Green (Salón C105) + Regla de Enfermedad CSD'
-                  : 'Parent Signature + Coach Green (Room C105) + CSD Sick Rule'}
-            </div>
-          </div>
+          <span className="font-semibold text-slate-700">
+            {isGirls
+              ? `${PROGRAM_INFO.girlsCoach} (${PROGRAM_INFO.girlsCoachEmail})`
+              : `${PROGRAM_INFO.boysCoCoachesLabel} · Room C105`}
+          </span>
         </div>
       </section>
 
-      {/* 4. BOYS: 10 "COURT BRIGADE" ROLES  |  GIRLS: GAME-DAY STUDENT MANAGER & TABLE OPERATIONS */}
-      {!isGirls ? (
-        <section aria-label="Court Brigade Student Operations Roles" className="space-y-4">
-          <div className="rounded-2xl bg-[#172554] text-white p-5 sm:p-6">
-            <div className="flex items-center gap-2 text-amber-300 mb-1">
-              <Users className="w-5 h-5" aria-hidden="true" />
-              <span className="text-xs font-extrabold uppercase tracking-wider">
-                {lang === 'es'
-                  ? '20 Lugares Voluntarios · Grados 6–8 · Inscríbete en Salón C105'
-                  : '20 Volunteer Seats · Grades 6–8 · Apply in Room C105'}
-              </span>
-            </div>
-            <h2 className="font-athletic text-2xl font-black text-white">
-              {lang === 'es'
-                ? 'La “Brigada de Cancha” — 10 Roles Estudiantiles de Operación'
-                : 'The “Court Brigade” — 10 Student Operations Roles'}
+      {/* 5. BLUE DEVILS OPS CREW / GIRLS TEAM MANAGERS */}
+      <section
+        aria-label={isGirls ? 'Girls Team Managers & Support Roles' : 'Blue Devils Ops Crew Roles'}
+        className="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554] flex items-center gap-2">
+              <Users className="w-5 h-5 text-teal-700" aria-hidden="true" />
+              {isGirls
+                ? isEs
+                  ? 'Equipo de Apoyo y Mánagers Femenil'
+                  : 'Girls Team Ops & Manager Roles'
+                : isEs
+                  ? 'Equipo de Operaciones Blue Devils (Ops Crew)'
+                  : 'Blue Devils Ops Crew (Game-Day & Practice Leaders)'}
             </h2>
-            <p className="text-sm sm:text-base text-blue-100 mt-1">
-              {lang === 'es' ? (
-                <>
-                  Cada rol une a un <strong>Líder</strong> y un compañero de <strong>Apoyo</strong> (20 lugares estudiantiles) para que nuestras prácticas y 6 noches de juego en casa funcionen como un programa de preparatoria.
-                </>
-              ) : (
-                <>
-                  Every role pairs a <strong>Lead</strong> and a <strong>Crossover</strong> partner (20 student seats total) so our Blue Devils practices and 6 home-gym game nights run like a varsity program.
-                </>
-              )}
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              {isGirls
+                ? isEs
+                  ? 'Funciones esenciales para que cada juego femenil en Monte Vista corra con excelencia.'
+                  : 'Essential student-manager roles keeping every Monte Vista girls game running smoothly.'
+                : isEs
+                  ? 'Nuestros 12 estudiantes de Operaciones hacen que el libro, reloj, estadísticas, video y banca funcionen como un equipo de campeonato.'
+                  : 'Our 12 Ops Crew leaders power the official scorebook, clock, live stats, game film, equipment, and championship bench energy.'}
             </p>
           </div>
+          {onJumpToPlayerTools && (
+            <button
+              type="button"
+              onClick={() => onJumpToPlayerTools('OPS')}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5"
+            >
+              <BookOpen className="w-4 h-4" aria-hidden="true" />
+              {isEs ? 'Guía de Operaciones' : 'Open Ops Guide'}
+            </button>
+          )}
+        </div>
 
-          {/* Search & Category Filter */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <label className="relative flex-1">
-              <span className="sr-only">Search Court Brigade roles</span>
-              <Search
-                className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={brigadeQuery}
-                onChange={(e) => setBrigadeQuery(e.target.value)}
-                placeholder={
-                  lang === 'es'
-                    ? 'Buscar roles (ej. Hidratación, Cambios, Rebotes)...'
-                    : 'Search roles (e.g., Hydration, Sub Marshall, Rebound)...'
-                }
-                className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-[#1e3a8a] focus:ring-2 focus:ring-blue-200"
-              />
-            </label>
+        {/* Official Blue Devils Ops Crew Poster */}
+        {!isGirls && <OfficialRosterPosters lang={lang} variant="single" posterId="ops" />}
 
-            <div role="group" aria-label="Filter Court Brigade roles" className="flex flex-wrap gap-2">
-              {(
-                [
-                  { id: 'all', label: lang === 'es' ? 'Todos (10)' : 'All 10' },
-                  { id: 'ops', label: lang === 'es' ? 'Operación' : 'Game Ops' },
-                  { id: 'court', label: lang === 'es' ? 'En Cancha' : 'On-Court' },
-                  { id: 'analytics', label: lang === 'es' ? 'Registro' : 'Charting' },
-                ] as const
-              ).map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  aria-pressed={brigadeFilter === cat.id}
-                  onClick={() => setBrigadeFilter(cat.id)}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-bold border transition-colors ${
-                    brigadeFilter === cat.id
-                      ? 'bg-[#172554] text-white border-[#172554]'
-                      : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
-                  }`}
+        {/* Named Boys Ops Roster Chips */}
+        {!isGirls && (
+          <div className="rounded-xl bg-teal-50/80 border border-teal-300 p-3.5 space-y-1.5">
+            <p className="text-[11px] font-black uppercase tracking-wider text-teal-900">
+              {isEs ? 'Miembros Oficiales del Equipo de Operaciones (12)' : 'Official Blue Devils Ops Crew (12)'}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {opsNames.map((name) => (
+                <span
+                  key={name}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-teal-400 text-xs font-extrabold text-teal-950"
                 >
-                  {cat.label}
-                </button>
+                  <CheckCircle2 className="w-3 h-3 text-teal-700" aria-hidden="true" />
+                  {name}
+                </span>
               ))}
             </div>
           </div>
+        )}
 
-          {/* Expandable Cards — items-start prevents stretching adjacent unexpanded card */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-            {filteredBrigade.map((role) => {
-              const isOpen = expandedRole === role.num;
-              const catLabel =
-                role.category === 'ops'
-                  ? lang === 'es'
-                    ? 'Operación'
-                    : 'Game Ops'
-                  : role.category === 'court'
-                    ? lang === 'es'
-                      ? 'En Cancha'
-                      : 'On-Court'
-                    : lang === 'es'
-                      ? 'Registro'
-                      : 'Charting';
-
-              return (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {isGirls
+            ? GIRLS_MANAGER_ROLES.map((role) => (
                 <div
                   key={role.num}
-                  className="rounded-2xl bg-white border border-slate-300 shadow-xs overflow-hidden"
+                  className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1"
                 >
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setExpandedRole(isOpen ? null : role.num)}
-                    className="w-full min-h-[56px] p-4 text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#1e3a8a] text-white font-athletic font-black text-sm shrink-0">
-                        {role.num}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-athletic text-base sm:text-lg font-black text-[#172554] truncate">
-                          {role.title}
-                        </p>
-                        <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                          {catLabel} · {lang === 'es' ? '2 Lugares (Líder + Apoyo)' : '2 Seats (Lead + Crossover)'}
-                        </p>
-                      </div>
-                    </div>
-                    {isOpen ? (
-                      <ChevronUp className="w-5 h-5 text-slate-600 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="w-5 h-5 text-slate-600 shrink-0" aria-hidden="true" />
-                    )}
-                  </button>
-
-                  {isOpen && (
-                    <div className="px-4 pb-4 pt-1 border-t border-slate-200 space-y-2 text-sm text-slate-800 bg-slate-50/70">
-                      <p>
-                        <strong className="text-[#172554]">
-                          {lang === 'es' ? 'Función Principal:' : 'Lead Duty:'}
-                        </strong>{' '}
-                        {role.leadDuty}
-                      </p>
-                      <p>
-                        <strong className="text-[#172554]">
-                          {lang === 'es' ? 'Función de Apoyo:' : 'Crossover Duty:'}
-                        </strong>{' '}
-                        {role.crossoverDuty}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {filteredBrigade.length === 0 && (
-            <p className="text-center py-6 text-slate-700 bg-white rounded-xl border border-slate-200">
-              {lang === 'es'
-                ? `No se encontraron roles para “${brigadeQuery}”. Borra la búsqueda para ver los 10 roles.`
-                : `No Court Brigade roles matched “${brigadeQuery}”. Clear the search to see all 10 roles.`}
-            </p>
-          )}
-        </section>
-      ) : (
-        <section
-          aria-label={
-            lang === 'es'
-              ? 'Roles de Gerente Estudiantil y Mesa Femenil'
-              : 'Girls Game-Day Student Manager & Table Operations'
-          }
-          className="space-y-4"
-        >
-          <div className="rounded-2xl bg-[#0c4a6e] text-white p-5 sm:p-6 border border-sky-400/40">
-            <div className="flex items-center gap-2 text-sky-300 mb-1">
-              <Users className="w-5 h-5" aria-hidden="true" />
-              <span className="text-xs font-extrabold uppercase tracking-wider">
-                {lang === 'es'
-                  ? `Grados 6–8 · Pregunta a la Entrenadora ${PROGRAM_INFO.girlsCoach}`
-                  : `Grades 6–8 · Ask Coach ${PROGRAM_INFO.girlsCoach}`}
-              </span>
-            </div>
-            <h2 className="font-athletic text-2xl font-black text-white">
-              {lang === 'es'
-                ? 'Roles de Gerente Estudiantil y Mesa de Operaciones Femenil'
-                : 'Girls Game-Day Student Manager & Table Operations'}
-            </h2>
-            <p className="text-sm sm:text-base text-sky-100 mt-1">
-              {lang === 'es'
-                ? 'Estudiantes de Monte Vista pueden apoyar a la Entrenadora Ms. Savana Hoover en nuestras 5 noches de juego en el gimnasio de Monte Vista.'
-                : 'Monte Vista students can support Coach Ms. Savana Hoover during practices and all 5 regular-season games played inside Monte Vista’s gym.'}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {GIRLS_MANAGER_ROLES.map((role) => (
-              <article
-                key={role.num}
-                className="rounded-2xl bg-white border border-sky-200 p-4 sm:p-5 shadow-xs flex items-start gap-3"
-              >
-                <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#0c4a6e] text-sky-300 font-athletic font-black text-sm shrink-0">
-                  {role.num}
-                </span>
-                <div>
-                  <h3 className="font-athletic text-lg font-black text-[#172554] leading-snug">
-                    {lang === 'es' ? role.titleEs : role.title}
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-800 leading-relaxed">
-                    {lang === 'es' ? role.leadDutyEs : role.leadDuty}
+                  <p className="font-bold text-sm text-[#172554]">
+                    {role.num}. {isEs ? role.titleEs : role.title}
+                  </p>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    {isEs ? role.leadDutyEs : role.leadDuty}
                   </p>
                 </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+              ))
+            : COURT_BRIGADE_ROLES.map((role) => (
+                <div
+                  key={role.num}
+                  className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5"
+                >
+                  <p className="font-bold text-sm text-[#172554]">
+                    {role.num}. {isEs ? role.titleEs : role.title}
+                  </p>
+                  <p className="text-xs text-slate-800 leading-relaxed">
+                    {isEs ? role.leadDutyEs : role.leadDuty}
+                  </p>
+                  <p className="text-[11px] font-semibold text-teal-900">
+                    {isEs ? role.crossoverDutyEs : role.crossoverDuty}
+                  </p>
+                </div>
+              ))}
+        </div>
+      </section>
     </div>
   );
 };

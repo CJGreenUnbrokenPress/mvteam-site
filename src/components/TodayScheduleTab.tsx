@@ -38,6 +38,7 @@ import {
 import { ParentPrivacyControls } from './ParentPrivacyControls';
 import { SplitCountdownHero } from './SplitCountdownHero';
 import { TeamPhotoBook } from './TeamPhotoBook';
+import { OfficialRosterPosters } from './OfficialRosterPosters';
 
 interface TodayScheduleTabProps {
   lang: ParentLang;
@@ -46,7 +47,7 @@ interface TodayScheduleTabProps {
   publicState: PublicProgramState;
   resolvedBoysSchedule: ScheduleGame[];
   resolvedGirlsSchedule: ScheduleGame[];
-  onJumpToTab: (tab: 'parents' | 'players' | 'coach') => void;
+  onJumpToTab: (tab: 'cards' | 'tools' | 'parents' | 'players' | 'coach') => void;
 }
 
 export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
@@ -465,30 +466,45 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
 
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
             {activeTeam === 'boys' ? (
-              <div className="rounded-xl bg-white/10 border border-white/15 p-3.5 space-y-1.5">
+              <div className="rounded-xl bg-white/10 border border-white/15 p-3.5 space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-yellow-200">
                   {copy.boysHeadCoach}
                 </p>
-                <p className="font-bold text-white text-base">
-                  {PROGRAM_INFO.headCoach}{' '}
-                  <span className="font-normal text-blue-100">
-                    ({lang === 'es' ? PROGRAM_INFO.coachTitleEs : PROGRAM_INFO.coachTitle})
-                  </span>
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="space-y-1 text-sm">
+                  <p className="font-bold text-white">
+                    {PROGRAM_INFO.headCoach}{' '}
+                    <span className="font-normal text-blue-100">
+                      ({lang === 'es' ? PROGRAM_INFO.coachTitleEs : PROGRAM_INFO.coachTitle})
+                    </span>
+                  </p>
+                  <p className="font-bold text-white">
+                    {PROGRAM_INFO.coCoach}{' '}
+                    <span className="font-normal text-blue-100">
+                      ({lang === 'es' ? PROGRAM_INFO.coCoachTitleEs : PROGRAM_INFO.coCoachTitle})
+                    </span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-0.5">
                   <a
                     href={`sms:${PROGRAM_INFO.parentTextSms}`}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition-colors"
                   >
                     <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
                     {copy.textBtn}: {PROGRAM_INFO.parentText}
                   </a>
                   <a
                     href={`mailto:${PROGRAM_INFO.coachEmail}`}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm transition-colors"
                   >
                     <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
                     {PROGRAM_INFO.coachEmail}
+                  </a>
+                  <a
+                    href={`mailto:${PROGRAM_INFO.coCoachEmail}`}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm transition-colors"
+                  >
+                    <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {PROGRAM_INFO.coCoachEmail}
                   </a>
                 </div>
               </div>
@@ -796,8 +812,8 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
               </span>
               <span className="text-xs font-medium text-slate-300 mt-0.5 truncate">
                 {lang === 'es'
-                  ? `Entrenador: ${PROGRAM_INFO.headCoach} (Salón C105 · ${PROGRAM_INFO.coachEmail})`
-                  : `Head Coach: ${PROGRAM_INFO.headCoach} (Room C105 · ${PROGRAM_INFO.coachEmail})`}
+                  ? `Co-Entrenadores: ${PROGRAM_INFO.boysCoCoachesLabel} (Salón C105)`
+                  : `Co-Coaches: ${PROGRAM_INFO.boysCoCoachesLabel} (Room C105)`}
               </span>
             </button>
 
@@ -1158,6 +1174,15 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
           })}
         </div>
       </section>
+
+      {/* 5A. OFFICIAL 2026-27 BOYS TEAM ROSTER POSTERS SHOWCASE */}
+      {activeTeam === 'boys' && (
+        <OfficialRosterPosters
+          lang={lang}
+          variant="grid"
+          onOpenPlayerCards={() => onJumpToTab('cards')}
+        />
+      )}
 
       {/* 5B. PARENT PHOTO & NAME PRIVACY CONTROLS (FERPA OPT-IN / IMMEDIATE OPT-OUT) */}
       <ParentPrivacyControls lang={lang} />

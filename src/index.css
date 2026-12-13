@@ -46,27 +46,6 @@
   letter-spacing: -0.02em;
 }
 
-/* Official 5 Blue Devils Shirt / Platoon Colors (WCAG AA Contrast) */
-.squad-red {
-  background-color: #dc2626;
-  color: #ffffff;
-}
-.squad-yellow {
-  background-color: #facc15;
-  color: #0f172a;
-}
-.squad-blue {
-  background-color: #2563eb;
-  color: #ffffff;
-}
-.squad-black {
-  background-color: #1e293b;
-  color: #ffffff;
-}
-.squad-green {
-  background-color: #16a34a;
-  color: #ffffff;
-}
 
 /* ============================================================================
    5:7 COLLECTOR TRADING CARD 3D FLIP & PRIZM HOLOGRAPHIC SHEEN
@@ -180,6 +159,14 @@
   }
 
   body[data-print-doc="family-rules"] .print-doc-family-rules {
+    display: block !important;
+  }
+
+  body[data-print-doc="player-tools"] .print-doc-player-tools {
+    display: block !important;
+  }
+
+  body[data-print-doc="parent-intake"] .print-doc-parent-intake {
     display: block !important;
   }
 

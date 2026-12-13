@@ -1,6 +1,6 @@
 import { BUNDLED_MASCOT_DATA_URL } from './bundledCardDataUrls';
 
-export type AudienceTabId = 'today' | 'cards' | 'parents' | 'players' | 'coach';
+export type AudienceTabId = 'today' | 'cards' | 'tools' | 'players' | 'parents' | 'coach';
 export type ParentLang = 'en' | 'es';
 export type ScheduleFilter = 'all' | 'mv' | 'road' | 'post';
 export type Game1DateOption = '2027-01-05' | '2027-01-07';
@@ -76,7 +76,7 @@ export interface PublicProgramState {
 export const PHOTO_CHAPTER_PRESETS = [
   'Practice',
   'Game Day',
-  'Court Brigade',
+  'Ops Crew',
   'Team Huddle',
 ] as const;
 
@@ -127,23 +127,31 @@ export interface VenueDirectoryEntry {
   gateTipEs?: string;
 }
 
-export interface ColorPlatoon {
-  id: 'red' | 'yellow' | 'blue' | 'black' | 'green';
-  name: string;
-  nameEs: string;
-  cssClass: string;
-  hex: string;
-  focus: string;
+export interface TraditionalGameSystem {
+  id: 'motion' | 'press-break' | 'blob' | 'transition';
+  titleEn: string;
+  titleEs: string;
+  badgeEn: string;
+  badgeEs: string;
+  taglineEn: string;
+  taglineEs: string;
+  stepsEn: string[];
+  stepsEs: string[];
+  keyCueEn: string;
+  keyCueEs: string;
 }
 
 export interface UnitPosition {
   num: string;
+  roleKey: 'PG' | 'SG' | 'SF' | 'PF' | 'C';
   title: string;
   titleEs: string;
   offense: string;
   offenseEs: string;
   defense: string;
   defenseEs: string;
+  zoneDefense: string;
+  zoneDefenseEs: string;
   callout: string;
   calloutEs: string;
   courtX: number;
@@ -173,9 +181,12 @@ export interface GirlsManagerRole {
 export interface BrigadeRole {
   num: number;
   title: string;
+  titleEs: string;
   category: 'ops' | 'court' | 'analytics';
   leadDuty: string;
+  leadDutyEs: string;
   crossoverDuty: string;
+  crossoverDutyEs: string;
 }
 
 export interface CoachChecklistItem {
@@ -203,7 +214,7 @@ export const APPS_SCRIPT_CONFIG = {
 export const DEFAULT_ALBUM_SETTINGS: AlbumSettings = {
   layout: 'photobook',
   title: 'Blue Devils Boys Team Photo Book',
-  subtitle: '2026–27 Practice Highlights, Game-Day Moments & Court Brigade Memories',
+  subtitle: '2026–27 Practice Highlights, Game-Day Moments & Blue Devils Ops Crew',
 };
 
 export const DEFAULT_GIRLS_ALBUM_SETTINGS: AlbumSettings = {
@@ -277,13 +288,24 @@ export const PROGRAM_INFO = {
   seasonTitleEs: 'Básquetbol Varonil 2026–27 (Grados 6–8)',
   girlsSeasonTitle: '2026–27 Girls Basketball (Grades 6–8)',
   girlsSeasonTitleEs: 'Básquetbol Femenil 2026–27 (Grados 6–8)',
+  boysTaglineEn: 'Traditional 5-Position Basketball · Player Tools · Blue Devils Ops Crew',
+  boysTaglineEs:
+    'Básquetbol Tradicional de 5 Posiciones · Herramientas del Jugador · Equipo de Operaciones Blue Devils',
+  girlsTaglineEn: 'Traditional 5-Position Basketball · Official 28.5" CSD Rules · Player Tools',
+  girlsTaglineEs:
+    'Básquetbol Tradicional de 5 Posiciones · Reglas Oficiales CSD 28.5" · Herramientas',
   district: 'Creighton School District',
   districtEs: 'Distrito Escolar Creighton',
   schoolAddress: '3501 E. Osborn Rd., Phoenix, AZ 85018',
   headCoach: 'Mr. Cameron Green',
-  coachTitle: '7th & 8th Science, Room C105',
-  coachTitleEs: 'Ciencias 7.º y 8.º, Salón C105',
-  coachEmail: 'cgreen@creightonschools.org',
+  coCoach: 'Mr. Drew Nair',
+  boysCoCoachesLabel: 'Mr. Cameron Green & Mr. Drew Nair',
+  coachTitle: 'Co-Coach · Room C105 (7th & 8th Science)',
+  coachTitleEs: 'Co-Entrenador · Salón C105 (Ciencias 7.º y 8.º)',
+  coCoachTitle: 'Co-Coach · Boys Basketball',
+  coCoachTitleEs: 'Co-Entrenador · Básquetbol Varonil',
+  coachEmail: 'cjgreen@creightonschools.org',
+  coCoachEmail: 'dnair@creightonschools.org',
   parentText: '619-807-3603',
   parentTextSms: '6198073603',
   girlsCoach: 'Ms. Savana Hoover',
@@ -883,126 +905,223 @@ export const DISTRICT_VENUES: VenueDirectoryEntry[] = [
   },
 ];
 
-export const COLOR_PLATOONS: ColorPlatoon[] = [
-  {
-    id: 'red',
-    name: 'Red Squad',
-    nameEs: 'Escuadra Roja',
-    cssClass: 'squad-red',
-    hex: '#dc2626',
-    focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
-  },
-  {
-    id: 'yellow',
-    name: 'Yellow Squad',
-    nameEs: 'Escuadra Amarilla',
-    cssClass: 'squad-yellow',
-    hex: '#facc15',
-    focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
-  },
-  {
-    id: 'blue',
-    name: 'Blue Squad',
-    nameEs: 'Escuadra Azul',
-    cssClass: 'squad-blue',
-    hex: '#2563eb',
-    focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
-  },
-  {
-    id: 'black',
-    name: 'Black Squad',
-    nameEs: 'Escuadra Negra',
-    cssClass: 'squad-black',
-    hex: '#1e293b',
-    focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
-  },
-  {
-    id: 'green',
-    name: 'Green Squad',
-    nameEs: 'Escuadra Verde',
-    cssClass: 'squad-green',
-    hex: '#16a34a',
-    focus: '5-Man Full-Sprint Unit · 2-Minute Shift Cycle',
-  },
-];
-
 export const UNIT_POSITIONS: UnitPosition[] = [
   {
-    num: '#1',
-    title: 'Point / Press-Breaker',
-    titleEs: 'Base / Rompe-Presión',
-    offense: 'Pushes pace with eyes up, passes ahead to wings, and cuts hard to open floor spacing.',
-    offenseEs: 'Impulsa el ritmo con la vista arriba, pasa rápido a las alas y corta fuerte para abrir la cancha.',
-    defense: 'Top of pressure/zone; contains the ball and directs drives toward the sideline.',
-    defenseEs: 'Punta de la presión o zona; contiene el balón y dirige las entradas hacia la banda.',
-    callout: '"EYES UP! BALL!"',
-    calloutEs: '"¡VISTA ARRIBA! ¡BALÓN!"',
+    num: '1',
+    roleKey: 'PG',
+    title: 'Point Guard (PG)',
+    titleEs: 'Base (PG)',
+    offense:
+      'Floor general: brings the ball up calmly vs. pressure, calls the set, gets teammates into spacing, and protects the rock (2:1 assist-to-turnover target).',
+    offenseEs:
+      'Líder en cancha: sube el balón con calma contra la presión, canta la jugada, organiza el espacio y cuida el balón (meta 2:1 asistencias/pérdidas).',
+    defense:
+      'Point-of-attack containment: stays chest-to-chest, keeps the ball handler out of the middle, and leads transition safety.',
+    defenseEs:
+      'Contención inicial: se mantiene pecho con pecho, niega el centro al driblador y lidera el balance defensivo.',
+    zoneDefense:
+      'Top-Left / Top-Right guard in 2-3 Zone: guards top of the key and wing three, slides with the pass, and sprints back on long rebounds.',
+    zoneDefenseEs:
+      'Guardia superior en Zona 2-3: cubre el tope de la llave y el ala, desliza con el pase y sale rápido al rebote largo.',
+    callout: '"EYES UP! SET THE FLOOR!"',
+    calloutEs: '"¡VISTA ARRIBA! ¡ACOMODEN LA CANCHA!"',
     courtX: 160,
     courtY: 168,
   },
   {
-    num: '#2',
-    title: 'Left Wing Spacer',
-    titleEs: 'Ala Izquierda (Espaciador)',
-    offense: 'Holds wide 3-point spacing, catches in triple-threat, attacks gaps, or fires the extra pass.',
-    offenseEs: 'Mantiene espacio abierto de 3 puntos, recibe en triple amenaza, ataca huecos o da el pase extra.',
-    defense: 'Denies high-post entries and closes out on wing shooters with high hands.',
-    defenseEs: 'Niega pases al poste alto y sale a puntear tiros en el ala con manos arriba.',
-    callout: '"WING! ONE MORE!"',
-    calloutEs: '"¡ALA! ¡UNO MÁS!"',
+    num: '2',
+    roleKey: 'SG',
+    title: 'Shooting Guard (SG)',
+    titleEs: 'Escolta (SG)',
+    offense:
+      'Perimeter spacer and secondary ball-handler: sprints to the wing/corner, shoots feet-set catch-and-shoot jumpers, and attacks closeouts.',
+    offenseEs:
+      'Tirador perimetral y segundo manejador: corre al ala/esquina, tira con pies listos al recibir y ataca los cierres defensivos.',
+    defense:
+      'Denies wing reversals, sprints out to shooters with high hands (chop feet on closeouts), and chases down long rebounds.',
+    defenseEs:
+      'Niega pases de inversión al ala, sale a puntear tiros con manos arriba (pasos cortos) y persigue rebotes largos.',
+    zoneDefense:
+      'Top guard opposite PG in 2-3 Zone: covers high-post flash when ball is on the opposite wing and closes out to the ball-side wing.',
+    zoneDefenseEs:
+      'Guardia superior opuesto al PG en Zona 2-3: tapa el poste alto cuando el balón está en el ala contraria y cierra al ala del balón.',
+    callout: '"WING READY! ONE MORE!"',
+    calloutEs: '"¡ALA LISTA! ¡UNO MÁS!"',
     courtX: 54,
-    courtY: 118,
+    courtY: 122,
   },
   {
-    num: '#3',
-    title: 'Right Wing Spacer',
-    titleEs: 'Ala Derecha (Espaciador)',
-    offense: 'Mirrors the left wing, fills behind every basket cut, and stays an open outlet target.',
-    offenseEs: 'Espejea el ala izquierda, rellena detrás de cada corte al aro y se mantiene listo para el pase de salida.',
-    defense: 'Protects weak-side corner, bumps cutters, and locks in 3-second box-outs.',
-    defenseEs: 'Protege la esquina débil, choca a los cortadores y asegura el bloqueo de rebote de 3 segundos.',
-    callout: '"HELP SIDE! BOX OUT!"',
-    calloutEs: '"¡AYUDA! ¡BLOQUEA REBOTE!"',
+    num: '3',
+    roleKey: 'SF',
+    title: 'Small Forward (SF)',
+    titleEs: 'Alero (SF)',
+    offense:
+      'Versatile slasher & connector: makes backdoor cuts, crashes the offensive glass from the weak side, and fills open wing or corner spots.',
+    offenseEs:
+      'Atacante versátil y conector: hace cortes por puerta trasera, ataca el rebote ofensivo desde el lado débil y llena espacios en ala o esquina.',
+    defense:
+      'Guards versatile wings, jumps to the ball in help-side position ("ball-you-man"), and locks down weak-side box-outs.',
+    defenseEs:
+      'Marca alas versátiles, salta al lado de ayuda ("balón-tú-marca") y asegura bloqueos de rebote en el lado débil.',
+    zoneDefense:
+      'Bottom Wing of 2-3 Zone: protects the short corner & baseline three, bumps cutters entering the paint, and helps on low-post seals.',
+    zoneDefenseEs:
+      'Ala baja en Zona 2-3: protege la esquina corta y el triple de esquina, frena cortadores y ayuda en el poste bajo.',
+    callout: '"HELP SIDE! CUTTER!"',
+    calloutEs: '"¡AYUDA! ¡CORTADOR!"',
     courtX: 266,
-    courtY: 118,
+    courtY: 122,
   },
   {
-    num: '#4',
-    title: 'Slasher / Rim Attacker',
-    titleEs: 'Cortador / Atacante al Aro',
-    offense: 'Attacks paint lanes off the catch, finishes off two feet, or kicks out to open shooters.',
-    offenseEs: 'Ataca la pintura al recibir, define con dos pies o saca pase a tiradores abiertos.',
-    defense: 'Patrols baseline & short corner; helps on rim drives and crashes weak-side boards.',
-    defenseEs: 'Cuida la línea de fondo y esquina corta; ayuda en penetraciones y ataca rebotes del lado débil.',
-    callout: '"BASELINE! SHOT UP!"',
-    calloutEs: '"¡FONDO! ¡TIRO ARRIBA!"',
-    courtX: 46,
-    courtY: 46,
+    num: '4',
+    roleKey: 'PF',
+    title: 'Power Forward (PF)',
+    titleEs: 'Ala-Pívot (PF)',
+    offense:
+      'Physical interior-perimeter hybrid: sets solid stationary screens, flashes to the high post/elbow against zones, and finishes off two feet.',
+    offenseEs:
+      'Híbrido físico interior-perímetro: pone pantallas firmes sin moverse, corta al poste alto/codo contra zonas y define con dos pies.',
+    defense:
+      'Protects the weak-side block, rotates as primary rim-helper on drives, and wins tough contact box-outs.',
+    defenseEs:
+      'Protege el bloque del lado débil, rota como primera ayuda en penetraciones y gana bloqueos de rebote con contacto.',
+    zoneDefense:
+      'Bottom Forward of 2-3 Zone: guards baseline corner on ball side, drops immediately to front the low block when ball swings opposite.',
+    zoneDefenseEs:
+      'Delantero bajo en Zona 2-3: cubre la esquina del lado del balón y baja de inmediato a proteger el poste bajo cuando cambia el lado.',
+    callout: '"SCREEN! BOX OUT!"',
+    calloutEs: '"¡PANTALLA! ¡BLOQUEA REBOTE!"',
+    courtX: 52,
+    courtY: 50,
   },
   {
-    num: '#5',
-    title: 'Anchor / Rebound Chief',
-    titleEs: 'Ancla / Jefe de Rebotes',
-    offense: 'Sets solid stationary screens, rim-runs hard in transition, and battles for second-chance boards.',
-    offenseEs: 'Pone cortinas firmes sin moverse, corre fuerte al aro en transición y pelea rebotes ofensivos.',
-    defense: 'Vocal defensive quarterback in the middle; calls every cutter and secures two-hand rebounds.',
-    defenseEs: 'Líder defensivo vocal en el centro; avisa cada corte y asegura rebotes con dos manos.',
-    callout: '"MIDDLE LOCKED! OUTLET!"',
-    calloutEs: '"¡CENTRO CERRADO! ¡SALIDA!"',
-    courtX: 274,
-    courtY: 46,
+    num: '5',
+    roleKey: 'C',
+    title: 'Center (C)',
+    titleEs: 'Pívot (C)',
+    offense:
+      'Paint anchor: establishes deep low-post seals, sets wide ball/away screens, rim-runs in transition, and secures put-back points.',
+    offenseEs:
+      'Ancla de la pintura: gana posición profunda en el poste bajo, pone pantallas amplias, corre al aro en transición y logra segundas oportunidades.',
+    defense:
+      'Defensive quarterback: calls out every screen and cutter loudly, contests vertically with straight arms ("wall up!"), and secures two-hand rebounds + quick outlet.',
+    defenseEs:
+      'Mariscal defensivo: avisa cada pantalla y corte con voz fuerte, defiende vertical con brazos rectos ("¡pared!") y asegura rebotes con dos manos + pase de salida.',
+    zoneDefense:
+      'Middle Anchor of 2-3 Zone: owns the paint, fronts/matches any post entry, directs all four teammates, and cleans every defensive board.',
+    zoneDefenseEs:
+      'Ancla central de Zona 2-3: dueño de la pintura, controla entradas al poste, dirige a sus 4 compañeros y limpia cada rebote defensivo.',
+    callout: '"WALL UP! OUTLET!"',
+    calloutEs: '"¡PARED VERTICAL! ¡SALIDA!"',
+    courtX: 268,
+    courtY: 50,
+  },
+];
+
+export const TRADITIONAL_GAME_SYSTEMS: TraditionalGameSystem[] = [
+  {
+    id: 'motion',
+    titleEn: 'Motion Offense Spacing (Pass & Cut / Screen Away)',
+    titleEs: 'Ofensiva de Movimiento (Pasa y Corta / Pantalla al Lado Contrario)',
+    badgeEn: 'Half-Court Offense',
+    badgeEs: 'Ofensiva Media Cancha',
+    taglineEn: '5 spots spaced 15+ feet apart — never stand still after passing.',
+    taglineEs: '5 espacios separados por 4.5+ metros — nunca te quedes quieto tras pasar.',
+    stepsEn: [
+      'PG enters pass to SG or SF on the wing with crisp two-hand chest/bounce pass.',
+      'Passer immediately executes a hard basket cut (front-cut or back-cut) looking for the give-and-go.',
+      'Weak-side players set an away screen (PF/C screens for opposite wing) and fill every open perimeter spot.',
+      'Read the defense: attack open driving lane off two feet, or kick to the open shooter ("One More!").',
+    ],
+    stepsEs: [
+      'El Base (PG) pasa al Escolta (SG) o Alero (SF) en el ala con pase firme de pecho o picado.',
+      'Quien pasa corta de inmediato hacia el aro buscando devolución (pasa y corta).',
+      'El lado débil pone una pantalla sin balón (PF/C bloquea para el ala contraria) y rellena los espacios abiertos.',
+      'Lee la defensa: ataca el carril libre frenando en dos pies, o saca pase al tirador libre ("¡Uno más!").',
+    ],
+    keyCueEn: 'Rule of Thumb: Pass → Cut → Fill. Zero standing or clustering!',
+    keyCueEs: 'Regla clave: Pasa → Corta → Rellena. ¡Cero amontonamientos!',
+  },
+  {
+    id: 'press-break',
+    titleEn: 'Full-Court Press Break (1-4 & 2-1-2 Alignment)',
+    titleEs: 'Rompe-Presión Cancha Completa (Formación 1-4 y 2-1-2)',
+    badgeEn: 'Anti-Press System',
+    badgeEs: 'Contra Presión',
+    taglineEn: 'Beat traps with crisp passes to the middle — never dribble into corners.',
+    taglineEs: 'Rompe trampas con pases firmes al centro — nunca botes hacia las esquinas.',
+    stepsEn: [
+      'C or PF inbounds immediately (gets feet behind baseline fast); PG & SG flash to free-throw line elbows (1-4 / 2-1-2).',
+      'SF flashes to the middle of the floor ("Middle is King!") as the primary release valve.',
+      'Catch, pivot to face the whole court, and pass ahead over the trap — avoid sideline dribbles.',
+      'Once across half-court, immediately convert 3-on-2 / 2-on-1 or pull out to set Motion Offense.',
+    ],
+    stepsEs: [
+      'C o PF saca rápido desde el fondo; PG y SG se muestran a los codos de tiros libres (1-4 / 2-1-2).',
+      'SF corta al centro de la cancha ("¡El centro manda!") como válvula principal de pase.',
+      'Recibe, pivotea mirando toda la cancha y pasa por encima de la trampa — evita botar contra la banda.',
+      'Al cruzar media cancha, aprovecha ventaja 3 vs 2 / 2 vs 1 o frena para acomodar la ofensiva.',
+    ],
+    keyCueEn: 'Stay out of the "Coffin Corners" along the sidelines & keep your eyes up.',
+    keyCueEs: 'Evita las esquinas trampa junto a la banda y mantén siempre la vista arriba.',
+  },
+  {
+    id: 'blob',
+    titleEn: 'Baseline Out-of-Bounds (BLOB Box Set)',
+    titleEs: 'Saque de Línea de Fondo (Formación en Caja BLOB)',
+    badgeEn: 'Special Situations',
+    badgeEs: 'Situaciones Especiales',
+    taglineEn: 'Clean 4-player box alignment for easy layups & safe entries inside 5 seconds.',
+    taglineEs: 'Formación limpia en caja para bandejas fáciles y saques seguros en menos de 5 segundos.',
+    stepsEn: [
+      'Inbounder (SF or PG) slaps the ball to trigger movement; 4 teammates align on both low blocks and both elbows.',
+      'Option 1 (Rim Layup): PF sets a cross-screen for C diving straight across the lane to the rim.',
+      'Option 2 (Corner Shot): SG curls off PF’s screen to the ball-side short corner for an open jumper.',
+      'Option 3 (Safety Valve): PG pops cleanly back above the 3-point arc so we never take a 5-second violation.',
+    ],
+    stepsEs: [
+      'Quien saca (SF o PG) golpea el balón para activar el movimiento; 4 compañeros forman caja en bloques y codos.',
+      'Opción 1 (Bandeja): PF pone pantalla cruzada para que C corte directo al aro.',
+      'Opción 2 (Tiro en Esquina): SG rodea la pantalla de PF hacia la esquina del balón.',
+      'Opción 3 (Seguridad): PG sale arriba del arco de 3 puntos para jamás perder por violación de 5 segundos.',
+    ],
+    keyCueEn: 'Strong screens, crisp target hands, and always protect the safety valve!',
+    keyCueEs: '¡Pantallas firmes, manos pidiendo el balón y siempre cubrir la opción de seguridad!',
+  },
+  {
+    id: 'transition',
+    titleEn: 'Defensive Transition ("Protect the Paint & Stop Ball")',
+    titleEs: 'Transición Defensiva ("Protege la Pintura y Detén el Balón")',
+    badgeEn: 'Defense Wins CSD',
+    badgeEs: 'La Defensa Gana en CSD',
+    taglineEn: 'CSD Tiebreaker #2 is Fewest Points Allowed — zero uncontested layups!',
+    taglineEs: 'El Desempate #2 de CSD es Menos Puntos Permitidos — ¡cero bandejas libres!',
+    stepsEn: [
+      'On every shot or turnover, the deepest guard (PG/SG) sprints immediately back as Safety to protect the rim.',
+      'Nearest defender calls "BALL!" loudly and stops the ball-handler before they reach the 3-point line.',
+      'Remaining 3 teammates sprint inside the paint first ("Shrink the Floor"), then match out to shooters.',
+      'Remember the CSD +10 Lead Rule: at a 10+ point lead, drop straight into half-court defense immediately.',
+    ],
+    stepsEs: [
+      'En cada tiro o pérdida, el guardia más retrasado (PG/SG) corre de inmediato como Seguridad al aro.',
+      'El defensor más cercano grita "¡BALÓN!" y frena al manejador antes de llegar a la línea de 3 puntos.',
+      'Los otros 3 compañeros corren primero a la pintura ("Cierra el Centro") y luego salen a sus marcas.',
+      'Recuerda la regla CSD de +10: con ventaja de 10+ puntos, retrocede de inmediato a defensa de media cancha.',
+    ],
+    keyCueEn: 'Sprint back inside-out: Rim first → Ball second → Wings third!',
+    keyCueEs: 'Regresa de adentro hacia afuera: ¡Primero el aro → Segundo el balón → Tercero las alas!',
   },
 ];
 
 export const PLAYER_CSD_RULES: PlayerCsdRule[] = [
   {
     num: 1,
-    title: '1 Assigned MV Jersey Per Player (No Swapping!)',
-    titleEs: '1 Uniforme MV Asignado Por Jugador (¡Prohibido Intercambiar!)',
+    title: '1 Assigned MV Jersey & Official Game Ball (29.5" Boys / 28.5" Girls)',
+    titleEs: '1 Uniforme MV Asignado y Balón Oficial (29.5" Varonil / 28.5" Femenil)',
     summary:
-      'CSD sets no max roster cap (4-player minimum on court to avoid forfeit), but every player must wear their own uniquely numbered Monte Vista uniform. Duplicate numbers and sharing or swapping jerseys during a game are strictly banned (Home team wears vests if jersey colors clash).',
+      'CSD requires a 4-player minimum on court to avoid forfeit, and every player must wear their own uniquely numbered Monte Vista jersey (zero duplicate numbers or swapping jerseys; Home team wears vests if jersey colors clash). Boys use official 29.5" regulation balls; Girls use 28.5".',
     summaryEs:
-      'CSD no pone límite máximo de plantilla (mínimo 4 jugadores en cancha para no perder por forfeit), pero cada jugador debe usar su propio uniforme numerado de Monte Vista. Se prohíben números repetidos o intercambiar camisetas durante el partido (el equipo local usa chalecos si chocan colores).',
+      'CSD requiere mínimo 4 jugadores en cancha para no perder por forfeit, y cada jugador debe usar su propia camiseta numerada de Monte Vista (cero números repetidos ni intercambios; el equipo local usa chalecos si chocan colores). Varonil usa balón 29.5"; Femenil usa 28.5".',
     girlsTitle: '1 Assigned MV Jersey & Official 28.5" Girls Game Ball',
     girlsTitleEs: '1 Uniforme MV Asignado y Balón Oficial Femenil 28.5"',
     girlsSummary:
@@ -1012,12 +1131,12 @@ export const PLAYER_CSD_RULES: PlayerCsdRule[] = [
   },
   {
     num: 2,
-    title: 'Report Early to the Score Table (6:20, 4:20, 2:20)',
-    titleEs: 'Repórtate Temprano en la Mesa de Anotación (6:20, 4:20, 2:20)',
+    title: 'Check In Early at the Score Table (Running Clock)',
+    titleEs: 'Repórtate Temprano en la Mesa de Anotación (Reloj Corrido)',
     summary:
-      'Because the 8-minute clock keeps running, the next 5-man unit queues at the score table 20–30 seconds early, checks in with the scorekeeper, and waits for a dead-ball whistle + referee wave before stepping on the court.',
+      'Because each 8-minute quarter runs continuously (stopping only on timeouts, injuries, and the final 2:00 of Q4 if within 10 points), substitutes must check in at the score table early and wait for a dead-ball whistle + referee wave before stepping on the court.',
     summaryEs:
-      'Como el reloj de 8 minutos sigue corriendo, el siguiente grupo de 5 jugadores se forma en la mesa 20–30 segundos antes, se registra con el anotador y espera el silbatazo de bola muerta + señal del árbitro antes de entrar a la cancha.',
+      'Como cada cuarto de 8 minutos es de reloj corrido (solo se detiene en tiempos fuera, lesiones y últimos 2:00 del 4.º cuarto si la diferencia es ≤10), los cambios deben reportarse temprano en la mesa y esperar el silbatazo + señal del árbitro antes de entrar.',
     girlsTitle: 'Check In Early at the Score Table (Running Clock)',
     girlsTitleEs: 'Regístrate Temprano en la Mesa (Reloj Corrido)',
     girlsSummary:
@@ -1102,73 +1221,73 @@ export const GIRLS_MANAGER_ROLES: GirlsManagerRole[] = [
 export const COURT_BRIGADE_ROLES: BrigadeRole[] = [
   {
     num: 1,
-    title: 'Court Quartermaster',
-    category: 'ops',
-    leadDuty: 'Equipment, 29.5" regulation boys game balls, contrasting vests/pinnies, and gym gear readiness.',
-    crossoverDuty: 'Supports Hydration Chief and Bench Marshall with game-day transport and 3:55 PM pack-up.',
+    title: 'Scorebook & Clock Operator',
+    titleEs: 'Operador de Libro Oficial y Reloj',
+    category: 'analytics',
+    leadDuty: 'Tracks quarter clock, 5th-foul quarterly bonus marks, timeouts, and final 2:00 stop-clock rules with calm accuracy.',
+    leadDutyEs: 'Lleva el reloj por cuarto, el bono de 5 faltas, tiempos fuera y las reglas de los últimos 2:00 con precisión.',
+    crossoverDuty: 'Verifies unique jersey numbers with referees and opposing book before tip-off.',
+    crossoverDutyEs: 'Verifica números únicos de camiseta con árbitros y la mesa visitante antes del inicio.',
   },
   {
     num: 2,
-    title: 'Hydration Chief',
-    category: 'ops',
-    leadDuty: 'Water bottle station logistics (labeled personal bottles) and rapid hydration during every 2-min break.',
-    crossoverDuty: 'Leads mandatory post-game bench sweep so zero bottles or trash are left behind.',
+    title: 'Live Stat Tracker (PTS/REB/AST/STL/BLK/TO)',
+    titleEs: 'Estadísticas en Vivo (PTS/REB/AST/ROB/TAP/PER)',
+    category: 'analytics',
+    leadDuty: 'Charts team rebounds, assists, steals, blocks, turnovers, and Opponent Points Allowed for CSD Tiebreaker #2.',
+    leadDutyEs: 'Registra rebotes, asistencias, robos, tapones, pérdidas y Puntos Permitidos para el Desempate #2 CSD.',
+    crossoverDuty: 'Delivers halftime hustle highlights to Coach Green & Coach Nair.',
+    crossoverDutyEs: 'Entrega resumen de esfuerzo al medio tiempo a los entrenadores Green y Nair.',
   },
   {
     num: 3,
-    title: 'Fuel & Nutrition Planner',
+    title: 'Game Film & Framing Operator',
+    titleEs: 'Operador de Video y Encuadre',
     category: 'ops',
-    leadDuty: 'Shares game-day pre/post-game fuel tips and Phoenix dry-air hydration reminders with all 5 squads.',
-    crossoverDuty: 'Checks in on 2:38 PM snack readiness before 4:30 PM / 5:30 PM game tip-offs.',
+    leadDuty: 'Captures steady horizontal wide-angle court film showing all 5 players, half-court spacing, and press-break reads.',
+    leadDutyEs: 'Graba video horizontal estable y amplio mostrando a los 5 jugadores, espaciado y rompe-presión.',
+    crossoverDuty: 'Keeps tripod/iPad charged and captures FERPA-safe team huddle moments.',
+    crossoverDutyEs: 'Mantiene el iPad/trípode cargado y captura momentos seguros (FERPA) del equipo.',
   },
   {
     num: 4,
-    title: 'Practice Expediter',
-    category: 'court',
-    leadDuty: 'Runs the 3:00–3:55 PM drill clock and crisp transition whistles so every minute maximizes reps.',
-    crossoverDuty: 'Announces 3:55 PM wrap-up for prompt 4:00 PM Activity Bus and parent pick-up.',
+    title: 'Court Equipment Quartermaster',
+    titleEs: 'Encargado de Balones y Equipo de Cancha',
+    category: 'ops',
+    leadDuty: 'Manages 29.5" regulation boys game balls, warm-up ball rack, cones, contrasting vests, and gym gear readiness.',
+    leadDutyEs: 'Administra los balones oficiales 29.5", carrito, conos, chalecos y equipo listo antes del inicio.',
+    crossoverDuty: 'Leads crisp 3:55 PM equipment pack-up so every athlete makes the 4:00 PM bus/pick-up.',
+    crossoverDutyEs: 'Coordina recoger todo a las 3:55 PM para la salida puntual de las 4:00 PM.',
   },
   {
     num: 5,
-    title: 'Drill & Rebound Specialist',
-    category: 'court',
-    leadDuty: 'Powers high-rep shooting, passing, and press-break stations with crisp rebound-and-pass feeds.',
-    crossoverDuty: 'Steps in as inbounder or cone lead during full-court 5-man platoon scrimmages.',
+    title: 'Hydration & Bench Sweep Chief',
+    titleEs: 'Jefe de Hidratación y Limpieza de Banca',
+    category: 'ops',
+    leadDuty: 'Organizes labeled personal water bottles for instant timeout access and keeps towels/bench area safe and dry.',
+    leadDutyEs: 'Organiza botellas personales marcadas para tiempos fuera y mantiene la banca seca y segura.',
+    crossoverDuty: 'Leads mandatory post-game bench & bleacher cleanup sweep representing Blue Devils pride.',
+    crossoverDutyEs: 'Lidera la limpieza obligatoria de banca y gradas al terminar cada partido.',
   },
   {
     num: 6,
-    title: 'Fundamentals Charter',
-    category: 'analytics',
-    leadDuty: 'Tracks team turnovers, 3-second box-outs, and rim-contact free-throw discipline (team totals only).',
-    crossoverDuty: 'Monitors 5-foul quarterly bonus threshold and reports team habits to Coach Green.',
+    title: 'Practice Clock & Drill Expediter',
+    titleEs: 'Cronómetro y Coordinador de Ejercicios',
+    category: 'court',
+    leadDuty: 'Runs the 3:00–3:55 PM station timer, rebounds during shooting drills, and passes crisp feeds to keep reps high.',
+    leadDutyEs: 'Lleva el cronómetro de estaciones (3:00–3:55 PM), rebotea en tiros y da pases precisos.',
+    crossoverDuty: 'Helps reset scrimmage cones and announces the 3:55 PM wrap-up cue.',
+    crossoverDutyEs: 'Acomoda conos de práctica y anuncia el cierre a las 3:55 PM.',
   },
   {
     num: 7,
-    title: 'Paint & Hustle Auditor',
-    category: 'analytics',
-    leadDuty: 'Charts team rebounds, loose-ball dives, sprint-backs, and 3-second paint discipline.',
-    crossoverDuty: 'Tracks Opponent Points Allowed to support our CSD Tiebreaker #2 team defense goal.',
-  },
-  {
-    num: 8,
-    title: 'Spacing & Pass Mapper',
-    category: 'analytics',
-    leadDuty: 'Maps floor balance, 5-Out perimeter spacing, and "One More" extra-pass possessions.',
-    crossoverDuty: 'Assists Drill & Rebound Specialists during half-court spacing stations.',
-  },
-  {
-    num: 9,
-    title: 'Bench & Sub Marshall',
+    title: 'Bench Leadership & Timeout Huddle Lead',
+    titleEs: 'Líder de Banca y Energía en Tiempos Fuera',
     category: 'court',
-    leadDuty: 'Queues the next 5-man Color Squad 20–30s early (6:20, 4:20, 2:20) for score-table check-in.',
-    crossoverDuty: 'Verifies unique jersey numbers with scorebook before tip-off (zero duplicates/swapping).',
-  },
-  {
-    num: 10,
-    title: 'Culture, Film & Hype Lead',
-    category: 'ops',
-    leadDuty: 'Drives bench energy, instant 5-man swap high-fives, sportsmanship, and team huddle highlights.',
-    crossoverDuty: 'Captures team spacing film clips (FERPA-safe) and welcomes visiting teams/refs.',
+    leadDuty: 'Arranges timeout chairs, greets subbing players with high-fives, tracks team fouls aloud, and keeps bench energy loud and positive.',
+    leadDutyEs: 'Acomoda sillas de tiempo fuera, recibe cambios con choque de manos y mantiene energía positiva en banca.',
+    crossoverDuty: 'Welcomes visiting teams & referees at Monte Vista Gym with first-class sportsmanship.',
+    crossoverDutyEs: 'Recibe a equipos visitantes y árbitros en Monte Vista con deportividad ejemplar.',
   },
 ];
 
@@ -1210,27 +1329,29 @@ export const SHELL_COPY = {
     tabs: {
       today: { label: 'Today & Schedule', short: 'Schedule' },
       cards: { label: 'Player Cards', short: 'Cards' },
-      parents: { label: 'Parents & Families', short: 'Parents' },
-      players: { label: 'Players & Brigade', short: 'Players' },
+      tools: { label: 'Player Tools', short: 'Tools' },
+      players: { label: 'Playbook & Ops', short: 'Playbook' },
+      parents: { label: 'Parents & Intake', short: 'Parents' },
       coach: { label: 'Coach Toolkit', short: 'Coach' },
     },
     footerPrintEligibility: 'Print Eligibility Form',
     footerPrintFamilyRules: 'Print Family Rules Guide',
+    footerPrintIntake: 'Print Parent Intake Form',
     today: {
       phoenixTime: 'Phoenix Time (MST)',
-      boysHeadCoach: 'Boys Head Coach',
+      boysHeadCoach: 'Boys Co-Coaches',
       homeCampusGirls: 'Home Campus & Girls Program',
       girlsCoachLabel: 'Girls Coach:',
       textBtn: 'Text',
       mvGymMap: 'Monte Vista Gym Map',
-      parentRulesBtn: 'Español / Parent Rules',
+      parentRulesBtn: 'Parent Intake / Rules',
       gameDayBadge: 'GAME DAY TODAY',
       preseasonBadge: 'Preseason Window (Dec 3 – Jan 4)',
       nextGameBadge: 'Next Scheduled Game',
       untilTipoff: 'until tip-off',
       preseasonFocusTitle: 'Preseason Focus:',
       preseasonFocusBody:
-        'Building conditioning, 5-Color Platoon chemistry, and Room C105 weekly eligibility. Mon, Jan 4, 2027 is our first day back from winter break (practice only — no games).',
+        'Building conditioning, traditional 5-position basketball spacing, Ops Crew game-day readiness, and Room C105 weekly eligibility. Mon, Jan 4, 2027 is our first day back from winter break (practice only — no games).',
       boysTipoffLabel: 'Boys Tip-Off:',
       todayStatusLabel: 'Today’s Practice & Bus Status',
       monFriShort: 'Mon/Tue/Thu/Fri:',
@@ -1240,7 +1361,7 @@ export const SHELL_COPY = {
       homeAdvTitle: '6 of 8 Regular-Season Games Are Played Inside Monte Vista’s Gym!',
       homeAdvBody:
         'In addition to our 4 official home games, Machan (Tue, Jan 19) and Loma Linda (Mon, Feb 22) play at Monte Vista (MV is listed as the Visiting team on the scoreboard). We have only 2 true road trips all regular season (Biltmore Prep 1/26 & Excelencia @ TCA 1/28).',
-      weeklyEligBtn: 'Weekly Eligibility Form',
+      weeklyEligBtn: 'Playbook & Eligibility',
       standingsTitle: '2026–27 Season Record & CSD Standings',
       overallRecord: 'Overall Record (W–L–T)',
       csdPoints: 'CSD League Points',
@@ -1276,7 +1397,7 @@ export const SHELL_COPY = {
       lockFamilyBtn: 'Hide Family Photos',
       familyUnlockedBadge: 'Family Photos Unlocked',
       publicEmpty:
-        'No highlight photos posted yet — Coach Green can upload practice spacing & scoreboard shots from Coach Toolkit.',
+        'No highlight photos posted yet — Co-Coaches Green & Nair can upload practice & game shots from Coach Toolkit.',
       liveAlertLabel: 'Live Team Alert',
       dismissAlert: 'Dismiss alert',
     },
@@ -1285,29 +1406,31 @@ export const SHELL_COPY = {
     brandSub: 'mvteam.win · Básquetbol Varonil (6–8)',
     skipToContent: 'Ir al contenido principal',
     tabs: {
-      today: { label: 'Hoy y Calendario', short: 'Calendario' },
+      today: { label: 'Hoy y Calendario', short: 'Juegos' },
       cards: { label: 'Tarjetas', short: 'Tarjetas' },
-      parents: { label: 'Padres y Familias', short: 'Padres' },
-      players: { label: 'Jugadores y Brigada', short: 'Jugadores' },
+      tools: { label: 'Herramientas', short: 'Tools' },
+      players: { label: 'Jugadas y Ops', short: 'Jugadas' },
+      parents: { label: 'Padres y Registro', short: 'Padres' },
       coach: { label: 'Panel del Coach', short: 'Coach' },
     },
     footerPrintEligibility: 'Imprimir Hoja de Elegibilidad',
     footerPrintFamilyRules: 'Imprimir Guía Familiar CSD',
+    footerPrintIntake: 'Imprimir Formulario para Padres',
     today: {
       phoenixTime: 'Hora de Phoenix (MST)',
-      boysHeadCoach: 'Entrenador Principal Varonil',
+      boysHeadCoach: 'Co-Entrenadores Varonil',
       homeCampusGirls: 'Gimnasio Local y Equipo Femenil',
       girlsCoachLabel: 'Entrenadora Femenil:',
       textBtn: 'Texto',
       mvGymMap: 'Mapa del Gimnasio MV',
-      parentRulesBtn: 'Reglas para Padres',
+      parentRulesBtn: 'Formulario / Reglas',
       gameDayBadge: 'DÍA DE JUEGO HOY',
       preseasonBadge: 'Pretemporada (3 dic – 4 ene)',
       nextGameBadge: 'Próximo Juego Programado',
       untilTipoff: 'para el inicio',
       preseasonFocusTitle: 'Enfoque de Pretemporada:',
       preseasonFocusBody:
-        'Acondicionamiento, química en los 5 grupos de colores y elegibilidad semanal del Salón C105. El lun 4 de ene de 2027 es el regreso de vacaciones (solo práctica, sin juegos).',
+        'Acondicionamiento, básquetbol tradicional de 5 posiciones, preparación del Equipo de Operaciones y elegibilidad semanal del Salón C105. El lun 4 de ene de 2027 es el regreso de vacaciones (solo práctica, sin juegos).',
       boysTipoffLabel: 'Inicio Varonil:',
       todayStatusLabel: 'Estado de Práctica y Camión de Hoy',
       monFriShort: 'Lun/Mar/Jue/Vie:',
@@ -1317,7 +1440,7 @@ export const SHELL_COPY = {
       homeAdvTitle: '¡6 de los 8 Juegos de Temporada Regular Se Juegan en Monte Vista!',
       homeAdvBody:
         'Además de nuestros 4 juegos de local, Machan (mar 19 ene) y Loma Linda (lun 22 feb) se juegan aquí en el gimnasio de Monte Vista (MV figura como Visitante en el marcador). Solo hay 2 viajes fuera en toda la temporada (Biltmore Prep 26 ene y Excelencia en TCA 28 ene).',
-      weeklyEligBtn: 'Hoja de Elegibilidad',
+      weeklyEligBtn: 'Jugadas y Elegibilidad',
       standingsTitle: 'Récord 2026–27 y Posiciones CSD',
       overallRecord: 'Récord General (G–P–E)',
       csdPoints: 'Puntos de Liga CSD',
@@ -1353,7 +1476,7 @@ export const SHELL_COPY = {
       lockFamilyBtn: 'Ocultar Fotos Familiares',
       familyUnlockedBadge: 'Fotos Familiares Desbloqueadas',
       publicEmpty:
-        'Aún no hay fotos publicadas — el Coach Green puede subir momentos de práctica desde el Panel del Coach.',
+        'Aún no hay fotos publicadas — los Co-Entrenadores Green y Nair pueden subir fotos desde el Panel del Coach.',
       liveAlertLabel: 'Aviso en Vivo del Equipo',
       dismissAlert: 'Cerrar aviso',
     },
@@ -1366,7 +1489,7 @@ export const SHELL_COPY = {
 export const PARENTS_COPY = {
   en: {
     pageTitle: 'Parents & Families Hub',
-    pageSub: 'Daily pick-up times, official August 2026 CSD rules, gym directions, and direct Coach contact.',
+    pageSub: 'Parent intake & dismissal form, daily pick-up times, August 2026 CSD rules, gym maps, and direct Co-Coach contact.',
     printRulesBtn: 'Print 1-Page CSD Family Rules Guide',
     practiceHeading: 'Daily Practice & Prompt 4:00 PM Pick-Up Rules',
     regDaysTitle: 'Monday · Tuesday · Thursday · Friday',
@@ -1389,20 +1512,22 @@ export const PARENTS_COPY = {
     check1: 'Send a labeled, filled water bottle every day (players bring their own water; no shared water at venues).',
     check2: 'Help clean up bench and bleacher trash after every game to represent Blue Devils pride.',
     check3: 'Review and sign your student’s Weekly Room C105 Eligibility Form each week (C or above in all classes + satisfactory behavior).',
-    check4: 'Use the Parent Text Line (619-807-3603) or email cgreen@creightonschools.org ahead of time for any family schedule or ride updates.',
+    check4: 'Use the Parent Text Line (619-807-3603) or email cjgreen@creightonschools.org / dnair@creightonschools.org ahead of time for any family schedule or ride updates.',
     venuesTitle: 'Creighton District Gym Maps & Addresses',
     venuesSub: 'One-tap Google Maps navigation or copy address for all 2026–27 venues.',
     openMaps: 'Google Maps',
     copyAddr: 'Copy Address',
     copiedAddr: 'Copied!',
-    contactTitle: 'Quick Parent Contact — Coach Mr. Cameron Green',
-    contactSub: 'Room C105 (7th & 8th Science) · Parent Text Line: 619-807-3603 · cgreen@creightonschools.org',
+    contactTitle: 'Quick Parent Contact — Boys Co-Coaches',
+    contactSub:
+      'Co-Coach Mr. Cameron Green (Room C105 · cjgreen@creightonschools.org · Text 619-807-3603) & Co-Coach Mr. Drew Nair (dnair@creightonschools.org)',
     textCoachBtn: 'Text Coach Green (619-807-3603)',
-    emailCoachBtn: 'Email Coach Green',
+    emailCoachBtn: 'Email Mr. Green',
+    emailCoCoachBtn: 'Email Mr. Nair',
   },
   es: {
     pageTitle: 'Centro para Padres y Familias',
-    pageSub: 'Horarios diarios de recogida, reglas oficiales CSD (agosto 2026), mapas de gimnasios y contacto con el entrenador.',
+    pageSub: 'Formulario de registro y salida, horarios de recogida, reglas oficiales CSD (agosto 2026), mapas y contacto directo.',
     printRulesBtn: 'Imprimir Guía Familiar CSD (1 Página)',
     practiceHeading: 'Práctica Diaria y Reglas de Recogida Puntual a las 4:00 PM',
     regDaysTitle: 'Lunes · Martes · Jueves · Viernes',
@@ -1425,15 +1550,17 @@ export const PARENTS_COPY = {
     check1: 'Envía una botella de agua llena y marcada todos los días (cada jugador trae su propia agua; no se proporciona agua compartida).',
     check2: 'Ayuda a recoger la basura de la banca y las gradas al terminar cada juego para representar con orgullo a los Blue Devils.',
     check3: 'Revisa y firma cada semana la Hoja de Elegibilidad del Salón C105 (C o superior en todas las clases y conducta satisfactoria).',
-    check4: 'Usa la línea de texto para padres (619-807-3603) o el correo cgreen@creightonschools.org con anticipación para avisos de horario o transporte.',
+    check4: 'Usa la línea de texto para padres (619-807-3603) o escribe a cjgreen@creightonschools.org / dnair@creightonschools.org con anticipación para avisos de transporte.',
     venuesTitle: 'Mapas y Direcciones de Gimnasios del Distrito Creighton',
     venuesSub: 'Abre Google Maps con un toque o copia la dirección para todas las sedes 2026–27.',
     openMaps: 'Google Maps',
     copyAddr: 'Copiar Dirección',
     copiedAddr: '¡Copiada!',
-    contactTitle: 'Contacto Rápido para Padres — Entrenador Sr. Cameron Green',
-    contactSub: 'Salón C105 (Ciencias 7.º y 8.º) · Texto Padres: 619-807-3603 · cgreen@creightonschools.org',
+    contactTitle: 'Contacto Rápido para Padres — Co-Entrenadores Varonil',
+    contactSub:
+      'Co-Entrenador Sr. Cameron Green (Salón C105 · cjgreen@creightonschools.org · Texto 619-807-3603) y Co-Entrenador Sr. Drew Nair (dnair@creightonschools.org)',
     textCoachBtn: 'Enviar Texto al Sr. Green (619-807-3603)',
-    emailCoachBtn: 'Enviar Correo al Sr. Green',
+    emailCoachBtn: 'Correo al Sr. Green',
+    emailCoCoachBtn: 'Correo al Sr. Nair',
   },
 } as const;

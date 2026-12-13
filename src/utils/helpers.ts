@@ -40,7 +40,7 @@ export async function copyTextSafely(text: string): Promise<boolean> {
   }
 }
 
-export type PrintDocId = 'eligibility' | 'family-rules';
+export type PrintDocId = 'eligibility' | 'family-rules' | 'player-tools' | 'parent-intake';
 
 export function triggerPrintDocument(docId: PrintDocId): void {
   document.body.setAttribute('data-print-doc', docId);

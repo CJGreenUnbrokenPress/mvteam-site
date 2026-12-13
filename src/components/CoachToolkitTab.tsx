@@ -27,7 +27,6 @@ import {
 import {
   AnnouncementTone,
   COACH_HOSTING_CHECKLIST,
-  COLOR_PLATOONS,
   Game1DateOption,
   GameScore,
   LiveAnnouncement,
@@ -37,6 +36,10 @@ import {
   ScheduleTeam,
   updateTeamSlice,
 } from '../data/programData';
+import {
+  createDefaultTradingCardSlots,
+  getRoleMeta,
+} from '../data/tradingCardsData';
 import {
   safeGetStorage,
   safeSetStorage,
@@ -91,11 +94,25 @@ const INITIAL_FOULS: Record<PeriodKey, PeriodFouls> = {
   OT: { mv: 0, opp: 0 },
 };
 
-const QUEUE_MARKS = [
-  { shift: 'Shift 1', clock: '8:00 – 6:00', queueAt: 'Queue @ 6:20' },
-  { shift: 'Shift 2', clock: '6:00 – 4:00', queueAt: 'Queue @ 4:20' },
-  { shift: 'Shift 3', clock: '4:00 – 2:00', queueAt: 'Queue @ 2:20' },
-  { shift: 'Shift 4', clock: '2:00 – 0:00', queueAt: 'Finish Qtr' },
+type CourtPositionKey = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
+const COURT_POSITIONS: CourtPositionKey[] = ['PG', 'SG', 'SF', 'PF', 'C'];
+
+const BOYS_DEPTH_BY_POS: Record<CourtPositionKey, string[]> = (() => {
+  const slots = createDefaultTradingCardSlots();
+  const map: Record<CourtPositionKey, string[]> = { PG: [], SG: [], SF: [], PF: [], C: [] };
+  for (const s of slots) {
+    if (s.role === 'OPS') continue;
+    const tag = s.tier === 'reserve' ? ' [Res]' : '';
+    map[s.role].push(`${s.displayName}${tag}`);
+  }
+  return map;
+})();
+
+const GIRLS_ROTATION_SETS = [
+  { id: 'unit-a', label: 'Unit 1 (Starters)', note: 'Primary 5-Position Half-Court Alignment' },
+  { id: 'unit-b', label: 'Unit 2 (Rotation)', note: 'Fresh Legs · Active Reserves Mix' },
+  { id: 'press-break', label: 'Press Break 2-1-2', note: 'Ball-Handlers + Middle Flash' },
+  { id: 'zone-23', label: '2-3 Zone Lock', note: 'Protect Paint · Tiebreaker #2 Defense' },
 ];
 
 type WakeLockSentinelLike = {
@@ -263,8 +280,14 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
 
   // 4. Live Court-Side Game Helper State
   const [period, setPeriod] = useState<PeriodKey>('Q1');
-  const [activeSquadIdx, setActiveSquadIdx] = useState<number>(0);
-  const [activeShiftIdx, setActiveShiftIdx] = useState<number>(0);
+  const [lineupIndexByPos, setLineupIndexByPos] = useState<Record<CourtPositionKey, number>>({
+    PG: 0,
+    SG: 0,
+    SF: 0,
+    PF: 0,
+    C: 0,
+  });
+  const [girlsSetIdx, setGirlsSetIdx] = useState<number>(0);
   const [foulsByPeriod, setFoulsByPeriod] = useState<Record<PeriodKey, PeriodFouls>>(INITIAL_FOULS);
 
   const [fullH1, setFullH1] = useState<[boolean, boolean]>([false, false]);
@@ -273,8 +296,6 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
   const [otTimeout, setOtTimeout] = useState<boolean>(false);
   const [tenPtLeadActive, setTenPtLeadActive] = useState<boolean>(false);
 
-  const currentSquad = COLOR_PLATOONS[activeSquadIdx];
-  const nextSquad = COLOR_PLATOONS[(activeSquadIdx + 1) % COLOR_PLATOONS.length];
   const currentFouls = foulsByPeriod[period];
 
   const adjustFoul = (side: 'mv' | 'opp', delta: number) => {
@@ -291,9 +312,22 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     });
   };
 
-  const advancePlatoon = () => {
-    setActiveSquadIdx((prev) => (prev + 1) % COLOR_PLATOONS.length);
-    setActiveShiftIdx((prev) => (prev + 1) % QUEUE_MARKS.length);
+  const cyclePositionPlayer = (pos: CourtPositionKey) => {
+    setLineupIndexByPos((prev) => ({
+      ...prev,
+      [pos]: (prev[pos] + 1) % Math.max(1, BOYS_DEPTH_BY_POS[pos].length),
+    }));
+  };
+
+  const applyBoysLineupPreset = (preset: 'starters' | 'second' | 'reserves') => {
+    const next: Record<CourtPositionKey, number> = { PG: 0, SG: 0, SF: 0, PF: 0, C: 0 };
+    for (const pos of COURT_POSITIONS) {
+      const list = BOYS_DEPTH_BY_POS[pos];
+      if (preset === 'starters') next[pos] = 0;
+      else if (preset === 'second') next[pos] = Math.min(1, list.length - 1);
+      else next[pos] = Math.max(0, list.length - 1);
+    }
+    setLineupIndexByPos(next);
   };
 
   const resetCurrentQuarterFouls = () => {
@@ -305,8 +339,8 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
 
   const resetFullGameTracker = () => {
     setPeriod('Q1');
-    setActiveSquadIdx(0);
-    setActiveShiftIdx(0);
+    setLineupIndexByPos({ PG: 0, SG: 0, SF: 0, PF: 0, C: 0 });
+    setGirlsSetIdx(0);
     setFoulsByPeriod(INITIAL_FOULS);
     setFullH1([false, false]);
     setFullH2([false, false]);
@@ -579,7 +613,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
             >
               {isGirlsHub
                 ? `Coach ${PROGRAM_INFO.girlsCoach} · Girls Bench & Home-Gym Operations`
-                : `Coach ${PROGRAM_INFO.headCoach} · Bench & Home-Gym Operations`}
+                : `Co-Coaches ${PROGRAM_INFO.boysCoCoachesLabel} · Bench & Home-Gym Operations`}
             </p>
             <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-1">
               {isGirlsHub
@@ -588,8 +622,8 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
             </h1>
             <p className="text-sm sm:text-base text-blue-100 mt-1">
               {isGirlsHub
-                ? 'Pre-game 28.5" CSD hosting checklist, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and Coach PIN publishing tools.'
-                : 'Pre-game 29.5" CSD hosting checklist, 2-minute 5-Color Platoon shifter, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and Coach PIN publishing tools.'}
+                ? 'Pre-game 28.5" CSD hosting checklist, 5-position lineup helper, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and Coach PIN publishing tools.'
+                : 'Pre-game 29.5" CSD hosting checklist, 5-position lineup & depth tracker, quarterly 5-foul bonus monitor, timeout tracker, +10 lead press cap alert, and Coach PIN publishing tools.'}
             </p>
           </div>
 
@@ -780,87 +814,112 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
           </div>
         </div>
 
-        {/* QUARTER SELECTOR + 2-MINUTE PLATOON SHIFT TRACKER */}
+        {/* QUARTER SELECTOR + TRADITIONAL 5-POSITION LINEUP & ROTATION TRACKER */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Platoon Shift Tracker */}
-          <div className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+          {/* Traditional 5-Position Rotation Tracker */}
+          <div className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-athletic text-lg font-black text-[#172554] flex items-center gap-2">
                 <Users className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
-                2-Minute Platoon Shift Tracker
+                5-Position Lineup &amp; Rotation Tracker
               </h3>
-              <button
-                type="button"
-                onClick={advancePlatoon}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold text-sm transition-colors"
-              >
-                Next 5-Man Shift →
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className={`${currentSquad.cssClass} rounded-xl p-3.5 shadow-xs`}>
-                <p className="text-xs font-extrabold uppercase tracking-wider opacity-90">
-                  On Court Now
-                </p>
-                <p className="font-athletic text-xl font-black mt-0.5">{currentSquad.name}</p>
-              </div>
-              <div className="rounded-xl bg-white border-2 border-dashed border-[#1e3a8a] p-3.5">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-                  Queue at Score Table
-                </p>
-                <p className="font-athletic text-xl font-black text-[#172554] mt-0.5">
-                  {nextSquad.name}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-5 gap-1.5">
-              {COLOR_PLATOONS.map((sq, i) => (
-                <button
-                  key={sq.id}
-                  type="button"
-                  aria-pressed={i === activeSquadIdx}
-                  onClick={() => setActiveSquadIdx(i)}
-                  className={`${sq.cssClass} min-h-[44px] rounded-lg text-xs font-extrabold transition-all ${
-                    i === activeSquadIdx
-                      ? 'ring-2 ring-offset-2 ring-[#172554] scale-[1.02]'
-                      : 'opacity-75 hover:opacity-100'
-                  }`}
-                >
-                  {sq.id.toUpperCase()}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-                8:00 Running Clock Queue Marks (20–30s Early Check-In)
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {QUEUE_MARKS.map((mark, idx) => (
+              {!isGirlsHub && (
+                <div className="flex flex-wrap gap-1">
                   <button
-                    key={mark.shift}
                     type="button"
-                    onClick={() => setActiveShiftIdx(idx)}
-                    className={`min-h-[44px] rounded-lg px-2 py-1.5 text-left border transition-colors ${
-                      activeShiftIdx === idx
-                        ? 'bg-[#172554] text-white border-[#172554]'
-                        : 'bg-white text-slate-800 border-slate-300 hover:bg-blue-50'
-                    }`}
+                    onClick={() => applyBoysLineupPreset('starters')}
+                    className="min-h-[36px] px-2.5 rounded-lg bg-[#172554] text-amber-300 text-[11px] font-extrabold"
                   >
-                    <p className="text-xs font-extrabold">{mark.clock}</p>
-                    <p
-                      className={`text-[11px] font-bold ${
-                        activeShiftIdx === idx ? 'text-amber-300' : 'text-[#1e3a8a]'
+                    Unit 1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyBoysLineupPreset('second')}
+                    className="min-h-[36px] px-2.5 rounded-lg bg-white border border-slate-300 text-slate-800 text-[11px] font-extrabold hover:bg-slate-100"
+                  >
+                    Unit 2
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyBoysLineupPreset('reserves')}
+                    className="min-h-[36px] px-2.5 rounded-lg bg-sky-100 border border-sky-300 text-sky-950 text-[11px] font-extrabold hover:bg-sky-200"
+                  >
+                    Reserves
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {isGirlsHub ? (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-600">
+                  Tap active alignment set for Girls bench coordination (28.5&quot; game ball):
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {GIRLS_ROTATION_SETS.map((set, idx) => (
+                    <button
+                      key={set.id}
+                      type="button"
+                      onClick={() => setGirlsSetIdx(idx)}
+                      className={`min-h-[54px] rounded-xl p-3 text-left border-2 transition-colors ${
+                        girlsSetIdx === idx
+                          ? 'bg-[#0c4a6e] border-sky-400 text-white'
+                          : 'bg-white border-slate-200 text-slate-800 hover:bg-sky-50'
                       }`}
                     >
-                      {mark.queueAt}
-                    </p>
-                  </button>
-                ))}
+                      <p className="text-sm font-black">{set.label}</p>
+                      <p
+                        className={`text-[11px] font-semibold ${
+                          girlsSetIdx === idx ? 'text-sky-200' : 'text-slate-600'
+                        }`}
+                      >
+                        {set.note}
+                      </p>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-600">
+                  Tap any position (1–5) to cycle through Roster Players &amp; Active Reserves on the floor:
+                </p>
+                <div className="space-y-1.5">
+                  {COURT_POSITIONS.map((pos, idx) => {
+                    const rMeta = getRoleMeta(pos);
+                    const depthList = BOYS_DEPTH_BY_POS[pos];
+                    const activePlayer = depthList[lineupIndexByPos[pos]] || '—';
+                    return (
+                      <button
+                        key={pos}
+                        type="button"
+                        onClick={() => cyclePositionPlayer(pos)}
+                        className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-blue-50/50 border-2 flex items-center justify-between gap-2 text-left transition-colors"
+                        style={{ borderColor: rMeta.accentHex }}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="px-2 py-0.5 rounded-md text-xs font-black shrink-0"
+                            style={{
+                              backgroundColor: rMeta.accentHex,
+                              color: pos === 'PG' ? '#0f172a' : '#ffffff',
+                            }}
+                          >
+                            {idx + 1} · {pos}
+                          </span>
+                          <span className="font-bold text-sm text-slate-950 truncate">
+                            {activePlayer}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-extrabold text-slate-500 shrink-0">
+                          Sub →
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Per-Quarter Team Foul Counter */}

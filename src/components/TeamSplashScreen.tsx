@@ -106,15 +106,20 @@ export const TeamSplashScreen: React.FC<TeamSplashScreenProps> = ({
                 <h2 className="font-athletic text-2xl sm:text-3xl font-black text-white leading-tight">
                   {lang === 'es' ? 'Centro Varonil Blue Devils' : 'Boys Basketball Hub'}
                 </h2>
-                <p className="text-sm sm:text-base font-bold text-yellow-200 mt-1">
-                  {lang === 'es'
-                    ? `Entrenador: ${PROGRAM_INFO.headCoach} · Salón C105`
-                    : `Head Coach: ${PROGRAM_INFO.headCoach} · Room C105`}
-                </p>
-                <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                  {lang === 'es'
-                    ? '6 de 8 juegos en Monte Vista · Sistema de 5 Escuadras · Brigada de Cancha'
-                    : '6 of 8 regular-season games at Monte Vista · 5-Color Platoons · Court Brigade'}
+                <div className="mt-1.5 space-y-0.5 text-sm font-bold text-yellow-200">
+                  <p>
+                    {lang === 'es'
+                      ? `Co-Entrenador: ${PROGRAM_INFO.headCoach} · Salón C105`
+                      : `Co-Coach: ${PROGRAM_INFO.headCoach} · Room C105`}
+                  </p>
+                  <p>
+                    {lang === 'es'
+                      ? `Co-Entrenador: ${PROGRAM_INFO.coCoach}`
+                      : `Co-Coach: ${PROGRAM_INFO.coCoach}`}
+                  </p>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-300 mt-1.5">
+                  {lang === 'es' ? PROGRAM_INFO.boysTaglineEs : PROGRAM_INFO.boysTaglineEn}
                 </p>
               </div>
 
