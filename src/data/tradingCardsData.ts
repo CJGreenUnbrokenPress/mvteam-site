@@ -288,7 +288,7 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
     count: 12,
     badgeClass: 'bg-amber-400 text-slate-950',
     borderClass: 'border-amber-400',
-    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_9jw1yx9jw1yx9jw1__1__1b1bde9f.jpeg',
+    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_94nr1494nr1494nr__3___1__13ea5833.jpeg',
     bundledDataUrl: BUNDLED_POSTER_DATA_URLS.roster,
   },
   {
@@ -300,7 +300,7 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
     count: 5,
     badgeClass: 'bg-sky-400 text-slate-950',
     borderClass: 'border-sky-400',
-    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_9jw1yx9jw1yx9jw1_f5e54d26.jpeg',
+    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_94nr1494nr1494nr__4___1__c19ae788.jpeg',
     bundledDataUrl: BUNDLED_POSTER_DATA_URLS.reserve,
   },
   {
@@ -312,7 +312,7 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
     count: 12,
     badgeClass: 'bg-teal-400 text-slate-950',
     borderClass: 'border-teal-400',
-    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_a6oo61a6oo61a6oo_4a9002c3.jpeg',
+    fullAssetPath: './assets/aistudio/Gemini_Generated_Image_94nr1494nr1494nr__5___1__9c1ae479.jpeg',
     bundledDataUrl: BUNDLED_POSTER_DATA_URLS.ops,
   },
 ];
@@ -355,11 +355,11 @@ const OFFICIAL_BOYS_ROSTER_SEED: OfficialBoysSeed[] = [
   // OPS (12)
   { cardNumber: 4, displayName: 'Kevin Brito', grade: '7th', tier: 'ops', role: 'OPS' },
   { cardNumber: 5, displayName: 'Ryan Marshall', grade: '7th', tier: 'ops', role: 'OPS' },
-  { cardNumber: 8, displayName: 'Brandon Granados', grade: '8th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 8, displayName: 'Brandon Granados', grade: '7th', tier: 'ops', role: 'OPS' },
   { cardNumber: 9, displayName: 'Asher Finch Luna', grade: '6th', tier: 'ops', role: 'OPS' },
-  { cardNumber: 13, displayName: 'Victor Castillo', grade: '8th', tier: 'ops', role: 'OPS' },
-  { cardNumber: 14, displayName: 'Sebastian Ulloa', grade: '8th', tier: 'ops', role: 'OPS' },
-  { cardNumber: 16, displayName: 'Richard Yazzi', grade: '8th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 13, displayName: 'Victor Castillo', grade: '7th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 14, displayName: 'Sebastian Ulloa', grade: '6th', tier: 'ops', role: 'OPS' },
+  { cardNumber: 16, displayName: 'Richard Yazzi', grade: '6th', tier: 'ops', role: 'OPS' },
   { cardNumber: 21, displayName: 'Rodrigo Ulloa', grade: '8th', tier: 'ops', role: 'OPS' },
   { cardNumber: 22, displayName: 'Carlos Ramirez', grade: '8th', tier: 'ops', role: 'OPS' },
   { cardNumber: 23, displayName: 'Dylan Hernandez', grade: '7th', tier: 'ops', role: 'OPS' },
