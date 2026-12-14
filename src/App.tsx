@@ -42,6 +42,13 @@ import {
 } from './components/ParentIntakeForm';
 import { PrintSheets } from './components/PrintSheets';
 import { TeamSplashScreen } from './components/TeamSplashScreen';
+import { MandatoryMeetingAlert } from './components/MandatoryMeetingAlert';
+
+// ============================================================================
+// AUTO-EXPIRATION TOGGLE: Flip to `false` right after Tuesday, Dec 15 (4:15 PM)
+// to cleanly remove the opening Mandatory Parent Meeting takeover alert.
+// ============================================================================
+const SHOW_MANDATORY_MEETING_ALERT = true;
 
 interface NavTabDef {
   id: AudienceTabId;
@@ -146,6 +153,7 @@ function syncUrlTeamParam(team: ScheduleTeam, tab?: AudienceTabId) {
 export function App() {
   const initialRoute = useMemo(() => readInitialRouteParams(), []);
 
+  const [showMeetingAlert, setShowMeetingAlert] = useState<boolean>(SHOW_MANDATORY_MEETING_ALERT);
   const [showSplash, setShowSplash] = useState<boolean>(initialRoute.showSplash);
   const [activeTeam, setActiveTeam] = useState<ScheduleTeam>(initialRoute.initialTeam);
   const [activeTab, setActiveTab] = useState<AudienceTabId>(initialRoute.initialTab);
@@ -361,13 +369,22 @@ export function App() {
   // Opening Team Selector Splash Screen (skipped automatically if ?team=boys or ?team=girls or ?tab=coach/cards/tools)
   if (showSplash) {
     return (
-      <TeamSplashScreen
-        lang={lang}
-        onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
-        resolvedBoysSchedule={resolvedBoysSchedule}
-        resolvedGirlsSchedule={resolvedGirlsSchedule}
-        onSelectTeam={handleSelectHubTeam}
-      />
+      <>
+        <TeamSplashScreen
+          lang={lang}
+          onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
+          resolvedBoysSchedule={resolvedBoysSchedule}
+          resolvedGirlsSchedule={resolvedGirlsSchedule}
+          onSelectTeam={handleSelectHubTeam}
+        />
+        {showMeetingAlert && (
+          <MandatoryMeetingAlert
+            lang={lang}
+            onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
+            onAcknowledge={() => setShowMeetingAlert(false)}
+          />
+        )}
+      </>
     );
   }
 
@@ -750,6 +767,15 @@ export function App() {
         playerToolsPrint={playerToolsPrint}
         parentIntakePrint={parentIntakePrint}
       />
+
+      {/* MANDATORY PARENT MEETING TAKEOVER (ALSO COVERS DIRECT ?team= DEEP LINKS) */}
+      {showMeetingAlert && (
+        <MandatoryMeetingAlert
+          lang={lang}
+          onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
+          onAcknowledge={() => setShowMeetingAlert(false)}
+        />
+      )}
     </>
   );
 }
