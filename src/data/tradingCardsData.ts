@@ -428,7 +428,7 @@ const OFFICIAL_BOYS_ROSTER_SEED: OfficialBoysSeed[] = [
   },
   {
     cardNumber: 3,
-    displayName: 'Kaden Williams',
+    displayName: 'Kaiden Williams',
     grade: '8th',
     tier: 'roster',
     role: 'PG',
@@ -714,7 +714,7 @@ export const DEFAULT_GIRLS_TRADING_CARDS_STATE: TradingCardsRosterState = {
 };
 
 /**
- * Matches uploaded image filenames such as `mv_card_01...png` or `03_kaden.png` to a card number.
+ * Matches uploaded image filenames such as `mv_card_01...png` or `03_kaiden.png` to a card number.
  */
 export function matchFilenameToCardNumber(filename: string, maxCardNumber = 99): number | null {
   const clean = filename.trim();

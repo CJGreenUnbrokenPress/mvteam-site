@@ -425,7 +425,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                     rows={3}
                     value={bulkPasteText}
                     onChange={(e) => setBulkPasteText(e.target.value)}
-                    placeholder={isGirls ? 'G01: Sofia M.\nG02: Elena R.' : '03: Kaden Williams\n25: Michael Lowry'}
+                    placeholder={isGirls ? 'G01: Sofia M.\nG02: Elena R.' : '03: Kaiden Williams\n25: Michael Lowry'}
                     className="w-full rounded-lg border border-slate-300 p-2 text-xs font-mono"
                   />
                   <button
