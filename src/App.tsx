@@ -42,11 +42,15 @@ import {
 } from './components/ParentIntakeForm';
 import { PrintSheets } from './components/PrintSheets';
 import { TeamSplashScreen } from './components/TeamSplashScreen';
-import { MandatoryMeetingAlert } from './components/MandatoryMeetingAlert';
+import {
+  isMandatoryMeetingWindowActive,
+  MandatoryMeetingAlert,
+} from './components/MandatoryMeetingAlert';
 
 // ============================================================================
 // AUTO-EXPIRATION TOGGLE: Flip to `false` right after Tuesday, Dec 15 (4:15 PM)
 // to cleanly remove the opening Mandatory Parent Meeting takeover alert.
+// (Also auto-expires automatically after 5:30 PM MST on Dec 15, 2026.)
 // ============================================================================
 const SHOW_MANDATORY_MEETING_ALERT = true;
 
@@ -153,7 +157,10 @@ function syncUrlTeamParam(team: ScheduleTeam, tab?: AudienceTabId) {
 export function App() {
   const initialRoute = useMemo(() => readInitialRouteParams(), []);
 
-  const [showMeetingAlert, setShowMeetingAlert] = useState<boolean>(SHOW_MANDATORY_MEETING_ALERT);
+  const [showMeetingAlert, setShowMeetingAlert] = useState<boolean>(
+    () => SHOW_MANDATORY_MEETING_ALERT && isMandatoryMeetingWindowActive()
+  );
+  const [dismissedLiveTakeoverKey, setDismissedLiveTakeoverKey] = useState<string | null>(null);
   const [showSplash, setShowSplash] = useState<boolean>(initialRoute.showSplash);
   const [activeTeam, setActiveTeam] = useState<ScheduleTeam>(initialRoute.initialTeam);
   const [activeTab, setActiveTab] = useState<AudienceTabId>(initialRoute.initialTab);
@@ -331,6 +338,27 @@ export function App() {
     syncUrlTeamParam(activeTeam, 'parents');
   }, [activeTeam]);
 
+  const handleOpenParentFormFromAlert = useCallback(() => {
+    setShowMeetingAlert(false);
+    setShowSplash(false);
+    setPendingScrollToIntake(true);
+    setActiveTab('parents');
+    syncUrlTeamParam(activeTeam, 'parents');
+  }, [activeTeam]);
+
+  // Active Coach-published full-screen urgent takeover (if enabled in Coach Toolkit & not expired)
+  const activeLiveTakeover = useMemo(() => {
+    const ann =
+      publicState.teams?.[activeTeam]?.announcement ??
+      (activeTeam === 'boys' ? publicState.announcement : null);
+    if (!ann || !ann.fullScreenTakeover || !ann.textEn.trim()) return null;
+    const phoenixIso = getPhoenixNow().isoDate;
+    if (ann.expiresIso && phoenixIso > ann.expiresIso) return null;
+    const key = `${activeTeam}:${ann.id}:${ann.updatedAt || ann.textEn}`;
+    if (dismissedLiveTakeoverKey === key) return null;
+    return { ann, key };
+  }, [publicState.teams, publicState.announcement, activeTeam, dismissedLiveTakeoverKey]);
+
   const handleFooterPrintBlankIntake = useCallback(() => {
     setParentIntakePrint({
       mode: 'blank',
@@ -382,6 +410,15 @@ export function App() {
             lang={lang}
             onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
             onAcknowledge={() => setShowMeetingAlert(false)}
+            onOpenParentForm={handleOpenParentFormFromAlert}
+          />
+        )}
+        {!showMeetingAlert && activeLiveTakeover && (
+          <MandatoryMeetingAlert
+            lang={lang}
+            onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
+            liveUrgentAnnouncement={activeLiveTakeover.ann}
+            onAcknowledge={() => setDismissedLiveTakeoverKey(activeLiveTakeover.key)}
           />
         )}
       </>
@@ -774,6 +811,17 @@ export function App() {
           lang={lang}
           onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
           onAcknowledge={() => setShowMeetingAlert(false)}
+          onOpenParentForm={handleOpenParentFormFromAlert}
+        />
+      )}
+
+      {/* LIVE COACH-PUBLISHED FULL-SCREEN URGENT TAKEOVER */}
+      {!showMeetingAlert && activeLiveTakeover && (
+        <MandatoryMeetingAlert
+          lang={lang}
+          onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
+          liveUrgentAnnouncement={activeLiveTakeover.ann}
+          onAcknowledge={() => setDismissedLiveTakeoverKey(activeLiveTakeover.key)}
         />
       )}
     </>

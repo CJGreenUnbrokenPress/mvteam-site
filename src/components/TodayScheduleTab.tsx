@@ -347,6 +347,61 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
         onSelectHubTeam={onSelectHubTeam}
       />
 
+      {/* 0A. COMPACT QUICK-JUMP SECTION STRIP (1-TAP MOBILE & IPAD NAVIGATION) */}
+      <nav
+        aria-label={lang === 'es' ? 'Accesos rápidos de la página' : 'Quick page section jumps'}
+        className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-slate-200 px-3 py-2 shadow-xs"
+      >
+        <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 px-1">
+          {lang === 'es' ? 'Ir a:' : 'Jump to:'}
+        </span>
+        {[
+          {
+            id: 'season-schedule-section',
+            labelEn: 'Schedule',
+            labelEs: 'Calendario',
+          },
+          ...(activeTeam === 'boys'
+            ? [
+                {
+                  id: 'official-posters-section',
+                  labelEn: 'Roster Posters',
+                  labelEs: 'Pósteres',
+                },
+              ]
+            : []),
+          {
+            id: 'team-photobook-section',
+            labelEn: 'Photo Book',
+            labelEs: 'Álbum de Fotos',
+          },
+          {
+            id: 'parent-privacy-section',
+            labelEn: 'Photo Privacy',
+            labelEs: 'Privacidad',
+          },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              const el = document.getElementById(item.id);
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-[#172554] hover:text-white text-[#172554] text-xs font-extrabold transition-colors"
+          >
+            {lang === 'es' ? item.labelEs : item.labelEn}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => onJumpToTab('parents')}
+          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-400 text-slate-950 border border-amber-300 text-xs font-extrabold transition-colors ml-auto"
+        >
+          {lang === 'es' ? 'Formulario de Padres →' : 'Parent Intake Form →'}
+        </button>
+      </nav>
+
       {/* 0B. LIVE TEAM ANNOUNCEMENT BANNER (COACH PIN PUBLISHER) */}
       {activeAnnouncement && (
         <section
@@ -1177,18 +1232,24 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
 
       {/* 5A. OFFICIAL 2026-27 BOYS TEAM ROSTER POSTERS SHOWCASE */}
       {activeTeam === 'boys' && (
-        <OfficialRosterPosters
-          lang={lang}
-          variant="grid"
-          onOpenPlayerCards={() => onJumpToTab('cards')}
-        />
+        <div id="official-posters-section" className="scroll-mt-24">
+          <OfficialRosterPosters
+            lang={lang}
+            variant="grid"
+            onOpenPlayerCards={() => onJumpToTab('cards')}
+          />
+        </div>
       )}
 
       {/* 5B. PARENT PHOTO & NAME PRIVACY CONTROLS (FERPA OPT-IN / IMMEDIATE OPT-OUT) */}
-      <ParentPrivacyControls lang={lang} />
+      <div id="parent-privacy-section" className="scroll-mt-24">
+        <ParentPrivacyControls lang={lang} />
+      </div>
 
       {/* 6. INTERACTIVE BLUE DEVILS TEAM PHOTO BOOK (GOOGLE DRIVE + FAMILY PIN) */}
-      <TeamPhotoBook lang={lang} activeTeam={activeTeam} publicState={publicState} />
+      <div id="team-photobook-section" className="scroll-mt-24">
+        <TeamPhotoBook lang={lang} activeTeam={activeTeam} publicState={publicState} />
+      </div>
 
       {/* IFRAME-SAFE CALENDAR FALLBACK MODAL */}
       {calendarModalOpen && (

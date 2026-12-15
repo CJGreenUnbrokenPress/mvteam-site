@@ -29,6 +29,7 @@ export interface LiveAnnouncement {
   tone: AnnouncementTone;
   expiresIso?: string; // YYYY-MM-DD in America/Phoenix
   updatedAt?: string;
+  fullScreenTakeover?: boolean;
 }
 
 export interface TeamPhoto {

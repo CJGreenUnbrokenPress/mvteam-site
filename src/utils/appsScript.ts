@@ -162,6 +162,7 @@ function normalizeAnnouncement(raw: unknown): LiveAnnouncement | null {
     tone,
     expiresIso: rawAnn.expiresIso ? String(rawAnn.expiresIso) : undefined,
     updatedAt: rawAnn.updatedAt ? String(rawAnn.updatedAt) : undefined,
+    fullScreenTakeover: Boolean(rawAnn.fullScreenTakeover),
   };
 }
 

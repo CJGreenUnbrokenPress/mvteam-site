@@ -37,9 +37,13 @@ import {
   updateTeamSlice,
 } from '../data/programData';
 import {
-  createDefaultTradingCardSlots,
   getRoleMeta,
+  TradingCardSlot,
 } from '../data/tradingCardsData';
+import {
+  fetchTradingCardsFromCloud,
+  loadCachedTradingCardsRoster,
+} from '../utils/tradingCardsSync';
 import {
   safeGetStorage,
   safeSetStorage,
@@ -97,16 +101,25 @@ const INITIAL_FOULS: Record<PeriodKey, PeriodFouls> = {
 type CourtPositionKey = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 const COURT_POSITIONS: CourtPositionKey[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-const BOYS_DEPTH_BY_POS: Record<CourtPositionKey, string[]> = (() => {
-  const slots = createDefaultTradingCardSlots();
+function buildDepthByPosition(cards: TradingCardSlot[]): Record<CourtPositionKey, string[]> {
   const map: Record<CourtPositionKey, string[]> = { PG: [], SG: [], SF: [], PF: [], C: [] };
-  for (const s of slots) {
+  const active = cards.filter(
+    (c) => c.visible !== false && c.role !== 'OPS' && !c.isTemplatePlaceholder && c.displayName.trim()
+  );
+  // Roster Players first, then Active Reserves
+  const ordered = [
+    ...active.filter((c) => c.tier === 'roster'),
+    ...active.filter((c) => c.tier === 'reserve'),
+  ];
+  for (const s of ordered) {
     if (s.role === 'OPS') continue;
+    const jerseyPrefix =
+      s.jerseyNumber && s.jerseyNumber !== 'TBD' ? `#${s.jerseyNumber} ` : '';
     const tag = s.tier === 'reserve' ? ' [Res]' : '';
-    map[s.role].push(`${s.displayName}${tag}`);
+    map[s.role].push(`${jerseyPrefix}${s.displayName.trim()}${tag}`);
   }
   return map;
-})();
+}
 
 const GIRLS_ROTATION_SETS = [
   { id: 'unit-a', label: 'Unit 1 (Starters)', note: 'Primary 5-Position Half-Court Alignment' },
@@ -312,19 +325,46 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     });
   };
 
+  // Live synced Player Cards roster for bench lineup rotation (reflects Jersey #s, promotions, & Girls additions)
+  const [liveRosterCards, setLiveRosterCards] = useState<TradingCardSlot[]>(
+    () => loadCachedTradingCardsRoster(activeTeam).cards
+  );
+
+  useEffect(() => {
+    setLiveRosterCards(loadCachedTradingCardsRoster(activeTeam).cards);
+    setLineupIndexByPos({ PG: 0, SG: 0, SF: 0, PF: 0, C: 0 });
+    let active = true;
+    void fetchTradingCardsFromCloud(activeTeam).then((res) => {
+      if (active) setLiveRosterCards(res.roster.cards);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeTeam]);
+
+  const liveDepthByPos = React.useMemo(
+    () => buildDepthByPosition(liveRosterCards),
+    [liveRosterCards]
+  );
+
+  const hasLivePositionRoster = React.useMemo(
+    () => COURT_POSITIONS.some((pos) => liveDepthByPos[pos].length > 0),
+    [liveDepthByPos]
+  );
+
   const cyclePositionPlayer = (pos: CourtPositionKey) => {
     setLineupIndexByPos((prev) => ({
       ...prev,
-      [pos]: (prev[pos] + 1) % Math.max(1, BOYS_DEPTH_BY_POS[pos].length),
+      [pos]: (prev[pos] + 1) % Math.max(1, liveDepthByPos[pos].length),
     }));
   };
 
-  const applyBoysLineupPreset = (preset: 'starters' | 'second' | 'reserves') => {
+  const applyLineupPreset = (preset: 'starters' | 'second' | 'reserves') => {
     const next: Record<CourtPositionKey, number> = { PG: 0, SG: 0, SF: 0, PF: 0, C: 0 };
     for (const pos of COURT_POSITIONS) {
-      const list = BOYS_DEPTH_BY_POS[pos];
+      const list = liveDepthByPos[pos];
       if (preset === 'starters') next[pos] = 0;
-      else if (preset === 'second') next[pos] = Math.min(1, list.length - 1);
+      else if (preset === 'second') next[pos] = Math.min(1, Math.max(0, list.length - 1));
       else next[pos] = Math.max(0, list.length - 1);
     }
     setLineupIndexByPos(next);
@@ -378,6 +418,9 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
   const [annExpires, setAnnExpires] = useState<string>(
     coachTeamSlice?.announcement?.expiresIso || ''
   );
+  const [annFullScreen, setAnnFullScreen] = useState<boolean>(
+    Boolean(coachTeamSlice?.announcement?.fullScreenTakeover)
+  );
   const [annStatus, setAnnStatus] = useState<string | null>(null);
   const [annSaving, setAnnSaving] = useState<boolean>(false);
 
@@ -388,6 +431,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     setAnnTextEs(ann?.textEs || '');
     setAnnTone(ann?.tone || 'important');
     setAnnExpires(ann?.expiresIso || '');
+    setAnnFullScreen(Boolean(ann?.fullScreenTakeover));
   }, [coachTeam, publicState.teams]);
 
   // Game 1 Date Lock Form
@@ -467,6 +511,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
       tone: annTone,
       expiresIso: annExpires.trim() || undefined,
       updatedAt: new Date().toISOString(),
+      fullScreenTakeover: annFullScreen,
     };
     const res = await publishAnnouncementToCloud(coachPin.trim(), nextAnn, coachTeam);
     setAnnSaving(false);
@@ -499,6 +544,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     setAnnTextEn('');
     setAnnTextEs('');
     setAnnExpires('');
+    setAnnFullScreen(false);
     onUpdatePublicState((prev) =>
       updateTeamSlice(prev, coachTeam, (slice) => ({
         ...slice,
@@ -823,25 +869,25 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
                 <Users className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
                 5-Position Lineup &amp; Rotation Tracker
               </h3>
-              {!isGirlsHub && (
+              {hasLivePositionRoster && (
                 <div className="flex flex-wrap gap-1">
                   <button
                     type="button"
-                    onClick={() => applyBoysLineupPreset('starters')}
+                    onClick={() => applyLineupPreset('starters')}
                     className="min-h-[36px] px-2.5 rounded-lg bg-[#172554] text-amber-300 text-[11px] font-extrabold"
                   >
                     Unit 1
                   </button>
                   <button
                     type="button"
-                    onClick={() => applyBoysLineupPreset('second')}
+                    onClick={() => applyLineupPreset('second')}
                     className="min-h-[36px] px-2.5 rounded-lg bg-white border border-slate-300 text-slate-800 text-[11px] font-extrabold hover:bg-slate-100"
                   >
                     Unit 2
                   </button>
                   <button
                     type="button"
-                    onClick={() => applyBoysLineupPreset('reserves')}
+                    onClick={() => applyLineupPreset('reserves')}
                     className="min-h-[36px] px-2.5 rounded-lg bg-sky-100 border border-sky-300 text-sky-950 text-[11px] font-extrabold hover:bg-sky-200"
                   >
                     Reserves
@@ -850,10 +896,10 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
               )}
             </div>
 
-            {isGirlsHub ? (
+            {isGirlsHub && !hasLivePositionRoster ? (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-slate-600">
-                  Tap active alignment set for Girls bench coordination (28.5&quot; game ball):
+                  Tap active alignment set for Girls bench coordination (28.5&quot; game ball) — or add player names in Player Cards to unlock live 5-position cycling:
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {GIRLS_ROTATION_SETS.map((set, idx) => (
@@ -882,19 +928,21 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
             ) : (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-slate-600">
-                  Tap any position (1–5) to cycle through Roster Players &amp; Active Reserves on the floor:
+                  Synced live with Player Cards · Tap any position (1–5) to cycle through Roster Players &amp; Active Reserves:
                 </p>
                 <div className="space-y-1.5">
                   {COURT_POSITIONS.map((pos, idx) => {
                     const rMeta = getRoleMeta(pos);
-                    const depthList = BOYS_DEPTH_BY_POS[pos];
-                    const activePlayer = depthList[lineupIndexByPos[pos]] || '—';
+                    const depthList = liveDepthByPos[pos];
+                    const safeIdx = depthList.length > 0 ? lineupIndexByPos[pos] % depthList.length : 0;
+                    const activePlayer = depthList[safeIdx] || '—';
                     return (
                       <button
                         key={pos}
                         type="button"
                         onClick={() => cyclePositionPlayer(pos)}
-                        className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-blue-50/50 border-2 flex items-center justify-between gap-2 text-left transition-colors"
+                        disabled={depthList.length === 0}
+                        className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-blue-50/50 border-2 flex items-center justify-between gap-2 text-left transition-colors disabled:opacity-60"
                         style={{ borderColor: rMeta.accentHex }}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -912,7 +960,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
                           </span>
                         </div>
                         <span className="text-[11px] font-extrabold text-slate-500 shrink-0">
-                          Sub →
+                          {depthList.length > 1 ? `Sub (${safeIdx + 1}/${depthList.length}) →` : 'Locked'}
                         </span>
                       </button>
                     );
@@ -1307,6 +1355,21 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
                     />
                   </label>
                 </div>
+
+                <label className="flex items-start gap-2.5 rounded-xl bg-red-50 border border-red-200 p-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={annFullScreen}
+                    onChange={(e) => setAnnFullScreen(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-red-600 rounded shrink-0"
+                  />
+                  <span className="text-xs font-bold text-red-950 leading-snug">
+                    <span className="font-black uppercase text-red-700 block">
+                      Show as Full-Screen Urgent Takeover
+                    </span>
+                    Blocks the entry screen with a flashy alert modal until families tap &ldquo;I Understand&rdquo; (ideal for gym closures, bus delays, or mandatory meetings).
+                  </span>
+                </label>
               </div>
 
               <div className="flex flex-wrap gap-2 pt-1">

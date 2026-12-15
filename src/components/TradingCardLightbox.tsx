@@ -190,14 +190,19 @@ export const TradingCardLightbox: React.FC<TradingCardLightboxProps> = ({
                   >
                     {tierBadgeLabel}
                   </span>
-                  <span
-                    className="px-2 py-0.5 rounded-md text-[11px] font-black uppercase"
-                    style={{
-                      backgroundColor: roleMeta.accentHex,
-                      color: card.role === 'PG' ? '#0f172a' : '#ffffff',
-                    }}
-                  >
-                    {roleBadgeLabel}
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-black tabular-nums bg-slate-950/85 text-amber-300 border border-amber-400/50">
+                      #{card.cardCode}
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-md text-[11px] font-black uppercase"
+                      style={{
+                        backgroundColor: roleMeta.accentHex,
+                        color: card.role === 'PG' ? '#0f172a' : '#ffffff',
+                      }}
+                    >
+                      {roleBadgeLabel}
+                    </span>
                   </span>
                 </div>
 

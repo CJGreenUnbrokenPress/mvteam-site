@@ -95,14 +95,19 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
                 >
                   {tierBadgeLabel}
                 </span>
-                <span
-                  className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wide leading-none shadow-xs"
-                  style={{
-                    backgroundColor: roleMeta.accentHex,
-                    color: card.role === 'PG' ? '#0f172a' : '#ffffff',
-                  }}
-                >
-                  {roleMeta.shortEn}
+                <span className="inline-flex items-center gap-1 shrink-0">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums leading-none bg-slate-950/85 text-amber-300 border border-amber-400/50">
+                    #{card.cardCode}
+                  </span>
+                  <span
+                    className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wide leading-none shadow-xs"
+                    style={{
+                      backgroundColor: roleMeta.accentHex,
+                      color: card.role === 'PG' ? '#0f172a' : '#ffffff',
+                    }}
+                  >
+                    {roleMeta.shortEn}
+                  </span>
                 </span>
               </div>
 
@@ -141,9 +146,18 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
                       borderTop: `2px solid ${roleMeta.accentBrightHex}`,
                     }}
                   >
-                    <p className="font-athletic text-sm sm:text-[15px] font-black text-white leading-tight truncate">
-                      {headingName}
-                    </p>
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="font-athletic text-sm sm:text-[15px] font-black text-white leading-tight truncate">
+                        {headingName}
+                      </p>
+                      <span
+                        className="shrink-0 inline-flex items-center gap-0.5 text-[9px] font-extrabold uppercase tracking-wider text-amber-200/90"
+                        aria-hidden="true"
+                      >
+                        <RotateCw className="w-2.5 h-2.5" />
+                        {lang === 'es' ? 'Info' : 'Info'}
+                      </span>
+                    </div>
                     <div className="mt-1 flex flex-wrap items-center justify-between gap-1">
                       <span
                         className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-black leading-none"

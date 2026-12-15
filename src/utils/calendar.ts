@@ -185,3 +185,78 @@ export function downloadSeasonIcsFile(
     return false;
   }
 }
+
+/**
+ * Generates an RFC 5545 .ics calendar invite for the Tuesday, Dec 15, 2026 4:15 PM MST
+ * Mandatory Parent Meeting in the Monte Vista School Library.
+ */
+export function generateParentMeetingIcs(lang: ParentLang = 'en'): string {
+  const nowUtc = new Date()
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
+  const summary =
+    lang === 'es'
+      ? 'JUNTA OBLIGATORIA DE PADRES — Básquetbol Monte Vista Blue Devils'
+      : 'MANDATORY PARENT MEETING — Monte Vista Blue Devils Basketball';
+  const location = 'Monte Vista School Library, 3501 E. Osborn Rd., Phoenix, AZ 85018';
+  const description =
+    lang === 'es'
+      ? 'Todos los padres DEBEN asistir a esta junta para que su estudiante sea elegible para jugar y permanecer en el equipo de básquetbol. Lugar: Biblioteca de la Escuela. Más info: https://mvteam.win'
+      : 'All parents MUST attend this meeting in order for their student to be eligible to play and remain on the basketball team. Location: School Library. More info: https://mvteam.win';
+
+  return (
+    [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Monte Vista Blue Devils//MV Team Win 2026-27//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-TIMEZONE:America/Phoenix',
+      'BEGIN:VTIMEZONE',
+      'TZID:America/Phoenix',
+      'X-LIC-LOCATION:America/Phoenix',
+      'BEGIN:STANDARD',
+      'TZOFFSETFROM:-0700',
+      'TZOFFSETTO:-0700',
+      'TZNAME:MST',
+      'DTSTART:19700101T000000',
+      'END:STANDARD',
+      'END:VTIMEZONE',
+      'BEGIN:VEVENT',
+      'UID:mv-mandatory-parent-meeting-2026-12-15@mvteam.win',
+      `DTSTAMP:${nowUtc}`,
+      'DTSTART;TZID=America/Phoenix:20261215T161500',
+      'DTEND;TZID=America/Phoenix:20261215T171500',
+      `SUMMARY:${escapeIcsText(summary)}`,
+      `LOCATION:${escapeIcsText(location)}`,
+      `DESCRIPTION:${escapeIcsText(description)}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'TRIGGER:-PT30M',
+      `DESCRIPTION:${escapeIcsText(summary)}`,
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n') + '\r\n'
+  );
+}
+
+export function downloadMeetingIcsFile(lang: ParentLang = 'en'): boolean {
+  try {
+    const ics = generateParentMeetingIcs(lang);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mv-mandatory-parent-meeting-dec15.ics';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+  } catch {
+    return false;
+  }
+}
