@@ -338,7 +338,7 @@ const OFFICIAL_BOYS_ROSTER_SEED: OfficialBoysSeed[] = [
   // ROSTER PLAYERS (12)
   {
     cardNumber: 30,
-    displayName: 'Troy Krumm',
+    displayName: 'Troy Crum',
     grade: '8th',
     tier: 'roster',
     role: 'C',

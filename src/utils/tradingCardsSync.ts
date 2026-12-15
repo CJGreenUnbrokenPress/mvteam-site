@@ -22,7 +22,7 @@ export const TRADING_CARDS_ROSTER_KEY_GIRLS = 'tradingCardsGirlsRoster_v2';
 export const TRADING_CARDS_IMG_CHUNK_PREFIX_BOYS = 'tradingCardsImgs_v2_part';
 export const TRADING_CARDS_IMG_CHUNK_PREFIX_GIRLS = 'tradingCardsGirlsImgs_part';
 
-const LOCAL_ROSTER_KEY_BOYS = 'mv_trading_cards_roster_v4';
+const LOCAL_ROSTER_KEY_BOYS = 'mv_trading_cards_roster_v5';
 const LOCAL_ROSTER_KEY_GIRLS = 'mv_trading_cards_girls_roster_v2';
 const LOCAL_IMGS_KEY_BOYS = 'mv_trading_cards_imgs_v2';
 const LOCAL_IMGS_KEY_GIRLS = 'mv_trading_cards_girls_imgs_v1';
@@ -130,6 +130,8 @@ export function normalizeTradingCardsState(
         resolvedName = 'Martin Barraza';
       } else if (def.cardCode === '19' && lower === 'jorge') {
         resolvedName = 'Jorge Barraza';
+      } else if (def.cardCode === '30' && (lower === 'troy krumm' || lower === 'troy krum')) {
+        resolvedName = 'Troy Crum';
       }
     }
     return {
