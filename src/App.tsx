@@ -34,6 +34,7 @@ import { TodayScheduleTab } from './components/TodayScheduleTab';
 import { ParentsFamiliesTab } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
 import { CoachToolkitTab } from './components/CoachToolkitTab';
+import { CoachToolsTab } from './components/CoachToolsTab';
 import { PlayerCardsTab } from './components/PlayerCardsTab';
 import { PlayerToolsPrintContext, PlayerToolsTab } from './components/PlayerToolsTab';
 import {
@@ -86,6 +87,7 @@ const AUDIENCE_TABS: NavTabDef[] = [
   { id: 'tools', icon: Dumbbell },
   { id: 'players', icon: Users },
   { id: 'parents', icon: HeartHandshake },
+  { id: 'coach-tools', icon: Printer },
   { id: 'coach', icon: ClipboardList },
 ];
 
@@ -102,6 +104,7 @@ function readInitialRouteParams(): InitialRouteParams {
     let initialTab: AudienceTabId = 'today';
     if (
       rawTab === 'coach' ||
+      rawTab === 'coach-tools' ||
       rawTab === 'cards' ||
       rawTab === 'tools' ||
       rawTab === 'parents' ||
@@ -129,7 +132,14 @@ function syncUrlTabParam(tab?: AudienceTabId) {
   try {
     const url = new URL(window.location.href);
     url.searchParams.delete('team');
-    if (tab === 'coach' || tab === 'cards' || tab === 'tools' || tab === 'parents' || tab === 'players') {
+    if (
+      tab === 'coach' ||
+      tab === 'coach-tools' ||
+      tab === 'cards' ||
+      tab === 'tools' ||
+      tab === 'parents' ||
+      tab === 'players'
+    ) {
       url.searchParams.set('tab', tab);
     } else if (url.searchParams.has('tab') && tab) {
       url.searchParams.delete('tab');
@@ -175,6 +185,7 @@ export function App() {
     tools: null,
     players: null,
     parents: null,
+    'coach-tools': null,
     coach: null,
   });
 
@@ -375,9 +386,9 @@ export function App() {
           {shell.skipToContent}
         </a>
 
-        {/* STICKY TOP BAR (Boys Basketball Hub Brand + Desktop 6-Tab Bar + EN|ES) */}
-        <header className="sticky top-0 z-40 bg-[#172554] text-white border-b-4 border-yellow-400 shadow-sm">
-          <div className="max-w-5xl mx-auto px-3 sm:px-5">
+        {/* STICKY TOP BAR (Boys Basketball Hub Brand + Desktop 7-Tab Bar + EN|ES) */}
+        <header className="print:hidden sticky top-0 z-40 bg-[#172554] text-white border-b-4 border-yellow-400 shadow-sm">
+          <div className="max-w-6xl mx-auto px-3 sm:px-5">
             <div className="h-16 flex items-center justify-between gap-2">
               {/* Left: Mascot Brand + Boys Basketball Hub Badge */}
               <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
@@ -405,7 +416,7 @@ export function App() {
                 </button>
               </div>
 
-              {/* Desktop 6-Tab Audience Bar (xl+ single row; md..xl uses clean 6-col bar below) */}
+              {/* Desktop 7-Tab Audience Bar (xl+ single row; md..xl uses clean 7-col bar below) */}
               <nav aria-label="Primary audience sections" className="hidden xl:block">
                 <div
                   role="tablist"
@@ -430,7 +441,7 @@ export function App() {
                         tabIndex={selected ? 0 : -1}
                         onClick={() => switchTab(tab.id)}
                         onKeyDown={(e) => handleTabKeyDown(e, idx, true)}
-                        className={`inline-flex items-center gap-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        className={`inline-flex items-center gap-1 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                           selected
                             ? 'bg-yellow-400 text-slate-950 shadow-xs'
                             : 'text-blue-100 hover:bg-white/15 hover:text-white'
@@ -479,12 +490,12 @@ export function App() {
               </div>
             </div>
 
-            {/* Tablet & compact laptop secondary row (md..xl) so 6 tabs never crowd the team/language pills */}
+            {/* Tablet & compact laptop secondary row (md..xl) so 7 tabs never crowd the team/language pills */}
             <nav aria-label="Tablet audience sections" className="hidden md:block xl:hidden pb-2.5">
               <div
                 role="tablist"
                 aria-label="Audience navigation tablet"
-                className="grid grid-cols-6 gap-1.5"
+                className="grid grid-cols-7 gap-1.5"
               >
                 {AUDIENCE_TABS.map((tab, idx) => {
                   const Icon = tab.icon;
@@ -571,6 +582,7 @@ export function App() {
                 onPreparePrintIntake={setParentIntakePrint}
               />
             )}
+            {activeTab === 'coach-tools' && <CoachToolsTab lang={lang} />}
             {activeTab === 'coach' && (
               <CoachToolkitTab
                 activeTeam={activeTeam}
@@ -586,7 +598,7 @@ export function App() {
         </main>
 
         {/* CLEAN BILINGUAL FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS (TEAM-SCOPED) */}
-        <footer className="bg-white border-t border-slate-200 mt-8">
+        <footer className="print:hidden bg-white border-t border-slate-200 mt-8">
           <div className="max-w-5xl mx-auto px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-slate-700">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center justify-center w-10 h-12 rounded-xl bg-slate-50 border border-slate-300 p-1 shrink-0">
@@ -640,12 +652,12 @@ export function App() {
           </div>
         </footer>
 
-        {/* MOBILE ACCESSIBLE BOTTOM 6-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
+        {/* MOBILE ACCESSIBLE BOTTOM 7-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
         <nav
           aria-label="Mobile audience navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 border-yellow-400 shadow-lg"
+          className="print:hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 border-yellow-400 shadow-lg"
         >
-          <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-6">
+          <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-7">
             {AUDIENCE_TABS.map((tab, idx) => {
               const Icon = tab.icon;
               const selected = activeTab === tab.id;
@@ -661,7 +673,7 @@ export function App() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => switchTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-0.5 py-1.5 text-[10px] font-extrabold transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-0.5 py-1.5 text-[9.5px] font-extrabold transition-colors ${
                     selected
                       ? 'bg-yellow-400 text-slate-950'
                       : 'text-blue-100 hover:bg-white/10'

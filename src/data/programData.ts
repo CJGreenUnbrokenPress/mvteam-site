@@ -1,6 +1,13 @@
 import { BUNDLED_MASCOT_DATA_URL } from './bundledCardDataUrls';
 
-export type AudienceTabId = 'today' | 'cards' | 'tools' | 'players' | 'parents' | 'coach';
+export type AudienceTabId =
+  | 'today'
+  | 'cards'
+  | 'tools'
+  | 'players'
+  | 'parents'
+  | 'coach-tools'
+  | 'coach';
 export type ParentLang = 'en' | 'es';
 export type ScheduleFilter = 'all' | 'mv' | 'road' | 'post';
 export type Game1DateOption = '2027-01-05' | '2027-01-07';
@@ -1333,6 +1340,7 @@ export const SHELL_COPY = {
       tools: { label: 'Player Tools', short: 'Tools' },
       players: { label: 'Playbook & Ops', short: 'Playbook' },
       parents: { label: 'Parent Form', short: 'Form' },
+      'coach-tools': { label: 'Coach Tools', short: 'Slips' },
       coach: { label: 'Coach Toolkit', short: 'Coach' },
     },
     footerPrintEligibility: 'Print Eligibility Form',
@@ -1412,6 +1420,7 @@ export const SHELL_COPY = {
       tools: { label: 'Herramientas', short: 'Tools' },
       players: { label: 'Jugadas y Ops', short: 'Jugadas' },
       parents: { label: 'Formulario', short: 'Forma' },
+      'coach-tools': { label: 'Herram. Coach', short: 'Boletas' },
       coach: { label: 'Panel del Coach', short: 'Coach' },
     },
     footerPrintEligibility: 'Imprimir Hoja de Elegibilidad',
