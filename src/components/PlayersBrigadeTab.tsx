@@ -829,8 +829,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               {isEs
-                ? 'Se requiere calificación C o superior en todas las materias + conducta satisfactoria + asistencia de medio día.'
-                : 'Requires C or above in every class + satisfactory behavior + half-day attendance on game days.'}
+                ? 'Cada maestro marca Elegible o No Elegible (académico y conducta). Calificación C o superior + conducta satisfactoria + asistencia de medio día.'
+                : 'Every teacher marks Eligible or Ineligible (academics & behavior). Requires C or above in every class + satisfactory behavior + half-day attendance.'}
             </p>
           </div>
 
@@ -854,6 +854,12 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
               {isEs ? 'Imprimir Hoja (1 Pág.)' : 'Print 1-Page Form'}
             </button>
           </div>
+        </div>
+
+        <div className="rounded-xl bg-red-50 border-2 border-red-300 p-3.5 text-xs sm:text-sm text-red-950 font-bold leading-snug">
+          {isEs
+            ? 'Regla de Elegibilidad de Maestros: Cada maestro marca [ ] ELEGIBLE o [ ] NO ELEGIBLE (Académico / Conducta). Si CUALQUIER maestro marca a un estudiante como NO ELEGIBLE por calificaciones o conducta, ese estudiante NO JUGARÁ esa semana.'
+            : 'Teacher Clearance Rule: Every teacher checks [ ] ELIGIBLE or [ ] INELIGIBLE (Academics / Behavior). If ANY teacher marks a student INELIGIBLE due to academics or behavior, that student WILL NOT PLAY that week.'}
         </div>
 
         <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5 text-xs sm:text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2">

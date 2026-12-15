@@ -187,24 +187,59 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
             </div>
           </div>
 
-          {/* Teacher Grade & Behavior Verification Table */}
+          {/* Teacher Eligibility Rule Notice Banner */}
+          <div
+            style={{
+              marginBottom: '8px',
+              border: '2px solid #991b1b',
+              background: '#fef2f2',
+              padding: '6px 9px',
+              fontSize: '8.8pt',
+              color: '#7f1d1d',
+              lineHeight: 1.3,
+            }}
+          >
+            <strong>TEACHER ELIGIBILITY RULE:</strong> Please mark <strong>ELIGIBLE</strong> or{' '}
+            <strong>INELIGIBLE</strong> for your class below.{' '}
+            <strong>
+              If ANY teacher marks a student INELIGIBLE due to academics or behavior, that student
+              WILL NOT PLAY in games this week.
+            </strong>
+          </div>
+
+          {/* Teacher Grade, Behavior & Eligibility Verification Table */}
           <table>
             <thead>
               <tr>
-                <th style={{ textAlign: 'left', width: '28%' }}>Class Period / Subject</th>
-                <th style={{ textAlign: 'center', width: '22%' }}>Current Grade (Circle)</th>
-                <th style={{ textAlign: 'center', width: '20%' }}>Behavior Check</th>
-                <th style={{ textAlign: 'left', width: '30%' }}>Teacher Signature</th>
+                <th style={{ textAlign: 'left', width: '22%' }}>Class Period / Subject</th>
+                <th style={{ textAlign: 'center', width: '15%' }}>Grade (Circle)</th>
+                <th style={{ textAlign: 'center', width: '11%' }}>Behavior</th>
+                <th style={{ textAlign: 'center', width: '31%' }}>
+                  Teacher Decision (Check One)
+                </th>
+                <th style={{ textAlign: 'left', width: '21%' }}>Teacher Signature</th>
               </tr>
             </thead>
             <tbody>
               {PERIOD_ROWS.map((row) => (
                 <tr key={row}>
-                  <td style={{ height: '30px', fontWeight: 700 }}>{row}: ________________</td>
-                  <td style={{ textAlign: 'center', fontWeight: 700 }}>
-                    A &nbsp; B &nbsp; C &nbsp; D &nbsp; F
+                  <td style={{ height: '36px', fontWeight: 700, fontSize: '8.5pt' }}>
+                    {row}: ____________
                   </td>
-                  <td style={{ textAlign: 'center', fontWeight: 700 }}>S &nbsp;&nbsp; N &nbsp;&nbsp; U</td>
+                  <td style={{ textAlign: 'center', fontWeight: 700, fontSize: '8.5pt' }}>
+                    A &nbsp;B &nbsp;C &nbsp;D &nbsp;F
+                  </td>
+                  <td style={{ textAlign: 'center', fontWeight: 700, fontSize: '8.5pt' }}>
+                    S &nbsp;N &nbsp;U
+                  </td>
+                  <td style={{ textAlign: 'center', padding: '3px 4px' }}>
+                    <div style={{ fontWeight: 800, fontSize: '8.4pt', color: '#0f172a' }}>
+                      [ &nbsp; ] ELIGIBLE &nbsp;&nbsp; [ &nbsp; ] INELIGIBLE
+                    </div>
+                    <div style={{ fontSize: '7.2pt', color: '#475569', marginTop: '2px' }}>
+                      If Ineligible: [ &nbsp; ] Academics &nbsp;&nbsp; [ &nbsp; ] Behavior
+                    </div>
+                  </td>
                   <td></td>
                 </tr>
               ))}
@@ -214,22 +249,24 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
           {/* Policy & CSD Half-Day Attendance Box */}
           <div
             style={{
-              marginTop: '10px',
+              marginTop: '9px',
               border: '1.5px solid #172554',
-              padding: '8px 10px',
+              padding: '7px 10px',
               background: '#f8fafc',
-              fontSize: '9pt',
+              fontSize: '8.8pt',
+              lineHeight: 1.35,
             }}
           >
             <div style={{ fontWeight: 900, color: '#172554', marginBottom: '3px' }}>
-              BLUE DEVILS TWO-STEP ELIGIBILITY &amp; CSD ATTENDANCE RULE (REVISED AUGUST 2026)
+              BLUE DEVILS ELIGIBILITY &amp; CSD ATTENDANCE POLICY (REVISED AUGUST 2026)
             </div>
             <div style={{ marginBottom: '3px' }}>
-              <strong>1. Academic &amp; Behavior Standard:</strong> Athletes must hold a{' '}
-              <strong>C or above</strong> in all classes with Satisfactory (S) behavior. Any D/F or
-              N/U triggers <strong>1 week of non-playing probation</strong> (may still practice while
-              improving grade/conduct). If unresolved after 1 week, the student is removed from the
-              team.
+              <strong>1. Zero-Exception Teacher Clearance (Academics &amp; Behavior):</strong>{' '}
+              Athletes must hold a <strong>C or above</strong> in all classes with Satisfactory (S)
+              behavior. <strong>If ANY teacher marks a student INELIGIBLE</strong> because of
+              academics or behavior, <strong>the student WILL NOT PLAY</strong> and enters{' '}
+              <strong>1 week of non-playing probation</strong> (may still practice while improving
+              grade/conduct). If unresolved after 1 week, the student is removed from the team.
             </div>
             <div>
               <strong>2. CSD Half-Day Attendance &amp; Sick Rule:</strong> Students must attend at
@@ -241,30 +278,25 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
           {/* Parent & Coach Signatures */}
           <div
             style={{
-              marginTop: '12px',
+              marginTop: '11px',
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
               gap: '16px',
-              fontSize: '9.2pt',
+              fontSize: '9pt',
             }}
           >
             <div style={{ borderTop: '1px solid #172554', paddingTop: '5px' }}>
               <strong>Parent / Guardian Signature &amp; Date:</strong>
-              <div style={{ fontSize: '8.3pt', color: '#334155', marginTop: '3px' }}>
-                {isGirls
-                  ? `Coach Email: ${PROGRAM_INFO.girlsCoachEmail} · Pick-Up / Bus 4:00 PM Sharp (Mon/Tue/Thu/Fri)`
-                  : `Parent Text Line: ${PROGRAM_INFO.parentText} · ${PROGRAM_INFO.coachEmail} / ${PROGRAM_INFO.coCoachEmail}`}
+              <div style={{ fontSize: '8.2pt', color: '#334155', marginTop: '3px' }}>
+                Parent Text Line: {PROGRAM_INFO.parentText} · {PROGRAM_INFO.coachEmail} /{' '}
+                {PROGRAM_INFO.coCoachEmail}
               </div>
             </div>
             <div style={{ borderTop: '1px solid #172554', paddingTop: '5px' }}>
-              <strong>
-                {isGirls
-                  ? `Coach ${PROGRAM_INFO.girlsCoach} Verification:`
-                  : 'Co-Coaches Green (Room C105) & Nair Verification:'}
-              </strong>
-              <div style={{ fontSize: '8.8pt', fontWeight: 700, marginTop: '3px' }}>
-                [ &nbsp; ] Cleared to Play &nbsp;&nbsp;&nbsp; [ &nbsp; ] 1-Week Probation
-                &nbsp;&nbsp;&nbsp; Date: ________
+              <strong>Co-Coaches Green (Room C105) &amp; Nair Verification:</strong>
+              <div style={{ fontSize: '8.4pt', fontWeight: 700, marginTop: '3px' }}>
+                [ &nbsp; ] ELIGIBLE TO PLAY &nbsp;&nbsp; [ &nbsp; ] INELIGIBLE (Will Not Play)
+                &nbsp;&nbsp; Date: _______
               </div>
             </div>
           </div>
