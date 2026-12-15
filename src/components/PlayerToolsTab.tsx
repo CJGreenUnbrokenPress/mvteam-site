@@ -10,7 +10,6 @@ import {
   Printer,
   RotateCcw,
   Shield,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import { ParentLang, PROGRAM_INFO, ScheduleTeam } from '../data/programData';
@@ -20,7 +19,6 @@ import {
   getRoleMeta,
   getTierMeta,
   PlayerRoleKey,
-  ROLE_ORDER,
   TradingCardSlot,
 } from '../data/tradingCardsData';
 import {
@@ -35,6 +33,7 @@ export interface PlayerToolsPrintContext {
   team: ScheduleTeam;
   studentName: string;
   tierLabel: string;
+  unitRole?: string;
   role: PlayerRoleKey;
   grade: string;
   jerseyNumber: string;
@@ -52,14 +51,12 @@ interface PlayerToolsTabProps {
 
 export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
   lang,
-  activeTeam,
   initialCardCode,
   initialRole,
   onJumpToParentForm,
   onPreparePrintTools,
 }) => {
   const isEs = lang === 'es';
-  const isGirls = activeTeam === 'girls';
 
   const boysSlots = useMemo(() => createDefaultTradingCardSlots(), []);
   const rosterPlayers = useMemo(() => boysSlots.filter((s) => s.tier === 'roster'), [boysSlots]);
@@ -69,32 +66,29 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
   const [selectedBoysCode, setSelectedBoysCode] = useState<string>(
     () => initialCardCode || rosterPlayers[0]?.cardCode || '03'
   );
-  const [selectedGirlsRole, setSelectedGirlsRole] = useState<PlayerRoleKey>(
-    () => initialRole || 'PG'
-  );
   const [subTab, setSubTab] = useState<PlayerToolsSubTab>('playbook');
 
   // Respond when user jumps in from a Player Card or Playbook position
   useEffect(() => {
-    if (!isGirls && initialCardCode && boysSlots.some((s) => s.cardCode === initialCardCode)) {
+    if (initialCardCode && boysSlots.some((s) => s.cardCode === initialCardCode)) {
       setSelectedBoysCode(initialCardCode);
-    } else if (!isGirls && initialRole) {
+    } else if (initialRole) {
       const match = boysSlots.find((s) => s.role === initialRole);
       if (match) setSelectedBoysCode(match.cardCode);
-    } else if (isGirls && initialRole) {
-      setSelectedGirlsRole(initialRole);
     }
-  }, [initialCardCode, initialRole, isGirls, boysSlots]);
+  }, [initialCardCode, initialRole, boysSlots]);
 
   const selectedBoysCard: TradingCardSlot =
     boysSlots.find((s) => s.cardCode === selectedBoysCode) || rosterPlayers[0];
 
-  const activeRole: PlayerRoleKey = isGirls ? selectedGirlsRole : selectedBoysCard.role;
+  const activeRole: PlayerRoleKey = selectedBoysCard.role;
   const roleMeta = getRoleMeta(activeRole);
-  const tierMeta = getTierMeta(isGirls ? (activeRole === 'OPS' ? 'ops' : 'roster') : selectedBoysCard.tier);
+  const tierMeta = getTierMeta(selectedBoysCard.tier);
   const playbook = ROLE_PLAYBOOK_GUIDES[activeRole];
+  const unitRoleLabel = isEs ? selectedBoysCard.unitRoleEs : selectedBoysCard.unitRoleEn;
+  const portraitSrc = selectedBoysCard.bundledDataUrl || selectedBoysCard.assetPath || '';
 
-  const workoutStorageKey = `mv_break_workout_${activeTeam}_${isGirls ? activeRole : selectedBoysCard.cardCode}_v1`;
+  const workoutStorageKey = `mv_break_workout_boys_${selectedBoysCard.cardCode}_v1`;
   const [checkedWorkoutIds, setCheckedWorkoutIds] = useState<string[]>(() => {
     const raw = safeGetStorage(workoutStorageKey, '[]');
     try {
@@ -135,28 +129,19 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
     []
   );
 
-  const studentDisplayName = isGirls
-    ? isEs
-      ? `Jugadora Femenil · ${roleMeta.badgeLabelEs}`
-      : `Girls Basketball · ${roleMeta.badgeLabelEn}`
-    : selectedBoysCard.displayName;
-
-  const gradeText = isGirls
-    ? isEs
-      ? 'Grados 6–8'
-      : 'Grades 6–8'
-    : formatGradeLabel(selectedBoysCard.grade, lang);
-
+  const studentDisplayName = selectedBoysCard.displayName;
+  const gradeText = formatGradeLabel(selectedBoysCard.grade, lang);
   const jerseyText = activeRole === 'OPS' ? 'Ops' : `#${selectedBoysCard.jerseyNumber || 'TBD'}`;
 
   const handlePrintActiveSheet = () => {
     onPreparePrintTools({
-      team: activeTeam,
+      team: 'boys',
       studentName: studentDisplayName,
       tierLabel: isEs ? tierMeta.labelEs : tierMeta.labelEn,
+      unitRole: unitRoleLabel,
       role: activeRole,
       grade: gradeText,
-      jerseyNumber: isGirls ? 'TBD' : selectedBoysCard.jerseyNumber || 'TBD',
+      jerseyNumber: selectedBoysCard.jerseyNumber || 'TBD',
       subTab,
     });
     window.setTimeout(() => {
@@ -166,37 +151,23 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* 1. HERO + QUICK PLAYER / ROLE SELECTOR */}
-      <section
-        className={`rounded-2xl text-white border-2 shadow-sm overflow-hidden ${
-          isGirls
-            ? 'bg-gradient-to-br from-[#0c4a6e] via-[#123763] to-[#172554] border-sky-400'
-            : 'bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400'
-        }`}
-      >
+      {/* 1. HERO + QUICK 29-STUDENT SELECTOR */}
+      <section className="rounded-2xl text-white border-2 shadow-sm overflow-hidden bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400">
         <div className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <p
-                className={`text-xs font-extrabold uppercase tracking-wider ${
-                  isGirls ? 'text-sky-300' : 'text-yellow-300'
-                }`}
-              >
+              <p className="text-xs font-extrabold uppercase tracking-wider text-yellow-300">
                 {isEs
-                  ? 'Centro Personalizado del Estudiante-Atleta'
-                  : 'Personalized Student-Athlete Hub'}
+                  ? 'Centro Personalizado del Estudiante-Atleta · Varonil'
+                  : 'Personalized Student-Athlete Hub · Boys Basketball'}
               </p>
               <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-0.5">
                 {isEs ? 'Herramientas del Jugador' : 'Player Tools'}
               </h1>
               <p className="text-xs sm:text-sm text-blue-100 mt-1">
-                {isGirls
-                  ? isEs
-                    ? 'Selecciona tu posición para ver tu guía de juego, hoja de nutrición pre-partido y rutina de entrenamiento en casa.'
-                    : 'Choose your position below for your tailored playbook, pre-game fuel sheet, and no-gym break workout.'
-                  : isEs
-                    ? 'Toca tu nombre abajo para abrir tu guía personalizada de posición, nutrición pre-partido y entrenamiento en casa.'
-                    : 'Tap your name below to open your personalized position playbook, pre-game nutrition sheet, and break workout.'}
+                {isEs
+                  ? 'Toca tu nombre abajo para abrir tu guía personalizada de posición, nutrición pre-partido y entrenamiento en casa.'
+                  : 'Tap your name below to open your personalized position playbook, pre-game nutrition sheet, and break workout.'}
               </p>
             </div>
 
@@ -212,11 +183,7 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
               <button
                 type="button"
                 onClick={onJumpToParentForm}
-                className={`min-h-[44px] px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-xs ${
-                  isGirls
-                    ? 'bg-sky-400 hover:bg-sky-300 text-slate-950'
-                    : 'bg-yellow-400 hover:bg-yellow-300 text-slate-950'
-                }`}
+                className="min-h-[44px] px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-xs bg-yellow-400 hover:bg-yellow-300 text-slate-950"
               >
                 <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {isEs ? 'Formulario Padres' : 'Parent Intake Form'}
@@ -224,185 +191,159 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
             </div>
           </div>
 
-          {/* INTERACTIVE PLAYER / ROLE SELECTOR */}
-          {isGirls ? (
-            <div className="rounded-xl bg-slate-950/60 border border-sky-300/35 p-3.5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-sky-200 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  {isEs
-                    ? 'Selecciona Tu Posición Femenil (Nombres del plantel próximamente)'
-                    : 'Select Your Girls Position / Role (Individual names coming soon)'}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
-                {ROLE_ORDER.map((rKey) => {
-                  const rm = getRoleMeta(rKey);
-                  const active = selectedGirlsRole === rKey;
-                  return (
-                    <button
-                      key={rKey}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSelectedGirlsRole(rKey)}
-                      className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black border-2 transition-all ${
-                        active
-                          ? 'scale-[1.02] shadow-md'
-                          : 'bg-white/10 border-white/20 text-white hover:bg-white/20'
-                      }`}
-                      style={
-                        active
-                          ? {
-                              backgroundColor: rm.accentBrightHex,
-                              borderColor: '#ffffff',
-                              color: rKey === 'PG' ? '#0f172a' : '#ffffff',
-                            }
-                          : undefined
-                      }
-                    >
-                      {isEs ? rm.badgeLabelEs : rm.badgeLabelEn}
-                    </button>
-                  );
-                })}
-              </div>
+          {/* INTERACTIVE 29-STUDENT SELECTOR */}
+          <div className="rounded-xl bg-slate-950/65 border border-white/20 p-3.5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label className="text-xs font-extrabold uppercase tracking-wider text-yellow-200 flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {isEs ? 'Elige Tu Nombre (29 Estudiantes):' : 'Select Your Name (29 Students):'}
+              </label>
+              <select
+                aria-label={isEs ? 'Seleccionar estudiante' : 'Select student'}
+                value={selectedBoysCode}
+                onChange={(e) => setSelectedBoysCode(e.target.value)}
+                className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-slate-950 font-extrabold text-sm border-2 border-yellow-400 focus:outline-none sm:w-80"
+              >
+                <optgroup label={isEs ? 'Jugadores del Plantel (12)' : 'Roster Players (12)'}>
+                  {rosterPlayers.map((p) => (
+                    <option key={p.cardCode} value={p.cardCode}>
+                      {p.displayName} — {p.role} ({p.grade})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={isEs ? 'Reservas Activas (5)' : 'Active Reserves (5)'}>
+                  {activeReserves.map((p) => (
+                    <option key={p.cardCode} value={p.cardCode}>
+                      {p.displayName} — {p.role} ({p.grade})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={isEs ? 'Operaciones / Ops (12)' : 'Ops Crew (12)'}>
+                  {opsCrew.map((p) => (
+                    <option key={p.cardCode} value={p.cardCode}>
+                      {p.displayName} — Ops ({p.grade})
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
             </div>
-          ) : (
-            <div className="rounded-xl bg-slate-950/65 border border-white/20 p-3.5 space-y-3">
-              {/* Mobile-friendly Quick Dropdown + Grouped Chips */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <label className="text-xs font-extrabold uppercase tracking-wider text-yellow-200 flex items-center gap-1.5">
-                  <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {isEs ? 'Elige Tu Nombre (29 Estudiantes):' : 'Select Your Name (29 Students):'}
-                </label>
-                <select
-                  aria-label={isEs ? 'Seleccionar estudiante' : 'Select student'}
-                  value={selectedBoysCode}
-                  onChange={(e) => setSelectedBoysCode(e.target.value)}
-                  className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-slate-950 font-extrabold text-sm border-2 border-yellow-400 focus:outline-none sm:w-72"
-                >
-                  <optgroup label={isEs ? 'Jugadores del Plantel (12)' : 'Roster Players (12)'}>
-                    {rosterPlayers.map((p) => (
-                      <option key={p.cardCode} value={p.cardCode}>
-                        {p.displayName} — {p.role} ({p.grade})
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label={isEs ? 'Reservas Activas (5)' : 'Active Reserves (5)'}>
-                    {activeReserves.map((p) => (
-                      <option key={p.cardCode} value={p.cardCode}>
-                        {p.displayName} — {p.role} ({p.grade})
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label={isEs ? 'Operaciones / Ops (12)' : 'Ops Crew (12)'}>
-                    {opsCrew.map((p) => (
-                      <option key={p.cardCode} value={p.cardCode}>
-                        {p.displayName} — Ops ({p.grade})
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              </div>
 
-              {/* Quick Tap Chips Grouped by Tier */}
-              <div className="space-y-2 pt-1">
-                {[
-                  {
-                    label: isEs ? 'Plantel (12)' : 'Roster Players (12)',
-                    items: rosterPlayers,
-                  },
-                  {
-                    label: isEs ? 'Reservas Activas (5)' : 'Active Reserves (5)',
-                    items: activeReserves,
-                  },
-                  {
-                    label: isEs ? 'Operaciones (12)' : 'Ops (12)',
-                    items: opsCrew,
-                  },
-                ].map((group) => (
-                  <div key={group.label} className="space-y-1">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-blue-200">
-                      {group.label}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {group.items.map((student) => {
-                        const rm = getRoleMeta(student.role);
-                        const selected = student.cardCode === selectedBoysCode;
-                        return (
-                          <button
-                            key={student.cardCode}
-                            type="button"
-                            onClick={() => setSelectedBoysCode(student.cardCode)}
-                            className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all inline-flex items-center gap-1.5 ${
-                              selected
-                                ? 'shadow-sm ring-2 ring-white'
-                                : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
-                            }`}
-                            style={
-                              selected
-                                ? {
-                                    backgroundColor: rm.accentBrightHex,
-                                    borderColor: rm.accentHex,
-                                    color: student.role === 'PG' ? '#0f172a' : '#ffffff',
-                                  }
-                                : undefined
-                            }
-                          >
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: selected ? '#0f172a' : rm.accentBrightHex }}
-                              aria-hidden="true"
-                            />
-                            <span>{student.displayName}</span>
-                            <span className="text-[10px] opacity-80">{student.role}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+            {/* Quick Tap Chips Grouped by Tier */}
+            <div className="space-y-2 pt-1">
+              {[
+                {
+                  label: isEs ? 'Plantel (12)' : 'Roster Players (12)',
+                  items: rosterPlayers,
+                },
+                {
+                  label: isEs ? 'Reservas Activas (5)' : 'Active Reserves (5)',
+                  items: activeReserves,
+                },
+                {
+                  label: isEs ? 'Operaciones (12)' : 'Ops (12)',
+                  items: opsCrew,
+                },
+              ].map((group) => (
+                <div key={group.label} className="space-y-1">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-blue-200">
+                    {group.label}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.items.map((student) => {
+                      const rm = getRoleMeta(student.role);
+                      const selected = student.cardCode === selectedBoysCode;
+                      return (
+                        <button
+                          key={student.cardCode}
+                          type="button"
+                          onClick={() => setSelectedBoysCode(student.cardCode)}
+                          className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all inline-flex items-center gap-1.5 ${
+                            selected
+                              ? 'shadow-sm ring-2 ring-white'
+                              : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
+                          }`}
+                          style={
+                            selected
+                              ? {
+                                  backgroundColor: rm.accentBrightHex,
+                                  borderColor: rm.accentHex,
+                                  color: student.role === 'PG' ? '#0f172a' : '#ffffff',
+                                }
+                              : undefined
+                          }
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: selected ? '#0f172a' : rm.accentBrightHex }}
+                            aria-hidden="true"
+                          />
+                          <span>{student.displayName}</span>
+                          <span className="text-[10px] opacity-80">{student.role}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
+                </div>
+              ))}
             </div>
-          )}
+          </div>
         </div>
       </section>
 
-      {/* 2. PERSONALIZED ACTIVE PLAYER BANNER */}
+      {/* 2. PERSONALIZED ACTIVE PLAYER BANNER WITH PORTRAIT THUMBNAIL */}
       <section
-        className="rounded-2xl bg-white border-2 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="rounded-2xl bg-white border-2 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         style={{ borderColor: roleMeta.accentHex }}
       >
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`px-2.5 py-0.5 rounded-md text-xs font-black uppercase ${tierMeta.badgeClass}`}>
-              {isEs ? tierMeta.labelEs : tierMeta.labelEn}
-            </span>
-            <span
-              className="px-2.5 py-0.5 rounded-md text-xs font-black uppercase"
-              style={{
-                backgroundColor: roleMeta.accentHex,
-                color: activeRole === 'PG' ? '#0f172a' : '#ffffff',
-              }}
+        <div className="flex items-center gap-3.5 min-w-0">
+          {portraitSrc && (
+            <div
+              className="w-16 h-20 sm:w-20 sm:h-24 rounded-xl overflow-hidden border-2 shrink-0 bg-slate-950 shadow-xs"
+              style={{ borderColor: roleMeta.accentHex }}
             >
-              {isEs ? roleMeta.badgeLabelEs : roleMeta.badgeLabelEn}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-xs font-extrabold text-slate-800">
-              {isEs ? 'Grado:' : 'Grade:'} {gradeText}
-            </span>
-            {activeRole !== 'OPS' && (
-              <span className="px-2.5 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-xs font-black text-amber-950">
-                {isEs ? 'Camiseta' : 'Jersey'} {jerseyText}
+              <img
+                src={portraitSrc}
+                alt={studentDisplayName}
+                className="w-full h-full object-cover object-top"
+              />
+            </div>
+          )}
+
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={`px-2.5 py-0.5 rounded-md text-xs font-black uppercase ${tierMeta.badgeClass}`}>
+                {isEs ? tierMeta.labelEs : tierMeta.labelEn}
               </span>
+              <span
+                className="px-2.5 py-0.5 rounded-md text-xs font-black uppercase"
+                style={{
+                  backgroundColor: roleMeta.accentHex,
+                  color: activeRole === 'PG' ? '#0f172a' : '#ffffff',
+                }}
+              >
+                {isEs ? roleMeta.badgeLabelEs : roleMeta.badgeLabelEn}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-xs font-extrabold text-slate-800">
+                {isEs ? 'Grado:' : 'Grade:'} {gradeText}
+              </span>
+              {activeRole !== 'OPS' && (
+                <span className="px-2.5 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-xs font-black text-amber-950">
+                  {isEs ? 'Camiseta' : 'Jersey'} {jerseyText}
+                </span>
+              )}
+            </div>
+            <h2 className="font-athletic text-2xl font-black text-[#172554] leading-tight">
+              {studentDisplayName}
+            </h2>
+            {unitRoleLabel && (
+              <p className="text-xs sm:text-sm font-extrabold text-[#1e3a8a]">
+                {unitRoleLabel}
+              </p>
             )}
+            <p className="text-xs font-semibold text-slate-600">
+              {PROGRAM_INFO.boysCoCoachesLabel} · Room C105
+            </p>
           </div>
-          <h2 className="font-athletic text-2xl font-black text-[#172554]">
-            {studentDisplayName}
-          </h2>
-          <p className="text-xs font-semibold text-slate-600">
-            {isGirls
-              ? `${PROGRAM_INFO.girlsCoach} · ${PROGRAM_INFO.girlsCoachEmail}`
-              : `${PROGRAM_INFO.boysCoCoachesLabel} · Room C105`}
-          </p>
         </div>
 
         <button

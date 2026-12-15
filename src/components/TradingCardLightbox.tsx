@@ -79,6 +79,7 @@ export const TradingCardLightbox: React.FC<TradingCardLightboxProps> = ({
   const roleBadgeLabel = lang === 'es' ? roleMeta.badgeLabelEs : roleMeta.badgeLabelEn;
   const tierBadgeLabel = lang === 'es' ? tierMeta.labelEs : tierMeta.labelEn;
   const gradeLabel = formatGradeLabel(card.grade, lang);
+  const unitRoleLabel = lang === 'es' ? card.unitRoleEs : card.unitRoleEn;
   const isOps = card.tier === 'ops' || card.role === 'OPS';
 
   const headingName =
@@ -235,6 +236,11 @@ export const TradingCardLightbox: React.FC<TradingCardLightboxProps> = ({
                       <p className="font-athletic text-2xl font-black text-white leading-tight">
                         {headingName}
                       </p>
+                      {unitRoleLabel && (
+                        <p className="mt-0.5 text-xs font-extrabold text-amber-200 leading-snug">
+                          {unitRoleLabel}
+                        </p>
+                      )}
                       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
                         <span
                           className="rounded-md px-2 py-0.5 text-xs font-black"
@@ -330,6 +336,11 @@ export const TradingCardLightbox: React.FC<TradingCardLightboxProps> = ({
                         {roleBadgeLabel}
                       </span>
                     </div>
+                    {unitRoleLabel && (
+                      <p className="mt-1.5 text-xs font-extrabold text-amber-200">
+                        {unitRoleLabel}
+                      </p>
+                    )}
                   </div>
                   <div className="w-11 h-12 rounded-xl bg-white p-1 shrink-0 flex items-center justify-center">
                     <img

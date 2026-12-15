@@ -29,18 +29,11 @@ jobs:
 
       - name: Install and build Vite project
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
-          npm run build
+          rm -rf node_modules && npm install --legacy-peer-deps && npm run build
 
       - name: Ensure CNAME exists in dist
         run: |
-          if [ ! -f dist/CNAME ]; then
-            echo "mvteam.win" > dist/CNAME
-          fi
+          echo "mvteam.win" > dist/CNAME
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

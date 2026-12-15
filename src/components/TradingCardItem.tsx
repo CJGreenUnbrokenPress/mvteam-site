@@ -44,6 +44,7 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
   const roleBadgeLabel = lang === 'es' ? roleMeta.badgeLabelEs : roleMeta.badgeLabelEn;
   const tierBadgeLabel = lang === 'es' ? tierMeta.labelEs : tierMeta.labelEn;
   const gradeLabel = formatGradeLabel(card.grade, lang);
+  const unitRoleLabel = lang === 'es' ? card.unitRoleEs : card.unitRoleEn;
   const isOps = card.tier === 'ops' || card.role === 'OPS';
 
   const headingName =
@@ -205,7 +206,7 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
                       {headingName}
                     </p>
                     <p className="mt-1 text-[11px] font-semibold text-blue-100/85">
-                      {card.team === 'girls' ? copy.placeholderSubtitle : copy.placeholderAwaiting}
+                      {copy.placeholderAwaiting}
                     </p>
                   </div>
 
@@ -250,17 +251,22 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
                   >
                     {tierBadgeLabel}
                   </span>
-                  <span
-                    className="rounded px-1.5 py-0.5 text-[10px] font-black uppercase"
-                    style={{
-                      backgroundColor: roleMeta.accentBrightHex,
-                      color: card.role === 'PG' ? '#0f172a' : '#ffffff',
-                    }}
-                  >
-                    {roleBadgeLabel}
-                  </span>
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[10px] font-black uppercase"
+                      style={{
+                        backgroundColor: roleMeta.accentBrightHex,
+                        color: card.role === 'PG' ? '#0f172a' : '#ffffff',
+                      }}
+                    >
+                      {roleBadgeLabel}
+                    </span>
+                  </div>
+                  {unitRoleLabel && (
+                    <p className="mt-1 text-[10px] font-extrabold text-amber-200 leading-tight truncate">
+                      {unitRoleLabel}
+                    </p>
+                  )}
                 </div>
-              </div>
               <div className="w-7 h-8 rounded-lg bg-white p-0.5 shrink-0 flex items-center justify-center">
                 <img
                   src={PROGRAM_INFO.mascotLogoUrl}

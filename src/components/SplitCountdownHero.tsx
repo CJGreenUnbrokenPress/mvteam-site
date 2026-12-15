@@ -326,8 +326,7 @@ interface ScoreboardSideCardProps {
   lang: ParentLang;
   schedule: TeamCountdownGame[];
   nowMs: number;
-  isActiveHub: boolean;
-  onSelect?: () => void;
+  onJumpToSchedule?: () => void;
 }
 
 const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
@@ -335,8 +334,7 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
   lang,
   schedule,
   nowMs,
-  isActiveHub,
-  onSelect,
+  onJumpToSchedule,
 }) => {
   const isBoys = variant === 'boys';
   const active = resolveActiveGame(schedule, nowMs);
@@ -397,17 +395,16 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
 
   const coachLine = isBoys
     ? lang === 'es'
-      ? 'Entrenador Mr. Cameron Green'
-      : 'Coach Mr. Cameron Green'
+      ? 'Co-Entrenadores Mr. Cameron Green & Mr. Dhruv Nair'
+      : 'Co-Coaches Mr. Cameron Green & Mr. Dhruv Nair'
     : lang === 'es'
-      ? 'Entrenadora Ms. Savana Hoover'
-      : 'Coach Ms. Savana Hoover';
+      ? 'Entrenadora Femenil Ms. Savana Hoover'
+      : 'Girls Head Coach Ms. Savana Hoover';
 
   return (
     <button
       type="button"
-      onClick={onSelect}
-      aria-pressed={isActiveHub}
+      onClick={onJumpToSchedule}
       className={cardShellClass}
     >
       {/* Top Badge Row */}
@@ -418,15 +415,9 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {isActiveHub && (
-            <span
-              className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-black uppercase tracking-wider border ${
-                isBoys
-                  ? 'bg-yellow-400/20 border-yellow-300 text-yellow-200'
-                  : 'bg-sky-400/20 border-sky-300 text-sky-200'
-              }`}
-            >
-              {lang === 'es' ? 'HUB ACTIVO ✓' : 'ACTIVE HUB ✓'}
+          {!isBoys && (
+            <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-black uppercase tracking-wider border bg-sky-400/15 border-sky-300/60 text-sky-200">
+              {lang === 'es' ? 'Horario Doble Jornada' : 'Doubleheader Ref'}
             </span>
           )}
           {isLive && (
@@ -496,27 +487,19 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
             </span>
           </div>
 
-          {onSelect && (
+          {onJumpToSchedule && (
             <span
               className={`text-[11px] font-extrabold uppercase tracking-wider ${
-                isActiveHub
-                  ? isBoys
-                    ? 'text-yellow-300'
-                    : 'text-sky-300'
-                  : 'text-slate-400'
+                isBoys ? 'text-yellow-300' : 'text-sky-300'
               }`}
             >
-              {isActiveHub
+              {isBoys
                 ? lang === 'es'
-                  ? 'HUB ACTIVO ✓'
-                  : 'ACTIVE HUB ✓'
-                : isBoys
-                  ? lang === 'es'
-                    ? 'Cambiar al Centro Varonil →'
-                    : 'Switch to Boys Hub →'
-                  : lang === 'es'
-                    ? 'Cambiar al Centro Femenil →'
-                    : 'Switch to Girls Hub →'}
+                  ? 'Ver Calendario Varonil ↓'
+                  : 'View Boys Schedule ↓'
+                : lang === 'es'
+                  ? 'Ver Horarios Femenil ↓'
+                  : 'View Doubleheader Schedule ↓'}
             </span>
           )}
         </div>
@@ -543,15 +526,15 @@ const ScoreboardSideCard: React.FC<ScoreboardSideCardProps> = ({
 interface SplitCountdownHeroProps {
   lang: ParentLang;
   publicState: PublicProgramState;
-  activeTeam?: ScheduleTeam;
-  onSelectHubTeam?: (team: ScheduleTeam) => void;
+  onJumpToBoysSchedule?: () => void;
+  onJumpToDoubleheader?: () => void;
 }
 
 export const SplitCountdownHero: React.FC<SplitCountdownHeroProps> = ({
   lang,
   publicState,
-  activeTeam = 'boys',
-  onSelectHubTeam,
+  onJumpToBoysSchedule,
+  onJumpToDoubleheader,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
@@ -569,39 +552,44 @@ export const SplitCountdownHero: React.FC<SplitCountdownHeroProps> = ({
     <section
       aria-label={
         lang === 'es'
-          ? 'Cuenta Regresiva al Próximo Juego Varonil y Femenil'
-          : 'Countdown to Next Game for Boys and Girls Basketball'
+          ? 'Cuenta Regresiva al Próximo Juego Varonil y Referencia de Doble Jornada'
+          : 'Countdown to Next Boys Game and Doubleheader Tip-Off Reference'
       }
       className="w-full rounded-2xl bg-gradient-to-b from-slate-950 via-[#0c1a3a] to-slate-950 border-2 border-slate-800 p-4 sm:p-5 shadow-xl space-y-4"
     >
       {/* Centered Arena Scoreboard Header Bar */}
-      <div className="flex items-center justify-center gap-3 text-center border-b border-white/10 pb-3">
-        <span className="hidden sm:inline-block h-1 w-8 rounded-full bg-yellow-400" aria-hidden="true" />
-        <p className="font-athletic text-xs sm:text-sm md:text-base font-black uppercase tracking-[0.14em] text-white">
+      <div className="space-y-1.5 text-center border-b border-white/10 pb-3">
+        <div className="flex items-center justify-center gap-3">
+          <span className="hidden sm:inline-block h-1 w-8 rounded-full bg-yellow-400" aria-hidden="true" />
+          <p className="font-athletic text-xs sm:text-sm md:text-base font-black uppercase tracking-[0.14em] text-white">
+            {lang === 'es'
+              ? 'CUENTA REGRESIVA AL PRÓXIMO JUEGO · MONTE VISTA BLUE DEVILS'
+              : 'COUNTDOWN TO NEXT GAME · MONTE VISTA BLUE DEVILS'}
+          </p>
+          <span className="hidden sm:inline-block h-1 w-8 rounded-full bg-sky-400" aria-hidden="true" />
+        </div>
+        <p className="text-[11px] sm:text-xs font-bold text-slate-300">
           {lang === 'es'
-            ? 'CUENTA REGRESIVA AL PRÓXIMO JUEGO · MONTE VISTA BLUE DEVILS'
-            : 'COUNTDOWN TO NEXT GAME · MONTE VISTA BLUE DEVILS'}
+            ? 'Entrenadora Principal Femenil: Ms. Savana Hoover · Inicio Femenil: 4:30 PM MST | Inicio Varonil: 5:30 PM MST (orden alterna en algunos juegos)'
+            : 'Girls Basketball Head Coach: Ms. Savana Hoover · Girls Tip-Off: 4:30 PM MST | Boys Tip-Off: 5:30 PM MST (game order alternates on select dates)'}
         </p>
-        <span className="hidden sm:inline-block h-1 w-8 rounded-full bg-sky-400" aria-hidden="true" />
       </div>
 
-      {/* Split 2-Column Boys (Bright Yellow Rim) & Girls (Bright Blue Rim) Scoreboard */}
+      {/* Split 2-Column Boys (Bright Yellow Rim) & Girls Schedule Reference (Bright Blue Rim) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <ScoreboardSideCard
           variant="boys"
           lang={lang}
           schedule={schedules.boys}
           nowMs={nowMs}
-          isActiveHub={activeTeam === 'boys'}
-          onSelect={onSelectHubTeam ? () => onSelectHubTeam('boys') : undefined}
+          onJumpToSchedule={onJumpToBoysSchedule}
         />
         <ScoreboardSideCard
           variant="girls"
           lang={lang}
           schedule={schedules.girls}
           nowMs={nowMs}
-          isActiveHub={activeTeam === 'girls'}
-          onSelect={onSelectHubTeam ? () => onSelectHubTeam('girls') : undefined}
+          onJumpToSchedule={onJumpToDoubleheader}
         />
       </div>
     </section>

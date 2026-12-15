@@ -5,7 +5,6 @@ import {
   Search,
   Settings2,
   ShieldCheck,
-  Sparkles,
   Unlock,
   X,
 } from 'lucide-react';
@@ -47,7 +46,6 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
   onOpenPlayerTools,
 }) => {
   const copy = TRADING_CARDS_COPY[lang];
-  const isGirls = activeTeam === 'girls';
 
   const [rosterState, setRosterState] = useState<TradingCardsRosterState>(() =>
     loadCachedTradingCardsRoster(activeTeam)
@@ -142,6 +140,8 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
         roleMeta.fullEs,
         tierMeta.labelEn,
         tierMeta.labelEs,
+        card.unitRoleEn ?? '',
+        card.unitRoleEs ?? '',
       ]
         .join(' ')
         .toLowerCase();
@@ -184,20 +184,10 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
   return (
     <div className="space-y-5">
       {/* 1. HERO HEADER */}
-      <section
-        className={`rounded-2xl text-white border-2 shadow-sm overflow-hidden ${
-          isGirls
-            ? 'bg-gradient-to-br from-[#0c4a6e] via-[#123763] to-[#172554] border-sky-400'
-            : 'bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400'
-        }`}
-      >
+      <section className="rounded-2xl text-white border-2 shadow-sm overflow-hidden bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400">
         <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
-            <div
-              className={`w-14 h-16 sm:w-16 sm:h-20 rounded-2xl bg-white border-2 p-1.5 shadow-md shrink-0 flex items-center justify-center ${
-                isGirls ? 'border-sky-400' : 'border-yellow-400'
-              }`}
-            >
+            <div className="w-14 h-16 sm:w-16 sm:h-20 rounded-2xl bg-white border-2 border-yellow-400 p-1.5 shadow-md shrink-0 flex items-center justify-center">
               <img
                 src={PROGRAM_INFO.mascotLogoUrl}
                 alt="Monte Vista Blue Devils mascot"
@@ -206,28 +196,20 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-1">
-                <span
-                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-slate-950 ${
-                    isGirls ? 'bg-sky-400' : 'bg-yellow-400'
-                  }`}
-                >
-                  {isGirls
-                    ? lang === 'es'
-                      ? 'Femenil · Grados 6–8'
-                      : 'Girls · Grades 6–8'
-                    : lang === 'es'
-                      ? `Varonil · ${visibleCards.length} Estudiantes`
-                      : `Boys · ${visibleCards.length} Unique Students`}
+                <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-slate-950 bg-yellow-400">
+                  {lang === 'es'
+                    ? `Varonil · ${visibleCards.length} Estudiantes`
+                    : `Boys · ${visibleCards.length} Unique Students`}
                 </span>
                 <span className="rounded-md bg-white/15 border border-white/25 px-2 py-0.5 text-[11px] font-bold text-blue-100">
                   {lang === 'es' ? 'Colores por Posición' : 'Role-Colored Cards'}
                 </span>
               </div>
               <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white leading-tight">
-                {isGirls ? copy.girlsPageTitle : copy.pageTitle}
+                {copy.pageTitle}
               </h1>
               <p className="text-xs sm:text-sm text-blue-100 mt-1 max-w-2xl">
-                {isGirls ? copy.girlsPageSubtitle : copy.pageSubtitle}
+                {copy.pageSubtitle}
               </p>
             </div>
           </div>
@@ -244,32 +226,12 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
       </section>
 
       {/* OFFICIAL 2026-27 BOYS ROSTER POSTERS (ROSTER PLAYERS, ACTIVE RESERVES, OPS CREW) */}
-      {!isGirls && (
-        <OfficialRosterPosters
-          lang={lang}
-          variant="grid"
-          activeTier={activeTier}
-          onSelectTier={(tier) => setActiveTier((prev) => (prev === tier ? 'all' : tier))}
-        />
-      )}
-
-      {/* GIRLS COMING SOON BANNER */}
-      {isGirls && (
-        <section
-          aria-label={copy.girlsComingSoonTitle}
-          className="rounded-2xl bg-sky-50 border-2 border-sky-400 p-4 sm:p-5 flex items-start gap-3"
-        >
-          <Sparkles className="w-6 h-6 text-sky-700 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="min-w-0">
-            <h2 className="font-athletic text-lg font-black text-[#0c4a6e]">
-              {copy.girlsComingSoonTitle}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-800 mt-1 leading-relaxed">
-              {copy.girlsComingSoonBody}
-            </p>
-          </div>
-        </section>
-      )}
+      <OfficialRosterPosters
+        lang={lang}
+        variant="grid"
+        activeTier={activeTier}
+        onSelectTier={(tier) => setActiveTier((prev) => (prev === tier ? 'all' : tier))}
+      />
 
       {/* OPTIONAL FAMILY PIN GATE */}
       {rosterState.requireFamilyPinForFaces && (

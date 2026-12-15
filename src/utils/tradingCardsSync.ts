@@ -22,7 +22,7 @@ export const TRADING_CARDS_ROSTER_KEY_GIRLS = 'tradingCardsGirlsRoster_v2';
 export const TRADING_CARDS_IMG_CHUNK_PREFIX_BOYS = 'tradingCardsImgs_v2_part';
 export const TRADING_CARDS_IMG_CHUNK_PREFIX_GIRLS = 'tradingCardsGirlsImgs_part';
 
-const LOCAL_ROSTER_KEY_BOYS = 'mv_trading_cards_roster_v3';
+const LOCAL_ROSTER_KEY_BOYS = 'mv_trading_cards_roster_v4';
 const LOCAL_ROSTER_KEY_GIRLS = 'mv_trading_cards_girls_roster_v2';
 const LOCAL_IMGS_KEY_BOYS = 'mv_trading_cards_imgs_v2';
 const LOCAL_IMGS_KEY_GIRLS = 'mv_trading_cards_girls_imgs_v1';
@@ -118,8 +118,20 @@ export function normalizeTradingCardsState(
     if (!saved) return def;
     const tier = normalizeTier(saved.tier, def.tier);
     const role = tier === 'ops' ? 'OPS' : normalizeRole(saved.role, def.role);
-    const savedName =
+    const savedNameRaw =
       typeof saved.displayName === 'string' ? sanitizeCardDisplayName(saved.displayName) : '';
+    // Upgrade legacy partial names saved in older cloud snapshots to full official 2026-27 names
+    let resolvedName = savedNameRaw || def.displayName;
+    if (team === 'boys') {
+      const lower = resolvedName.toLowerCase();
+      if (def.cardCode === '20' && (lower === 'ervin' || lower === 'irvin')) {
+        resolvedName = 'Irvin Cruz Bastidas';
+      } else if (def.cardCode === '15' && lower === 'martin') {
+        resolvedName = 'Martin Barraza';
+      } else if (def.cardCode === '19' && lower === 'jorge') {
+        resolvedName = 'Jorge Barraza';
+      }
+    }
     return {
       ...def,
       tier,
@@ -128,14 +140,14 @@ export function normalizeTradingCardsState(
         typeof saved.jerseyNumber === 'string'
           ? sanitizeJerseyNumber(saved.jerseyNumber)
           : def.jerseyNumber,
-      displayName: savedName || def.displayName,
+      displayName: resolvedName,
       grade: normalizeGrade(saved.grade) || def.grade,
       shoutOut:
         typeof saved.shoutOut === 'string'
           ? sanitizeFerpaShoutOut(saved.shoutOut)
           : def.shoutOut,
       visible: typeof saved.visible === 'boolean' ? saved.visible : true,
-      isTemplatePlaceholder: team === 'girls' ? !savedName : false,
+      isTemplatePlaceholder: team === 'girls' ? !savedNameRaw : false,
     };
   });
 

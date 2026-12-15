@@ -16,6 +16,7 @@ import { getSchoolWeekBounds } from '../utils/helpers';
 import { PlayerToolsPrintContext } from './PlayerToolsTab';
 import {
   DISMISSAL_OPTIONS,
+  formatSquadTierLabel,
   JERSEY_SIZES,
   MEDICAL_FLAG_OPTIONS,
   ParentIntakePrintPayload,
@@ -513,9 +514,14 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
                 {ptCtx.studentName}
               </div>
               <div style={{ fontSize: '8pt', fontWeight: 700, color: '#334155' }}>
-                {ptCtx.tierLabel} · {isEs ? ptRoleMeta.fullEs : ptRoleMeta.fullEn} · Jersey #
-                {ptCtx.jerseyNumber}
+                {ptCtx.tierLabel} · {isEs ? ptRoleMeta.fullEs : ptRoleMeta.fullEn}
+                {ptCtx.role !== 'OPS' ? ` · Jersey #${ptCtx.jerseyNumber}` : ''}
               </div>
+              {ptCtx.unitRole && (
+                <div style={{ fontSize: '7.8pt', fontWeight: 800, color: '#1e3a8a', marginTop: '1px' }}>
+                  {ptCtx.unitRole}
+                </div>
+              )}
             </div>
           </div>
 
@@ -732,29 +738,23 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
             </div>
           </div>
 
-          {/* 1. Student & Team Details */}
+          {/* 1. Student & Squad Details */}
           <div style={{ border: '1px solid #172554', padding: '6px 8px', marginBottom: '6px', fontSize: '8.7pt' }}>
             <div style={{ fontWeight: 900, color: '#172554', marginBottom: '4px' }}>
-              {isEs ? '1. DATOS DEL ESTUDIANTE Y EQUIPO' : '1. STUDENT & TEAM DETAILS'}
+              {isEs ? '1. DATOS DEL ESTUDIANTE Y NIVEL (VARONIL)' : '1. STUDENT & SQUAD DETAILS (BOYS BASKETBALL)'}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'baseline' }}>
               <div>
                 <strong>{isEs ? 'Estudiante:' : 'Student Name:'}</strong>{' '}
-                {fillOrLine(intakeStudentName, '185px')}
+                {fillOrLine(intakeStudentName, '175px')}
               </div>
               <div>
-                <strong>{isEs ? 'Equipo:' : 'Team:'}</strong>{' '}
-                {intakeIsFilled
-                  ? intakeIsGirls
-                    ? isEs
-                      ? 'Femenil'
-                      : 'Girls'
-                    : isEs
-                      ? 'Varonil'
-                      : 'Boys'
+                <strong>{isEs ? 'Nivel:' : 'Squad Tier:'}</strong>{' '}
+                {intakeIsFilled && intakeData?.squadTier
+                  ? formatSquadTierLabel(intakeData.squadTier, parentLang)
                   : isEs
-                    ? '[ ] Varonil   [ ] Femenil'
-                    : '[ ] Boys   [ ] Girls'}
+                    ? '[ ] Plantel  [ ] Reserva  [ ] Ops'
+                    : '[ ] Roster  [ ] Reserve  [ ] Ops'}
               </div>
               <div>
                 <strong>{isEs ? 'Grado:' : 'Grade:'}</strong>{' '}

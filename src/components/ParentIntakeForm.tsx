@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   Bus,
@@ -36,10 +36,13 @@ export type MedicalFlagId =
   | 'past_injury'
   | 'daily_meds';
 
+export type SquadTierOption = 'roster' | 'reserve' | 'ops';
+
 export interface ParentIntakeFormData {
   team: ScheduleTeam;
   selectedRosterCode: string; // cardCode or '__custom__'
   customStudentName: string;
+  squadTier: SquadTierOption | '';
   grade: '6th' | '7th' | '8th' | '';
   jerseySize: 'YL' | 'AS' | 'AM' | 'AL' | 'AXL' | '';
   dismissalMethod: DismissalMethodId | '';
@@ -123,14 +126,27 @@ export const JERSEY_SIZES: ('YL' | 'AS' | 'AM' | 'AL' | 'AXL')[] = ['YL', 'AS', 
 
 const SUBMISSIONS_STORAGE_KEY = 'mv_parent_intake_submissions_v1';
 
+export const SQUAD_TIER_OPTIONS: { id: SquadTierOption; en: string; es: string }[] = [
+  { id: 'roster', en: 'Roster Player', es: 'Jugador del Plantel' },
+  { id: 'reserve', en: 'Active Reserve', es: 'Reserva Activa' },
+  { id: 'ops', en: 'Ops Crew', es: 'Operaciones (Ops)' },
+];
+
+export function formatSquadTierLabel(tier: SquadTierOption | '', lang: ParentLang): string {
+  const found = SQUAD_TIER_OPTIONS.find((o) => o.id === tier);
+  if (!found) return '';
+  return lang === 'es' ? found.es : found.en;
+}
+
 export function createEmptyParentIntakeData(
-  team: ScheduleTeam,
+  _team: ScheduleTeam,
   lang: ParentLang
 ): ParentIntakeFormData {
   return {
-    team,
-    selectedRosterCode: team === 'boys' ? '' : '__custom__',
+    team: 'boys',
+    selectedRosterCode: '',
     customStudentName: '',
+    squadTier: '',
     grade: '',
     jerseySize: '',
     dismissalMethod: '',
@@ -156,7 +172,7 @@ export function createEmptyParentIntakeData(
 }
 
 export function resolveIntakeStudentName(data: ParentIntakeFormData): string {
-  if (data.team === 'boys' && data.selectedRosterCode && data.selectedRosterCode !== '__custom__') {
+  if (data.selectedRosterCode && data.selectedRosterCode !== '__custom__') {
     const slot = createDefaultTradingCardSlots().find(
       (s) => s.cardCode === data.selectedRosterCode
     );
@@ -174,14 +190,8 @@ export function formatDismissalLabel(id: DismissalMethodId | '', lang: ParentLan
 export function buildIntakeSummaryText(data: ParentIntakeFormData, lang: ParentLang): string {
   const isEs = lang === 'es';
   const studentName = resolveIntakeStudentName(data) || (isEs ? '(No indicado)' : '(Not entered)');
-  const teamLabel =
-    data.team === 'girls'
-      ? isEs
-        ? 'Femenil (6–8)'
-        : 'Girls Basketball (6–8)'
-      : isEs
-        ? 'Varonil (6–8)'
-        : 'Boys Basketball (6–8)';
+  const teamLabel = isEs ? 'Básquetbol Varonil (6–8)' : 'Boys Basketball (6–8)';
+  const tierLabel = formatSquadTierLabel(data.squadTier, lang) || '—';
   const dismissal = formatDismissalLabel(data.dismissalMethod, lang) || '—';
   const medLabels = data.medicalFlags
     .map((id) => {
@@ -194,7 +204,7 @@ export function buildIntakeSummaryText(data: ParentIntakeFormData, lang: ParentL
     `MONTE VISTA BLUE DEVILS — ${isEs ? 'FORMULARIO DE PADRES Y SALIDA 2026–27' : '2026–27 PARENT INTAKE & DISMISSAL FORM'}`,
     `============================================================`,
     `${isEs ? 'Estudiante' : 'Student'}: ${studentName}`,
-    `${isEs ? 'Equipo' : 'Team'}: ${teamLabel} | ${isEs ? 'Grado' : 'Grade'}: ${data.grade || '—'} | ${isEs ? 'Talla de Jersey' : 'Jersey Size'}: ${data.jerseySize || '—'}`,
+    `${isEs ? 'Equipo' : 'Team'}: ${teamLabel} | ${isEs ? 'Nivel' : 'Squad Tier'}: ${tierLabel} | ${isEs ? 'Grado' : 'Grade'}: ${data.grade || '—'} | ${isEs ? 'Talla de Jersey' : 'Jersey Size'}: ${data.jerseySize || '—'}`,
     ``,
     `--- ${isEs ? 'PLAN DE SALIDA Y TRANSPORTE' : 'DISMISSAL & GETTING HOME PLAN'} ---`,
     `${isEs ? 'Plan Principal (4:00 PM)' : 'Primary Dismissal (4:00 PM)'}: ${dismissal}`,
@@ -230,17 +240,17 @@ interface ParentIntakeFormProps {
 
 export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
   lang,
-  activeTeam,
   onPreparePrintIntake,
 }) => {
   const isEs = lang === 'es';
   const boysSlots = useMemo(() => createDefaultTradingCardSlots(), []);
-  const rosterPlayers = useMemo(() => boysSlots.filter((s) => s.tier === 'roster'), [boysSlots]);
-  const activeReserves = useMemo(() => boysSlots.filter((s) => s.tier === 'reserve'), [boysSlots]);
-  const opsCrew = useMemo(() => boysSlots.filter((s) => s.tier === 'ops'), [boysSlots]);
+  const alphabeticalBoysSlots = useMemo(
+    () => [...boysSlots].sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    [boysSlots]
+  );
 
   const [form, setForm] = useState<ParentIntakeFormData>(() =>
-    createEmptyParentIntakeData(activeTeam, lang)
+    createEmptyParentIntakeData('boys', lang)
   );
   const [submitting, setSubmitting] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -252,31 +262,15 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
   } | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
-  // Sync team selector when parent switches Boys <-> Girls hub while form hasn't been filled yet
-  useEffect(() => {
-    setForm((prev) => {
-      if (prev.team === activeTeam) return prev;
-      return {
-        ...prev,
-        team: activeTeam,
-        selectedRosterCode: activeTeam === 'boys' ? '' : '__custom__',
-      };
-    });
-  }, [activeTeam]);
-
-  const isGirlsForm = form.team === 'girls';
-  const coachesLabel = isGirlsForm
-    ? PROGRAM_INFO.girlsCoach
-    : `${PROGRAM_INFO.headCoach} & ${PROGRAM_INFO.coCoach}`;
-  const coachMailtoList = isGirlsForm
-    ? PROGRAM_INFO.girlsCoachEmail
-    : `${PROGRAM_INFO.coachEmail},${PROGRAM_INFO.coCoachEmail}`;
+  const coachesLabel = `${PROGRAM_INFO.headCoach} & ${PROGRAM_INFO.coCoach}`;
+  const coachMailtoList = `${PROGRAM_INFO.coachEmail},${PROGRAM_INFO.coCoachEmail}`;
 
   const handleSelectBoysRoster = (code: string) => {
     const found = boysSlots.find((s) => s.cardCode === code);
     setForm((prev) => ({
       ...prev,
       selectedRosterCode: code,
+      squadTier: found ? found.tier : prev.squadTier,
       grade:
         found && (found.grade === '6th' || found.grade === '7th' || found.grade === '8th')
           ? found.grade
@@ -348,12 +342,13 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
     const summaryText = buildIntakeSummaryText(form, lang);
 
     const payload = {
-      team: form.team,
+      team: 'boys' as const,
       studentName,
       studentCardCode:
-        form.team === 'boys' && form.selectedRosterCode !== '__custom__'
+        form.selectedRosterCode && form.selectedRosterCode !== '__custom__'
           ? form.selectedRosterCode
           : undefined,
+      squadTier: formatSquadTierLabel(form.squadTier, 'en') || 'Not specified',
       grade: form.grade || 'Not specified',
       jerseySize: form.jerseySize || 'Not specified',
       dismissalMethod: formatDismissalLabel(form.dismissalMethod, 'en'),
@@ -458,18 +453,10 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
           ? 'Formulario de Contacto, Salida y Registro para Padres'
           : 'Parent Contact, Dismissal & Coach Intake Form'
       }
-      className={`rounded-2xl bg-white border-2 shadow-sm overflow-hidden ${
-        isGirlsForm ? 'border-sky-500' : 'border-[#1e3a8a]'
-      }`}
+      className="rounded-2xl bg-white border-2 border-[#1e3a8a] shadow-sm overflow-hidden"
     >
       {/* Banner Header + Dual Print Buttons */}
-      <div
-        className={`p-5 sm:p-6 text-white ${
-          isGirlsForm
-            ? 'bg-gradient-to-r from-[#0c4a6e] via-[#172554] to-[#0c4a6e]'
-            : 'bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554]'
-        }`}
-      >
+      <div className="p-5 sm:p-6 text-white bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-300">
@@ -580,135 +567,76 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
             {isEs ? '1. Datos del Estudiante y Equipo' : '1. Student & Team Details'}
           </legend>
 
-          {/* Team Switcher */}
+          {/* Alphabetical 29-Student Selector + Squad Tier */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
-                {isEs ? 'Equipo Monte Vista' : 'Monte Vista Team'} *
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm((prev) => ({
-                      ...prev,
-                      team: 'boys',
-                      selectedRosterCode:
-                        prev.selectedRosterCode === '__custom__' ? '' : prev.selectedRosterCode,
-                    }))
-                  }
-                  className={`min-h-[44px] rounded-xl border-2 px-3 py-2 text-sm font-extrabold transition-colors ${
-                    form.team === 'boys'
-                      ? 'bg-[#172554] border-yellow-400 text-white shadow-xs'
-                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {isEs ? 'Varonil (Coaches Green y Nair)' : 'Boys (Coaches Green & Nair)'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm((prev) => ({
-                      ...prev,
-                      team: 'girls',
-                      selectedRosterCode: '__custom__',
-                    }))
-                  }
-                  className={`min-h-[44px] rounded-xl border-2 px-3 py-2 text-sm font-extrabold transition-colors ${
-                    form.team === 'girls'
-                      ? 'bg-[#0c4a6e] border-sky-400 text-white shadow-xs'
-                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {isEs ? 'Femenil (Coach Hoover)' : 'Girls (Coach Hoover)'}
-                </button>
-              </div>
-            </div>
-
-            {/* Student Selector / Name */}
+            {/* Student Selector / Name (A–Z) */}
             <div>
               <label
                 htmlFor="intake-student-select"
                 className="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5"
               >
-                {isEs ? 'Nombre del Estudiante' : 'Student Name'} *
+                {isEs ? 'Nombre del Estudiante (A–Z)' : 'Student Name (Alphabetical A–Z)'} *
               </label>
-              {form.team === 'boys' ? (
-                <div className="space-y-2">
-                  <select
-                    id="intake-student-select"
-                    value={form.selectedRosterCode}
-                    onChange={(e) => handleSelectBoysRoster(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-[#1e3a8a] focus:outline-none"
-                  >
-                    <option value="">
-                      {isEs
-                        ? '— Selecciona de la lista Varonil (29 estudiantes) —'
-                        : '— Select from Boys Roster (29 students) —'}
-                    </option>
-                    <optgroup
-                      label={isEs ? 'Jugadores del Roster (12)' : 'Roster Players (12)'}
-                    >
-                      {rosterPlayers.map((s) => (
-                        <option key={s.cardCode} value={s.cardCode}>
-                          {s.displayName} ({s.role} · {s.grade || '6–8'})
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup
-                      label={isEs ? 'Reservas Activas (5)' : 'Active Reserves (5)'}
-                    >
-                      {activeReserves.map((s) => (
-                        <option key={s.cardCode} value={s.cardCode}>
-                          {s.displayName} ({s.role} · {s.grade || '6–8'})
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup
-                      label={isEs ? 'Equipo de Operaciones (12)' : 'Blue Devils Ops Crew (12)'}
-                    >
-                      {opsCrew.map((s) => (
-                        <option key={s.cardCode} value={s.cardCode}>
-                          {s.displayName} (Ops · {s.grade || '6–8'})
-                        </option>
-                      ))}
-                    </optgroup>
-                    <option value="__custom__">
-                      {isEs ? 'Otro / Escribir nombre manualmente' : 'Other / Type custom student name'}
-                    </option>
-                  </select>
-                  {form.selectedRosterCode === '__custom__' && (
-                    <input
-                      type="text"
-                      value={form.customStudentName}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, customStudentName: e.target.value }))
-                      }
-                      placeholder={
-                        isEs
-                          ? 'Escribe el nombre completo del estudiante'
-                          : 'Enter student full name'
-                      }
-                      className="w-full min-h-[44px] rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#1e3a8a] focus:outline-none"
-                    />
-                  )}
-                </div>
-              ) : (
-                <input
+              <div className="space-y-2">
+                <select
                   id="intake-student-select"
-                  type="text"
-                  value={form.customStudentName}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, customStudentName: e.target.value }))
-                  }
-                  placeholder={
-                    isEs
-                      ? 'Escribe el nombre completo de la estudiante'
-                      : 'Enter student full name'
-                  }
-                  className="w-full min-h-[44px] rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-sky-600 focus:outline-none"
-                />
-              )}
+                  value={form.selectedRosterCode}
+                  onChange={(e) => handleSelectBoysRoster(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-[#1e3a8a] focus:outline-none"
+                >
+                  <option value="">
+                    {isEs
+                      ? '— Selecciona de los 29 estudiantes (A–Z) —'
+                      : '— Select from 29 Boys Students (A–Z) —'}
+                  </option>
+                  {alphabeticalBoysSlots.map((s) => (
+                    <option key={s.cardCode} value={s.cardCode}>
+                      {s.displayName} — {formatSquadTierLabel(s.tier, lang)} · {s.role} ({s.grade || '6–8'})
+                    </option>
+                  ))}
+                  <option value="__custom__">
+                    {isEs ? 'Otro / Escribir nombre manualmente' : 'Other / Write-In Student Name'}
+                  </option>
+                </select>
+                {form.selectedRosterCode === '__custom__' && (
+                  <input
+                    type="text"
+                    value={form.customStudentName}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, customStudentName: e.target.value }))
+                    }
+                    placeholder={
+                      isEs
+                        ? 'Escribe el nombre completo del estudiante'
+                        : 'Enter student full name'
+                    }
+                    className="w-full min-h-[44px] rounded-xl border-2 border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#1e3a8a] focus:outline-none"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Squad Tier Selector (Auto-filled from roster selection) */}
+            <div>
+              <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                {isEs ? 'Nivel del Equipo (Básquetbol Varonil)' : 'Squad Tier (Boys Basketball)'}
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {SQUAD_TIER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, squadTier: opt.id }))}
+                    className={`min-h-[44px] rounded-xl border-2 px-2 py-2 text-xs sm:text-sm font-extrabold transition-colors ${
+                      form.squadTier === opt.id
+                        ? 'bg-[#172554] border-yellow-400 text-white shadow-xs'
+                        : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    {isEs ? opt.es : opt.en}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1271,11 +1199,7 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
           <button
             type="submit"
             disabled={submitting}
-            className={`inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 rounded-xl font-black text-sm sm:text-base shadow-sm transition-colors disabled:opacity-60 ${
-              isGirlsForm
-                ? 'bg-sky-500 hover:bg-sky-400 text-slate-950'
-                : 'bg-[#172554] hover:bg-[#1e3a8a] text-white'
-            }`}
+            className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 rounded-xl font-black text-sm sm:text-base shadow-sm transition-colors disabled:opacity-60 bg-[#172554] hover:bg-[#1e3a8a] text-white"
           >
             <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
             {submitting

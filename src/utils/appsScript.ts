@@ -844,6 +844,7 @@ export interface ParentIntakePayload {
   team: ScheduleTeam;
   studentName: string;
   studentCardCode?: string;
+  squadTier?: string;
   grade: string;
   jerseySize: string;
   dismissalMethod: string;

@@ -41,7 +41,6 @@ import {
   ParentIntakePrintPayload,
 } from './components/ParentIntakeForm';
 import { PrintSheets } from './components/PrintSheets';
-import { TeamSplashScreen } from './components/TeamSplashScreen';
 import {
   isMandatoryMeetingWindowActive,
   MandatoryMeetingAlert,
@@ -91,8 +90,6 @@ const AUDIENCE_TABS: NavTabDef[] = [
 ];
 
 interface InitialRouteParams {
-  initialTeam: ScheduleTeam;
-  showSplash: boolean;
   initialTab: AudienceTabId;
   autoScrollToPin: boolean;
 }
@@ -100,11 +97,7 @@ interface InitialRouteParams {
 function readInitialRouteParams(): InitialRouteParams {
   try {
     const params = new URLSearchParams(window.location.search);
-    const rawTeam = (params.get('team') || '').trim().toLowerCase();
     const rawTab = (params.get('tab') || '').trim().toLowerCase();
-
-    const hasValidTeam = rawTeam === 'boys' || rawTeam === 'girls';
-    const initialTeam: ScheduleTeam = rawTeam === 'girls' ? 'girls' : 'boys';
 
     let initialTab: AudienceTabId = 'today';
     if (
@@ -118,32 +111,25 @@ function readInitialRouteParams(): InitialRouteParams {
       initialTab = rawTab;
     }
 
-    // If ?tab=coach, ?tab=cards, or ?tab=tools is passed directly, jump straight into the hub
-    const showSplash =
-      !hasValidTeam && rawTab !== 'coach' && rawTab !== 'cards' && rawTab !== 'tools';
     const autoScrollToPin = rawTab === 'coach';
 
     return {
-      initialTeam,
-      showSplash,
       initialTab,
       autoScrollToPin,
     };
   } catch {
     return {
-      initialTeam: 'boys',
-      showSplash: true,
       initialTab: 'today',
       autoScrollToPin: false,
     };
   }
 }
 
-function syncUrlTeamParam(team: ScheduleTeam, tab?: AudienceTabId) {
+function syncUrlTabParam(tab?: AudienceTabId) {
   try {
     const url = new URL(window.location.href);
-    url.searchParams.set('team', team);
-    if (tab === 'coach' || tab === 'cards' || tab === 'tools') {
+    url.searchParams.delete('team');
+    if (tab === 'coach' || tab === 'cards' || tab === 'tools' || tab === 'parents' || tab === 'players') {
       url.searchParams.set('tab', tab);
     } else if (url.searchParams.has('tab') && tab) {
       url.searchParams.delete('tab');
@@ -156,13 +142,12 @@ function syncUrlTeamParam(team: ScheduleTeam, tab?: AudienceTabId) {
 
 export function App() {
   const initialRoute = useMemo(() => readInitialRouteParams(), []);
+  const activeTeam: ScheduleTeam = 'boys';
 
   const [showMeetingAlert, setShowMeetingAlert] = useState<boolean>(
     () => SHOW_MANDATORY_MEETING_ALERT && isMandatoryMeetingWindowActive()
   );
   const [dismissedLiveTakeoverKey, setDismissedLiveTakeoverKey] = useState<string | null>(null);
-  const [showSplash, setShowSplash] = useState<boolean>(initialRoute.showSplash);
-  const [activeTeam, setActiveTeam] = useState<ScheduleTeam>(initialRoute.initialTeam);
   const [activeTab, setActiveTab] = useState<AudienceTabId>(initialRoute.initialTab);
   const [autoScrollToPin, setAutoScrollToPin] = useState<boolean>(initialRoute.autoScrollToPin);
   const [lang, setLang] = useState<ParentLang>(() => {
@@ -216,7 +201,6 @@ export function App() {
       hasMountedRef.current = true;
       return;
     }
-    if (showSplash) return;
 
     if (activeTab === 'parents' && pendingScrollToIntake) {
       setPendingScrollToIntake(false);
@@ -239,7 +223,7 @@ export function App() {
     } catch {
       rootRef.current?.scrollIntoView();
     }
-  }, [activeTab, showSplash, pendingScrollToIntake]);
+  }, [activeTab, pendingScrollToIntake]);
 
   // Ensure print mode attribute cleans up cleanly after printing
   useEffect(() => {
@@ -281,20 +265,11 @@ export function App() {
     [publicState.game1Date, publicState.game1Confirmed, publicState.teams]
   );
 
-  const handleSelectHubTeam = useCallback(
-    (team: ScheduleTeam) => {
-      setActiveTeam(team);
-      setShowSplash(false);
-      syncUrlTeamParam(team, activeTab);
-    },
-    [activeTab]
-  );
-
   const switchTab = useCallback(
     (next: AudienceTabId) => {
       if (next !== 'coach') setAutoScrollToPin(false);
       setActiveTab(next);
-      syncUrlTeamParam(activeTeam, next);
+      syncUrlTabParam(next);
       // Also reset scroll immediately if user clicks the already-active tab
       if (next === activeTab) {
         try {
@@ -309,42 +284,35 @@ export function App() {
         }
       }
     },
-    [activeTab, activeTeam]
+    [activeTab]
   );
 
-  const handleOpenPlayerToolsFromCard = useCallback(
-    (card: TradingCardSlot) => {
-      setSelectedToolsCardCode(card.cardCode);
-      setSelectedToolsRole(card.role);
-      setActiveTab('tools');
-      syncUrlTeamParam(activeTeam, 'tools');
-    },
-    [activeTeam]
-  );
+  const handleOpenPlayerToolsFromCard = useCallback((card: TradingCardSlot) => {
+    setSelectedToolsCardCode(card.cardCode);
+    setSelectedToolsRole(card.role);
+    setActiveTab('tools');
+    syncUrlTabParam('tools');
+  }, []);
 
-  const handleJumpToPlayerToolsByRole = useCallback(
-    (role: PlayerRoleKey) => {
-      setSelectedToolsCardCode(null);
-      setSelectedToolsRole(role);
-      setActiveTab('tools');
-      syncUrlTeamParam(activeTeam, 'tools');
-    },
-    [activeTeam]
-  );
+  const handleJumpToPlayerToolsByRole = useCallback((role: PlayerRoleKey) => {
+    setSelectedToolsCardCode(null);
+    setSelectedToolsRole(role);
+    setActiveTab('tools');
+    syncUrlTabParam('tools');
+  }, []);
 
   const handleJumpToParentForm = useCallback(() => {
     setPendingScrollToIntake(true);
     setActiveTab('parents');
-    syncUrlTeamParam(activeTeam, 'parents');
-  }, [activeTeam]);
+    syncUrlTabParam('parents');
+  }, []);
 
   const handleOpenParentFormFromAlert = useCallback(() => {
     setShowMeetingAlert(false);
-    setShowSplash(false);
     setPendingScrollToIntake(true);
     setActiveTab('parents');
-    syncUrlTeamParam(activeTeam, 'parents');
-  }, [activeTeam]);
+    syncUrlTabParam('parents');
+  }, []);
 
   // Active Coach-published full-screen urgent takeover (if enabled in Coach Toolkit & not expired)
   const activeLiveTakeover = useMemo(() => {
@@ -392,38 +360,6 @@ export function App() {
   };
 
   const shell = SHELL_COPY[lang];
-  const isGirls = activeTeam === 'girls';
-
-  // Opening Team Selector Splash Screen (skipped automatically if ?team=boys or ?team=girls or ?tab=coach/cards/tools)
-  if (showSplash) {
-    return (
-      <>
-        <TeamSplashScreen
-          lang={lang}
-          onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
-          resolvedBoysSchedule={resolvedBoysSchedule}
-          resolvedGirlsSchedule={resolvedGirlsSchedule}
-          onSelectTeam={handleSelectHubTeam}
-        />
-        {showMeetingAlert && (
-          <MandatoryMeetingAlert
-            lang={lang}
-            onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
-            onAcknowledge={() => setShowMeetingAlert(false)}
-            onOpenParentForm={handleOpenParentFormFromAlert}
-          />
-        )}
-        {!showMeetingAlert && activeLiveTakeover && (
-          <MandatoryMeetingAlert
-            lang={lang}
-            onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
-            liveUrgentAnnouncement={activeLiveTakeover.ann}
-            onAcknowledge={() => setDismissedLiveTakeoverKey(activeLiveTakeover.key)}
-          />
-        )}
-      </>
-    );
-  }
 
   return (
     <>
@@ -439,73 +375,34 @@ export function App() {
           {shell.skipToContent}
         </a>
 
-        {/* STICKY TOP BAR (Mascot Brand + Non-Truncating Boys↔Girls Pill + Desktop 6-Tab Bar + EN|ES) */}
-        <header
-          className={`sticky top-0 z-40 bg-[#172554] text-white border-b-4 shadow-sm ${
-            isGirls ? 'border-sky-400' : 'border-yellow-400'
-          }`}
-        >
+        {/* STICKY TOP BAR (Boys Basketball Hub Brand + Desktop 6-Tab Bar + EN|ES) */}
+        <header className="sticky top-0 z-40 bg-[#172554] text-white border-b-4 border-yellow-400 shadow-sm">
           <div className="max-w-5xl mx-auto px-3 sm:px-5">
             <div className="h-16 flex items-center justify-between gap-2">
-              {/* Left: Mascot Brand + Compact Non-Truncating Boys <-> Girls Switcher Pill */}
+              {/* Left: Mascot Brand + Boys Basketball Hub Badge */}
               <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
                 <button
                   type="button"
                   onClick={() => switchTab('today')}
-                  aria-label="MV Blue Devils Home"
+                  aria-label="Monte Vista Blue Devils Boys Basketball Home"
                   className="flex items-center gap-2 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg shrink-0"
                 >
-                  <span
-                    className={`inline-flex items-center justify-center w-9 h-10 sm:w-10 sm:h-11 rounded-xl bg-white border-2 p-0.5 shadow-xs shrink-0 overflow-hidden ${
-                      isGirls ? 'border-sky-400' : 'border-yellow-400'
-                    }`}
-                  >
+                  <span className="inline-flex items-center justify-center w-9 h-10 sm:w-10 sm:h-11 rounded-xl bg-white border-2 border-yellow-400 p-0.5 shadow-xs shrink-0 overflow-hidden">
                     <img
                       src={PROGRAM_INFO.mascotLogoUrl}
                       alt="Monte Vista Blue Devils mascot"
                       className="w-full h-full object-contain"
                     />
                   </span>
-                  <span className="hidden sm:block font-athletic font-black text-sm tracking-tight text-white whitespace-nowrap">
-                    MV Blue Devils
+                  <span className="flex flex-col leading-tight">
+                    <span className="font-athletic font-black text-sm sm:text-base tracking-tight text-white whitespace-nowrap">
+                      MV Blue Devils
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-yellow-300 whitespace-nowrap">
+                      {lang === 'es' ? 'Básquetbol Varonil · 2026–27' : 'Boys Basketball · 2026–27'}
+                    </span>
                   </span>
                 </button>
-
-                {/* Non-Truncating Boys <-> Girls Hub Switcher Pill */}
-                <div
-                  role="group"
-                  aria-label={
-                    lang === 'es'
-                      ? 'Cambiar entre Centro Varonil y Femenil'
-                      : 'Switch between Boys and Girls Basketball Hub'
-                  }
-                  className="inline-flex items-center rounded-xl bg-slate-900/90 border border-white/25 p-0.5 shrink-0"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={!isGirls}
-                    onClick={() => handleSelectHubTeam('boys')}
-                    className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-black tracking-wide whitespace-nowrap transition-colors ${
-                      !isGirls
-                        ? 'bg-yellow-400 text-slate-950 shadow-xs'
-                        : 'text-slate-200 hover:text-yellow-300'
-                    }`}
-                  >
-                    {lang === 'es' ? 'Varonil' : 'Boys'}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={isGirls}
-                    onClick={() => handleSelectHubTeam('girls')}
-                    className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-black tracking-wide whitespace-nowrap transition-colors ${
-                      isGirls
-                        ? 'bg-sky-400 text-slate-950 shadow-xs'
-                        : 'text-slate-200 hover:text-sky-300'
-                    }`}
-                  >
-                    {lang === 'es' ? 'Femenil' : 'Girls'}
-                  </button>
-                </div>
               </div>
 
               {/* Desktop 6-Tab Audience Bar (xl+ single row; md..xl uses clean 6-col bar below) */}
@@ -533,11 +430,9 @@ export function App() {
                         tabIndex={selected ? 0 : -1}
                         onClick={() => switchTab(tab.id)}
                         onKeyDown={(e) => handleTabKeyDown(e, idx, true)}
-                        className={`inline-flex items-center gap-1 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        className={`inline-flex items-center gap-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                           selected
-                            ? isGirls
-                              ? 'bg-sky-400 text-slate-950 shadow-xs'
-                              : 'bg-yellow-400 text-slate-950 shadow-xs'
+                            ? 'bg-yellow-400 text-slate-950 shadow-xs'
                             : 'text-blue-100 hover:bg-white/15 hover:text-white'
                         }`}
                       >
@@ -608,9 +503,7 @@ export function App() {
                       onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
                       className={`inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 py-2 rounded-xl text-xs font-extrabold transition-colors ${
                         selected
-                          ? isGirls
-                            ? 'bg-sky-400 text-slate-950 shadow-xs'
-                            : 'bg-yellow-400 text-slate-950 shadow-xs'
+                          ? 'bg-yellow-400 text-slate-950 shadow-xs'
                           : 'bg-white/10 text-blue-100 hover:bg-white/20'
                       }`}
                     >
@@ -638,7 +531,6 @@ export function App() {
               <TodayScheduleTab
                 lang={lang}
                 activeTeam={activeTeam}
-                onSelectHubTeam={handleSelectHubTeam}
                 publicState={publicState}
                 resolvedBoysSchedule={resolvedBoysSchedule}
                 resolvedGirlsSchedule={resolvedGirlsSchedule}
@@ -711,19 +603,11 @@ export function App() {
                 </p>
                 <p className="text-xs text-slate-600 mt-0.5">
                   {lang === 'es' ? PROGRAM_INFO.rulebookEditionEs : PROGRAM_INFO.rulebookEdition} ·{' '}
-                  {isGirls ? (
-                    <>
-                      {lang === 'es' ? 'Entrenadora' : 'Coach'} {PROGRAM_INFO.girlsCoach} (
-                      {PROGRAM_INFO.girlsCoachEmail})
-                    </>
-                  ) : (
-                    <>
-                      {lang === 'es' ? 'Co-Entrenadores' : 'Co-Coaches'} {PROGRAM_INFO.headCoach} (
-                      {lang === 'es' ? 'Salón C105' : 'Room C105'} · {PROGRAM_INFO.coachEmail} ·{' '}
-                      {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}) &amp;{' '}
-                      {PROGRAM_INFO.coCoach} ({PROGRAM_INFO.coCoachEmail})
-                    </>
-                  )}
+                  {lang === 'es' ? 'Co-Entrenadores' : 'Co-Coaches'} {PROGRAM_INFO.headCoach} (
+                  {lang === 'es' ? 'Salón C105' : 'Room C105'} · {PROGRAM_INFO.coachEmail} ·{' '}
+                  {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}) &amp;{' '}
+                  {PROGRAM_INFO.coCoach} ({PROGRAM_INFO.coCoachEmail}) ·{' '}
+                  {lang === 'es' ? 'Femenil:' : 'Girls:'} {PROGRAM_INFO.girlsCoach}
                 </p>
               </div>
             </div>
@@ -759,9 +643,7 @@ export function App() {
         {/* MOBILE ACCESSIBLE BOTTOM 6-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
         <nav
           aria-label="Mobile audience navigation"
-          className={`md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 shadow-lg ${
-            isGirls ? 'border-sky-400' : 'border-yellow-400'
-          }`}
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 border-yellow-400 shadow-lg"
         >
           <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-6">
             {AUDIENCE_TABS.map((tab, idx) => {
@@ -781,9 +663,7 @@ export function App() {
                   onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
                   className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-0.5 py-1.5 text-[10px] font-extrabold transition-colors ${
                     selected
-                      ? isGirls
-                        ? 'bg-sky-400 text-slate-950'
-                        : 'bg-yellow-400 text-slate-950'
+                      ? 'bg-yellow-400 text-slate-950'
                       : 'text-blue-100 hover:bg-white/10'
                   }`}
                 >

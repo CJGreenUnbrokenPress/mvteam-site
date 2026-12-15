@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import {
   COURT_BRIGADE_ROLES,
-  GIRLS_MANAGER_ROLES,
   ParentLang,
   PLAYER_CSD_RULES,
   PROGRAM_INFO,
@@ -28,6 +27,7 @@ import {
   createDefaultTradingCardSlots,
   getRoleMeta,
   PlayerRoleKey,
+  TradingCardSlot,
 } from '../data/tradingCardsData';
 import { getSchoolWeekBounds, triggerPrintDocument } from '../utils/helpers';
 import { OfficialRosterPosters } from './OfficialRosterPosters';
@@ -40,8 +40,33 @@ interface PlayersBrigadeTabProps {
   onJumpToPlayerTools?: (role: PlayerRoleKey) => void;
 }
 
-type CourtMode = 'rotations' | 'reserves' | 'defense';
-type DefenseScheme = 'man' | 'zone23';
+type CourtMode = 'unit1' | 'unit2' | 'reserves' | 'man' | 'zone23';
+
+const UNIT_1_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
+  PG: '03',
+  SG: '06',
+  SF: '11',
+  PF: '29',
+  C: '30',
+};
+
+const UNIT_2_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
+  PG: '25',
+  SG: '07',
+  SF: '10',
+  PF: '12',
+  C: '02',
+};
+
+const FLEX_SUB_CODES: string[] = ['17', '20'];
+
+const RESERVE_UNIT_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
+  PG: '19',
+  SG: '15',
+  SF: '27',
+  PF: '18',
+  C: '01',
+};
 
 const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ id }) => {
   return (
@@ -58,7 +83,6 @@ const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ 
 
       {id === 'motion' && (
         <>
-          {/* Pass PG -> SG + Basket Cut + Away Screen */}
           <line x1="110" y1="92" x2="54" y2="66" stroke="#f59e0b" strokeWidth="1.8" strokeDasharray="4 3" />
           <path d="M 110 88 Q 108 54 114 34" fill="none" stroke="#38bdf8" strokeWidth="2" />
           <line x1="146" y1="42" x2="162" y2="62" stroke="#10b981" strokeWidth="2.5" />
@@ -77,7 +101,6 @@ const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ 
 
       {id === 'press-break' && (
         <>
-          {/* 2-1-2 Press Break middle flash */}
           <line x1="110" y1="16" x2="74" y2="48" stroke="#f59e0b" strokeWidth="1.8" strokeDasharray="4 3" />
           <line x1="74" y1="48" x2="110" y2="66" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" />
           <line x1="110" y1="66" x2="152" y2="96" stroke="#10b981" strokeWidth="2" />
@@ -96,7 +119,6 @@ const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ 
 
       {id === 'blob' && (
         <>
-          {/* BLOB Box Set */}
           <line x1="84" y1="30" x2="134" y2="30" stroke="#f59e0b" strokeWidth="2" />
           <path d="M 136 52 Q 160 36 178 24" fill="none" stroke="#38bdf8" strokeWidth="1.8" />
           <line x1="84" y1="52" x2="110" y2="88" stroke="#10b981" strokeWidth="1.8" strokeDasharray="3 3" />
@@ -115,7 +137,6 @@ const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ 
 
       {id === 'transition' && (
         <>
-          {/* Protect the Paint + Stop Ball */}
           <rect x="82" y="12" width="56" height="36" rx="4" fill="#ef4444" fillOpacity="0.22" stroke="#ef4444" strokeWidth="1.5" strokeDasharray="3 2" />
           <line x1="110" y1="92" x2="110" y2="62" stroke="#f59e0b" strokeWidth="2" />
           <line x1="56" y1="78" x2="92" y2="42" stroke="#38bdf8" strokeWidth="1.8" strokeDasharray="3 2" />
@@ -138,16 +159,13 @@ const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ 
 
 export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
   lang,
-  activeTeam,
   selectedWeekDate,
   onChangeWeekDate,
   onJumpToPlayerTools,
 }) => {
   const isEs = lang === 'es';
-  const isGirls = activeTeam === 'girls';
 
-  const [courtMode, setCourtMode] = useState<CourtMode>('rotations');
-  const [defenseScheme, setDefenseScheme] = useState<DefenseScheme>('man');
+  const [courtMode, setCourtMode] = useState<CourtMode>('unit1');
   const [selectedPosIdx, setSelectedPosIdx] = useState<number>(0);
 
   const selectedPos = UNIT_POSITIONS[selectedPosIdx];
@@ -156,9 +174,14 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
   const weekRangeLabel = isEs ? weekBounds.rangeEs : weekBounds.rangeEn;
 
   const boysCards = useMemo(() => createDefaultTradingCardSlots(), []);
+  const cardByCode = useMemo(() => {
+    const map: Record<string, TradingCardSlot> = {};
+    for (const c of boysCards) map[c.cardCode] = c;
+    return map;
+  }, [boysCards]);
 
   const playersByRoleAndTier = useMemo(() => {
-    const map: Record<string, { roster: string[]; reserve: string[] }> = {
+    const map: Record<Exclude<PlayerRoleKey, 'OPS'>, { roster: TradingCardSlot[]; reserve: TradingCardSlot[] }> = {
       PG: { roster: [], reserve: [] },
       SG: { roster: [], reserve: [] },
       SF: { roster: [], reserve: [] },
@@ -167,20 +190,32 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
     };
     for (const c of boysCards) {
       if (c.role === 'OPS') continue;
-      if (c.tier === 'roster') map[c.role].roster.push(`${c.displayName} (${c.grade})`);
-      if (c.tier === 'reserve') map[c.role].reserve.push(`${c.displayName} (${c.grade})`);
+      if (c.tier === 'roster') map[c.role].roster.push(c);
+      if (c.tier === 'reserve') map[c.role].reserve.push(c);
     }
     return map;
   }, [boysCards]);
+
+  const flexSubs = useMemo(
+    () => FLEX_SUB_CODES.map((code) => cardByCode[code]).filter(Boolean),
+    [cardByCode]
+  );
 
   const opsNames = useMemo(
     () => boysCards.filter((c) => c.tier === 'ops').map((c) => c.displayName),
     [boysCards]
   );
 
+  const getCourtPlayerForPos = (roleKey: Exclude<PlayerRoleKey, 'OPS'>): TradingCardSlot | undefined => {
+    if (courtMode === 'unit1') return cardByCode[UNIT_1_CODES[roleKey]];
+    if (courtMode === 'unit2') return cardByCode[UNIT_2_CODES[roleKey]];
+    if (courtMode === 'reserves') return cardByCode[RESERVE_UNIT_CODES[roleKey]];
+    return cardByCode[UNIT_1_CODES[roleKey]];
+  };
+
   // 2-3 Zone court coordinates vs standard 5-position spacing
   const getCourtCoords = (pos: (typeof UNIT_POSITIONS)[number]) => {
-    if (courtMode === 'defense' && defenseScheme === 'zone23') {
+    if (courtMode === 'zone23') {
       switch (pos.roleKey) {
         case 'PG':
           return { x: 112, y: 146 };
@@ -197,55 +232,74 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
     return { x: pos.courtX, y: pos.courtY };
   };
 
+  const activeModePlayersForSelectedPos = useMemo((): TradingCardSlot[] => {
+    const role = selectedPos.roleKey;
+    if (courtMode === 'unit1') {
+      const p = cardByCode[UNIT_1_CODES[role]];
+      return p ? [p] : [];
+    }
+    if (courtMode === 'unit2') {
+      const list: TradingCardSlot[] = [];
+      const u2 = cardByCode[UNIT_2_CODES[role]];
+      if (u2) list.push(u2);
+      if (role === 'SF' || role === 'SG') {
+        const flexWing = cardByCode['17'];
+        if (flexWing) list.push(flexWing);
+      }
+      if (role === 'PF' || role === 'C') {
+        const flexBig = cardByCode['20'];
+        if (flexBig) list.push(flexBig);
+      }
+      return list;
+    }
+    if (courtMode === 'reserves') {
+      return playersByRoleAndTier[role].reserve;
+    }
+    return playersByRoleAndTier[role].roster;
+  }, [courtMode, selectedPos.roleKey, cardByCode, playersByRoleAndTier]);
+
+  const activeModeLabel = useMemo(() => {
+    switch (courtMode) {
+      case 'unit1':
+        return isEs ? 'Unidad 1 en Esta Posición' : 'Unit 1 Starter at This Position';
+      case 'unit2':
+        return isEs ? 'Unidad 2 y Versátiles en Esta Posición' : 'Unit 2 & Flex Subs at This Position';
+      case 'reserves':
+        return isEs ? 'Unidad de 5 Reservas Activas (Llamado Directo)' : 'Active Reserves 5-Man Call-Up Unit';
+      case 'man':
+        return isEs ? 'Plantel Varonil en Defensa Personal' : 'Boys Roster — Man-to-Man Depth';
+      case 'zone23':
+        return isEs ? 'Plantel Varonil en Zona 2-3' : 'Boys Roster — 2-3 Zone Depth';
+    }
+  }, [courtMode, isEs]);
+
   return (
     <div className="space-y-6">
       {/* HERO HEADER */}
-      <section
-        className={`rounded-2xl text-white p-5 sm:p-6 shadow-sm border-2 ${
-          isGirls
-            ? 'bg-gradient-to-br from-[#0c4a6e] via-[#123763] to-[#172554] border-sky-400'
-            : 'bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400'
-        }`}
-      >
+      <section className="rounded-2xl text-white p-5 sm:p-6 shadow-sm border-2 bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p
-              className={`text-xs font-extrabold uppercase tracking-wider ${
-                isGirls ? 'text-sky-300' : 'text-yellow-300'
-              }`}
-            >
-              {isGirls
-                ? isEs
-                  ? 'Básquetbol Femenil Blue Devils · Grados 6–8'
-                  : 'Blue Devils Girls Basketball · Grades 6–8'
-                : isEs
-                  ? 'Básquetbol Tradicional de 5 Posiciones · Grados 6–8'
-                  : 'Traditional 5-Position Basketball · Grades 6–8'}
+            <p className="text-xs font-extrabold uppercase tracking-wider text-yellow-300">
+              {isEs
+                ? 'Básquetbol Varonil Tradicional de 5 Posiciones · Grados 6–8'
+                : 'Boys Traditional 5-Position Basketball · Grades 6–8'}
             </p>
             <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-1">
-              {isGirls
-                ? isEs
-                  ? 'Libro de Jugadas Femenil, Reglas CSD y Elegibilidad'
-                  : 'Girls Playbook, Game Systems & Weekly Eligibility'
-                : isEs
-                  ? 'Libro de Jugadas, Operaciones y Elegibilidad'
-                  : 'Traditional Playbook, Ops Crew & Weekly Eligibility'}
+              {isEs
+                ? 'Libro de Jugadas, Operaciones y Elegibilidad'
+                : 'Traditional Playbook, Ops Crew & Weekly Eligibility'}
             </h1>
             <p className="text-xs sm:text-sm text-blue-100 mt-1 max-w-2xl">
               {isEs
-                ? 'Alineación de 5 posiciones, sistemas ofensivos y defensivos de secundaria, rastreador rápido de reglas CSD y hoja semanal del Salón C105.'
-                : '5-position court alignment, middle school offensive & defensive systems, CSD game-day quick-tracker, and Room C105 eligibility.'}
+                ? 'Alineación de 5 posiciones (Unidad 1, Unidad 2 + Versátiles, Reservas Activas), sistemas ofensivos y defensivos, reglas CSD 29.5" y hoja semanal del Salón C105.'
+                : '5-position court alignment (Unit 1, Unit 2 + Flex Subs, Active Reserves), core middle school systems, CSD 29.5" rules, and Room C105 weekly eligibility.'}
             </p>
           </div>
           {onJumpToPlayerTools && (
             <button
               type="button"
               onClick={() => onJumpToPlayerTools(selectedPos.roleKey)}
-              className={`shrink-0 inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-xl font-extrabold text-sm shadow-xs transition-colors ${
-                isGirls
-                  ? 'bg-sky-400 hover:bg-sky-300 text-slate-950'
-                  : 'bg-yellow-400 hover:bg-yellow-300 text-slate-950'
-              }`}
+              className="shrink-0 inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-xl font-extrabold text-sm shadow-xs transition-colors bg-yellow-400 hover:bg-yellow-300 text-slate-950"
             >
               <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
               {isEs ? 'Abrir Herramientas del Jugador' : 'Open Player Tools'}
@@ -259,7 +313,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
         aria-label={isEs ? 'Diagrama de 5 Posiciones y Rotación' : '5-Position Court Alignment and Depth Chart'}
         className="rounded-2xl bg-white border-2 border-slate-200 p-5 sm:p-6 shadow-xs space-y-5"
       >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="space-y-3">
           <div>
             <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554] flex items-center gap-2">
               <Layers className="w-5 h-5 text-[#1e3a8a]" aria-hidden="true" />
@@ -269,29 +323,39 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               {isEs
-                ? 'Toca cualquier posición (1–5) en la cancha para ver responsabilidades y jugadores asignados.'
-                : 'Tap any position (1–5) on the court to inspect responsibilities and depth-chart players.'}
+                ? 'Cambia entre Unidad 1, Unidad 2 + Versátiles, Reservas Activas o esquemas defensivos y toca cualquier posición (1–5) en la cancha.'
+                : 'Toggle between Unit 1, Unit 2 + Flex Subs, Active Reserves, or defensive alignments, and tap any position (1–5) on the court.'}
             </p>
           </div>
 
-          {/* 3 Mode Tabs */}
+          {/* 5 Explicit Mode Toggle Pills */}
           <div className="flex flex-wrap gap-1.5" role="tablist">
             {(
               [
                 {
-                  id: 'rotations' as const,
-                  labelEn: 'Starting / Unit Rotations',
-                  labelEs: 'Rotación del Plantel',
+                  id: 'unit1' as const,
+                  labelEn: 'Unit 1 (5)',
+                  labelEs: 'Unidad 1 (5)',
+                },
+                {
+                  id: 'unit2' as const,
+                  labelEn: 'Unit 2 + Flex Subs',
+                  labelEs: 'Unidad 2 + Versátiles',
                 },
                 {
                   id: 'reserves' as const,
-                  labelEn: 'Active Reserves Call-Up',
-                  labelEs: 'Reservas Activas',
+                  labelEn: 'Active Reserves (5-Man)',
+                  labelEs: 'Reservas Activas (5)',
                 },
                 {
-                  id: 'defense' as const,
-                  labelEn: 'Man-to-Man / 2-3 Zone',
-                  labelEs: 'Defensa Personal / Zona 2-3',
+                  id: 'man' as const,
+                  labelEn: 'Man-to-Man Defense',
+                  labelEs: 'Defensa Personal',
+                },
+                {
+                  id: 'zone23' as const,
+                  labelEn: '2-3 Zone Defense',
+                  labelEs: 'Defensa Zona 2-3',
                 },
               ]
             ).map((m) => (
@@ -303,7 +367,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                 onClick={() => setCourtMode(m.id)}
                 className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
                   courtMode === m.id
-                    ? 'bg-[#172554] text-amber-300 border-[#172554]'
+                    ? 'bg-[#172554] text-amber-300 border-[#172554] shadow-xs'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-300'
                 }`}
               >
@@ -313,50 +377,19 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
           </div>
         </div>
 
-        {/* Defense scheme sub-toggle when in Defense mode */}
-        {courtMode === 'defense' && (
-          <div className="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-600 px-2">
-              {isEs ? 'Esquema Defensivo:' : 'Defense Scheme:'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setDefenseScheme('man')}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-extrabold border ${
-                defenseScheme === 'man'
-                  ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
-                  : 'bg-white text-slate-800 border-slate-300'
-              }`}
-            >
-              {isEs ? 'Defensa Personal (Man-to-Man)' : 'Man-to-Man Defense'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDefenseScheme('zone23')}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-extrabold border ${
-                defenseScheme === 'zone23'
-                  ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
-                  : 'bg-white text-slate-800 border-slate-300'
-              }`}
-            >
-              {isEs ? 'Zona 2-3 (Protege la Pintura)' : '2-3 Zone Defense (Protect Paint)'}
-            </button>
-          </div>
-        )}
-
         {/* Interactive Half-Court Diagram + Position Detail Panel */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Interactive Half-Court SVG */}
           <div className="lg:col-span-6 space-y-3">
             <div className="rounded-2xl bg-slate-950 p-3 border-2 border-slate-800">
               <svg
-                viewBox="0 0 320 210"
+                viewBox="0 0 320 220"
                 className="w-full h-auto"
                 role="img"
                 aria-label="Half court 5-position alignment diagram"
               >
                 {/* Hardwood surface */}
-                <rect x="10" y="10" width="300" height="190" rx="8" fill="#1e293b" stroke="#64748b" strokeWidth="2" />
+                <rect x="10" y="10" width="300" height="200" rx="8" fill="#1e293b" stroke="#64748b" strokeWidth="2" />
                 {/* Key / Paint */}
                 <rect x="115" y="10" width="90" height="84" fill="#172554" fillOpacity="0.8" stroke="#94a3b8" strokeWidth="1.5" />
                 {/* Free throw circle */}
@@ -372,6 +405,11 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                   const coords = getCourtCoords(pos);
                   const rMeta = getRoleMeta(pos.roleKey);
                   const active = idx === selectedPosIdx;
+                  const unitPlayer = getCourtPlayerForPos(pos.roleKey);
+                  const shortName = unitPlayer ? unitPlayer.displayName.split(' ')[0] : '';
+                  const showNameTag =
+                    courtMode === 'unit1' || courtMode === 'unit2' || courtMode === 'reserves';
+
                   return (
                     <g
                       key={pos.roleKey}
@@ -382,15 +420,15 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                         <circle
                           cx={coords.x}
                           cy={coords.y}
-                          r="24"
+                          r="23"
                           fill={rMeta.accentBrightHex}
-                          fillOpacity="0.28"
+                          fillOpacity="0.3"
                         />
                       )}
                       <circle
                         cx={coords.x}
                         cy={coords.y}
-                        r="18"
+                        r="17"
                         fill={rMeta.accentHex}
                         stroke={active ? '#ffffff' : '#0f172a'}
                         strokeWidth={active ? '3' : '2'}
@@ -400,21 +438,46 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                         y={coords.y - 2}
                         textAnchor="middle"
                         fill={pos.roleKey === 'PG' ? '#0f172a' : '#ffffff'}
-                        fontSize="11"
+                        fontSize="10.5"
                         fontWeight="900"
                       >
                         {pos.num}
                       </text>
                       <text
                         x={coords.x}
-                        y={coords.y + 10}
+                        y={coords.y + 9}
                         textAnchor="middle"
                         fill={pos.roleKey === 'PG' ? '#0f172a' : '#ffffff'}
-                        fontSize="8.5"
+                        fontSize="8"
                         fontWeight="900"
                       >
                         {pos.roleKey}
                       </text>
+                      {showNameTag && shortName && (
+                        <>
+                          <rect
+                            x={coords.x - 27}
+                            y={coords.y + 19}
+                            width="54"
+                            height="13"
+                            rx="4"
+                            fill="#020617"
+                            fillOpacity="0.9"
+                            stroke={active ? rMeta.accentBrightHex : '#334155'}
+                            strokeWidth="1"
+                          />
+                          <text
+                            x={coords.x}
+                            y={coords.y + 28}
+                            textAnchor="middle"
+                            fill="#f8fafc"
+                            fontSize="7.5"
+                            fontWeight="800"
+                          >
+                            {shortName}
+                          </text>
+                        </>
+                      )}
                     </g>
                   );
                 })}
@@ -452,6 +515,28 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                 );
               })}
             </div>
+
+            {/* Flex Subs Bar when viewing Unit 2 + Flex Subs */}
+            {courtMode === 'unit2' && flexSubs.length > 0 && (
+              <div className="rounded-xl bg-amber-50 border border-amber-300 p-3 space-y-1.5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-amber-900">
+                  {isEs ? 'Suplentes Versátiles (Flex Subs — 12 Jugadores Activos)' : 'Flex Rotation Subs (12-Man Game Roster)'}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {flexSubs.map((sub) => (
+                    <span
+                      key={sub.cardCode}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-400 text-xs font-extrabold text-slate-900"
+                    >
+                      <span>{sub.displayName}</span>
+                      <span className="text-[10px] font-bold text-amber-900">
+                        {isEs ? sub.unitRoleEs : sub.unitRoleEn}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right: Active Position Breakdown + Live Depth Chart */}
@@ -484,41 +569,31 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             {/* Depth Chart Assignment Box */}
             <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2">
               <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-                {courtMode === 'reserves'
-                  ? isEs
-                    ? 'Reserva Activa (Llamado Directo)'
-                    : 'Active Reserve Call-Up'
-                  : isEs
-                    ? 'Jugadores del Plantel en Esta Posición'
-                    : 'Roster Players at This Position'}
+                {activeModeLabel}
               </p>
 
-              {isGirls ? (
-                <p className="text-xs sm:text-sm font-bold text-[#0c4a6e]">
-                  {isEs
-                    ? `Plantel Femenil 2026–27 · Posición ${selectedPos.titleEs} (Nombres y números próximamente con Coach Hoover).`
-                    : `2026–27 Girls Roster · ${selectedPos.title} depth chart (Names & jersey #s coming soon via Coach Hoover).`}
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {(courtMode === 'reserves'
-                    ? playersByRoleAndTier[selectedPos.roleKey].reserve
-                    : playersByRoleAndTier[selectedPos.roleKey].roster
-                  ).map((name) => (
-                    <span
-                      key={name}
-                      className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold border"
-                      style={{
-                        backgroundColor: `${selectedRoleMeta.accentBrightHex}18`,
-                        borderColor: selectedRoleMeta.accentHex,
-                        color: '#0f172a',
-                      }}
-                    >
-                      {name}
+              <div className="flex flex-wrap gap-1.5">
+                {activeModePlayersForSelectedPos.map((player) => (
+                  <span
+                    key={player.cardCode}
+                    className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border"
+                    style={{
+                      backgroundColor: `${selectedRoleMeta.accentBrightHex}18`,
+                      borderColor: selectedRoleMeta.accentHex,
+                      color: '#0f172a',
+                    }}
+                  >
+                    <span>
+                      {player.displayName} ({player.grade})
                     </span>
-                  ))}
-                </div>
-              )}
+                    {(isEs ? player.unitRoleEs : player.unitRoleEn) && (
+                      <span className="rounded bg-slate-900 text-amber-300 px-1.5 py-0.5 text-[10px] font-black">
+                        {isEs ? player.unitRoleEs : player.unitRoleEn}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
             </div>
 
             {/* Offense / Defense / 2-3 Zone Details */}
@@ -534,7 +609,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
 
               <div className="rounded-xl bg-white border border-slate-200 p-3">
                 <p className="text-[11px] font-black uppercase tracking-wider text-emerald-800">
-                  {courtMode === 'defense' && defenseScheme === 'zone23'
+                  {courtMode === 'zone23'
                     ? isEs
                       ? 'Responsabilidad en Zona 2-3'
                       : '2-3 Zone Defensive Assignment'
@@ -543,7 +618,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                       : 'Man-to-Man Defensive Assignment'}
                 </p>
                 <p className="text-slate-800 mt-0.5 leading-relaxed">
-                  {courtMode === 'defense' && defenseScheme === 'zone23'
+                  {courtMode === 'zone23'
                     ? isEs
                       ? selectedPos.zoneDefenseEs
                       : selectedPos.zoneDefense
@@ -573,15 +648,14 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             )}
           </div>
         </div>
-        {!isGirls && (
-          <div className="pt-2">
-            <OfficialRosterPosters
-              lang={lang}
-              variant="single"
-              posterId={courtMode === 'reserves' ? 'reserve' : 'roster'}
-            />
-          </div>
-        )}
+
+        <div className="pt-2">
+          <OfficialRosterPosters
+            lang={lang}
+            variant="single"
+            posterId={courtMode === 'reserves' ? 'reserve' : 'roster'}
+          />
+        </div>
       </section>
 
       {/* 2. CORE MIDDLE SCHOOL GAME SYSTEMS (4 VISUAL CARDS) */}
@@ -592,8 +666,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
           </h2>
           <p className="text-sm text-slate-600">
             {isEs
-              ? 'Los 4 pilares tácticos que ejecuta Monte Vista tanto en Varonil como en Femenil.'
-              : 'The 4 core tactical systems executed by both Monte Vista Boys & Girls squads.'}
+              ? 'Los 4 pilares tácticos que ejecuta el equipo varonil Monte Vista Blue Devils esta temporada.'
+              : 'The 4 core tactical systems executed by the Monte Vista Blue Devils Boys squad this season.'}
           </p>
         </div>
 
@@ -652,7 +726,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </h2>
           </div>
           <span className="rounded-lg bg-[#172554] text-amber-300 px-3 py-1 text-xs font-black uppercase">
-            {isGirls ? '28.5" Girls Ball' : '29.5" Boys Ball'}
+            29.5&quot; Boys Ball
           </span>
         </div>
 
@@ -707,7 +781,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
               {isEs ? 'Balón y Regla +10' : 'Ball Spec & +10 Cap'}
             </p>
             <p className="font-athletic text-lg font-black text-[#172554] mt-1">
-              {isGirls ? '28.5" Femenil' : '29.5" Varonil'}
+              {isEs ? '29.5" Varonil' : '29.5" Boys'}
             </p>
             <p className="text-xs text-slate-700 mt-0.5">
               {isEs
@@ -720,22 +794,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
         {/* 5 Official CSD Rules */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {PLAYER_CSD_RULES.map((rule) => {
-            const title =
-              isGirls && rule.girlsTitle
-                ? isEs
-                  ? rule.girlsTitleEs ?? rule.titleEs
-                  : rule.girlsTitle
-                : isEs
-                  ? rule.titleEs
-                  : rule.title;
-            const summary =
-              isGirls && rule.girlsSummary
-                ? isEs
-                  ? rule.girlsSummaryEs ?? rule.summaryEs
-                  : rule.girlsSummary
-                : isEs
-                  ? rule.summaryEs
-                  : rule.summary;
+            const title = isEs ? rule.titleEs : rule.title;
+            const summary = isEs ? rule.summaryEs : rule.summary;
             return (
               <div
                 key={rule.num}
@@ -804,38 +864,28 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </span>
           </div>
           <span className="font-semibold text-slate-700">
-            {isGirls
-              ? `${PROGRAM_INFO.girlsCoach} (${PROGRAM_INFO.girlsCoachEmail})`
-              : `${PROGRAM_INFO.boysCoCoachesLabel} · Room C105`}
+            {PROGRAM_INFO.boysCoCoachesLabel} · Room C105
           </span>
         </div>
       </section>
 
-      {/* 5. BLUE DEVILS OPS CREW / GIRLS TEAM MANAGERS */}
+      {/* 5. BLUE DEVILS OPS CREW */}
       <section
-        aria-label={isGirls ? 'Girls Team Managers & Support Roles' : 'Blue Devils Ops Crew Roles'}
+        aria-label="Blue Devils Ops Crew Roles"
         className="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554] flex items-center gap-2">
               <Users className="w-5 h-5 text-teal-700" aria-hidden="true" />
-              {isGirls
-                ? isEs
-                  ? 'Equipo de Apoyo y Mánagers Femenil'
-                  : 'Girls Team Ops & Manager Roles'
-                : isEs
-                  ? 'Equipo de Operaciones Blue Devils (Ops Crew)'
-                  : 'Blue Devils Ops Crew (Game-Day & Practice Leaders)'}
+              {isEs
+                ? 'Equipo de Operaciones Blue Devils (Ops Crew)'
+                : 'Blue Devils Ops Crew (Game-Day & Practice Leaders)'}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              {isGirls
-                ? isEs
-                  ? 'Funciones esenciales para que cada juego femenil en Monte Vista corra con excelencia.'
-                  : 'Essential student-manager roles keeping every Monte Vista girls game running smoothly.'
-                : isEs
-                  ? 'Nuestros 12 estudiantes de Operaciones hacen que el libro, reloj, estadísticas, video y banca funcionen como un equipo de campeonato.'
-                  : 'Our 12 Ops Crew leaders power the official scorebook, clock, live stats, game film, equipment, and championship bench energy.'}
+              {isEs
+                ? 'Nuestros 12 estudiantes de Operaciones hacen que el libro, reloj, estadísticas, video y banca funcionen como un equipo de campeonato.'
+                : 'Our 12 Ops Crew leaders power the official scorebook, clock, live stats, game film, equipment, and championship bench energy.'}
             </p>
           </div>
           {onJumpToPlayerTools && (
@@ -851,59 +901,43 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
         </div>
 
         {/* Official Blue Devils Ops Crew Poster */}
-        {!isGirls && <OfficialRosterPosters lang={lang} variant="single" posterId="ops" />}
+        <OfficialRosterPosters lang={lang} variant="single" posterId="ops" />
 
         {/* Named Boys Ops Roster Chips */}
-        {!isGirls && (
-          <div className="rounded-xl bg-teal-50/80 border border-teal-300 p-3.5 space-y-1.5">
-            <p className="text-[11px] font-black uppercase tracking-wider text-teal-900">
-              {isEs ? 'Miembros Oficiales del Equipo de Operaciones (12)' : 'Official Blue Devils Ops Crew (12)'}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {opsNames.map((name) => (
-                <span
-                  key={name}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-teal-400 text-xs font-extrabold text-teal-950"
-                >
-                  <CheckCircle2 className="w-3 h-3 text-teal-700" aria-hidden="true" />
-                  {name}
-                </span>
-              ))}
-            </div>
+        <div className="rounded-xl bg-teal-50/80 border border-teal-300 p-3.5 space-y-1.5">
+          <p className="text-[11px] font-black uppercase tracking-wider text-teal-900">
+            {isEs ? 'Miembros Oficiales del Equipo de Operaciones (12)' : 'Official Blue Devils Ops Crew (12)'}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {opsNames.map((name) => (
+              <span
+                key={name}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-teal-400 text-xs font-extrabold text-teal-950"
+              >
+                <CheckCircle2 className="w-3 h-3 text-teal-700" aria-hidden="true" />
+                {name}
+              </span>
+            ))}
           </div>
-        )}
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {isGirls
-            ? GIRLS_MANAGER_ROLES.map((role) => (
-                <div
-                  key={role.num}
-                  className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1"
-                >
-                  <p className="font-bold text-sm text-[#172554]">
-                    {role.num}. {isEs ? role.titleEs : role.title}
-                  </p>
-                  <p className="text-xs text-slate-700 leading-relaxed">
-                    {isEs ? role.leadDutyEs : role.leadDuty}
-                  </p>
-                </div>
-              ))
-            : COURT_BRIGADE_ROLES.map((role) => (
-                <div
-                  key={role.num}
-                  className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5"
-                >
-                  <p className="font-bold text-sm text-[#172554]">
-                    {role.num}. {isEs ? role.titleEs : role.title}
-                  </p>
-                  <p className="text-xs text-slate-800 leading-relaxed">
-                    {isEs ? role.leadDutyEs : role.leadDuty}
-                  </p>
-                  <p className="text-[11px] font-semibold text-teal-900">
-                    {isEs ? role.crossoverDutyEs : role.crossoverDuty}
-                  </p>
-                </div>
-              ))}
+          {COURT_BRIGADE_ROLES.map((role) => (
+            <div
+              key={role.num}
+              className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5"
+            >
+              <p className="font-bold text-sm text-[#172554]">
+                {role.num}. {isEs ? role.titleEs : role.title}
+              </p>
+              <p className="text-xs text-slate-800 leading-relaxed">
+                {isEs ? role.leadDutyEs : role.leadDuty}
+              </p>
+              <p className="text-[11px] font-semibold text-teal-900">
+                {isEs ? role.crossoverDutyEs : role.crossoverDuty}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
     </div>
