@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bus,
   Check,
+  CheckCircle2,
   CheckSquare,
+  ClipboardCheck,
   Clock,
   Copy,
   ExternalLink,
+  FileText,
   Languages,
   Mail,
   MapPin,
@@ -22,16 +25,23 @@ import {
   PROGRAM_INFO,
   ScheduleTeam,
 } from '../data/programData';
+import { PRESENTATION_COPY } from '../data/parentPresentationData';
 import {
   buildGoogleMapsUrl,
   copyTextSafely,
   triggerPrintDocument,
 } from '../utils/helpers';
+import { loadLatestLocalParentAck } from '../utils/parentAckSync';
 import { ParentIntakeForm, ParentIntakePrintPayload } from './ParentIntakeForm';
+import { ParentPresentationModule } from './ParentPresentationModule';
+
+export type ParentSubSection = 'slides' | 'intake';
 
 interface ParentsFamiliesTabProps {
   lang: ParentLang;
   activeTeam: ScheduleTeam;
+  initialSection?: ParentSubSection;
+  onChangeSection?: (section: ParentSubSection) => void;
   onChangeLang: (next: ParentLang) => void;
   onPreparePrintIntake: (payload: ParentIntakePrintPayload) => void;
 }
@@ -39,11 +49,27 @@ interface ParentsFamiliesTabProps {
 export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
   lang,
   activeTeam,
+  initialSection = 'slides',
+  onChangeSection,
   onChangeLang,
   onPreparePrintIntake,
 }) => {
   const t = PARENTS_COPY[lang];
+  const pt = PRESENTATION_COPY[lang];
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<ParentSubSection>(initialSection);
+  const [hasCompletedSlidesOnDevice, setHasCompletedSlidesOnDevice] = useState<boolean>(() =>
+    Boolean(loadLatestLocalParentAck())
+  );
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
+
+  const handleSelectSection = (next: ParentSubSection) => {
+    setActiveSection(next);
+    onChangeSection?.(next);
+  };
 
   const handleCopy = async (id: string, text: string) => {
     const ok = await copyTextSafely(text);
@@ -120,12 +146,109 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
         </div>
       </section>
 
-      {/* 1B. BILINGUAL PARENT CONTACT, DISMISSAL & COACH INTAKE FORM */}
-      <ParentIntakeForm
-        lang={lang}
-        activeTeam={activeTeam}
-        onPreparePrintIntake={onPreparePrintIntake}
-      />
+      {/* 1A. HIGH-VISIBILITY PARENT SECTION SWITCHER (REQUIRED 17-SLIDE SIGN-OFF VS INTAKE & RULES) */}
+      <nav
+        aria-label={lang === 'es' ? 'Secciones para padres' : 'Parent sections'}
+        className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+      >
+        <button
+          type="button"
+          onClick={() => handleSelectSection('slides')}
+          aria-pressed={activeSection === 'slides'}
+          className={`flex items-start justify-between gap-3 p-4 rounded-2xl border-2 text-left transition-colors cursor-pointer ${
+            activeSection === 'slides'
+              ? 'bg-[#0B2351] border-[#F59E0B] text-white shadow-sm'
+              : 'bg-white border-amber-400 text-[#0B2351] hover:bg-amber-50'
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <ClipboardCheck
+              className={`w-6 h-6 shrink-0 mt-0.5 ${
+                activeSection === 'slides' ? 'text-[#FACC15]' : 'text-amber-600'
+              }`}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <div className="font-athletic text-base sm:text-lg font-black leading-tight">
+                {pt.moduleTitle}
+              </div>
+              <div
+                className={`text-xs font-semibold mt-1 ${
+                  activeSection === 'slides' ? 'text-blue-100' : 'text-slate-600'
+                }`}
+              >
+                {hasCompletedSlidesOnDevice ? (
+                  <span className="inline-flex items-center gap-1 font-extrabold text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className={activeSection === 'slides' ? 'text-emerald-300' : 'text-emerald-700'}>
+                      {pt.homeCtaCompletedBadge}
+                    </span>
+                  </span>
+                ) : (
+                  <span>
+                    {lang === 'es'
+                      ? '17 Diapositivas Obligatorias + Firma Digital (1 min)'
+                      : '17 Required Slides + 1-Min Digital Sign-Off'}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSelectSection('intake')}
+          aria-pressed={activeSection === 'intake'}
+          className={`flex items-start justify-between gap-3 p-4 rounded-2xl border-2 text-left transition-colors cursor-pointer ${
+            activeSection === 'intake'
+              ? 'bg-[#0B2351] border-[#F59E0B] text-white shadow-sm'
+              : 'bg-white border-slate-200 text-[#0B2351] hover:bg-slate-50'
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <FileText
+              className={`w-6 h-6 shrink-0 mt-0.5 ${
+                activeSection === 'intake' ? 'text-[#FACC15]' : 'text-[#1D4ED8]'
+              }`}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <div className="font-athletic text-base sm:text-lg font-black leading-tight">
+                {lang === 'es'
+                  ? 'Formulario de Contacto, Salida y Reglas CSD'
+                  : 'Parent Contact, Dismissal Form & CSD Rules'}
+              </div>
+              <div
+                className={`text-xs font-semibold mt-1 ${
+                  activeSection === 'intake' ? 'text-blue-100' : 'text-slate-600'
+                }`}
+              >
+                {lang === 'es'
+                  ? 'Contactos de emergencia, recogida 4:00 PM y direcciones'
+                  : 'Emergency contacts, 4:00 PM pick-up rules & gym addresses'}
+              </div>
+            </div>
+          </div>
+        </button>
+      </nav>
+
+      {/* 1B. REQUIRED 17-SLIDE PARENT PRESENTATION & DIGITAL SIGN-OFF */}
+      {activeSection === 'slides' && (
+        <ParentPresentationModule
+          lang={lang}
+          onAckSubmitted={() => setHasCompletedSlidesOnDevice(true)}
+        />
+      )}
+
+      {/* 1C. BILINGUAL PARENT CONTACT, DISMISSAL & COACH INTAKE FORM */}
+      {activeSection === 'intake' && (
+        <ParentIntakeForm
+          lang={lang}
+          activeTeam={activeTeam}
+          onPreparePrintIntake={onPreparePrintIntake}
+        />
+      )}
 
       {/* 2. DAILY PRACTICE & PROMPT 4:00 PM PICK-UP RULES */}
       <section aria-label={t.practiceHeading} className="space-y-3">

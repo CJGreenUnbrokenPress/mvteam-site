@@ -5,6 +5,8 @@ import {
   Calendar,
   CalendarPlus,
   Check,
+  CheckCircle2,
+  ClipboardCheck,
   Copy,
   ExternalLink,
   Mail,
@@ -24,6 +26,8 @@ import {
   ScheduleTeam,
   SHELL_COPY,
 } from '../data/programData';
+import { PRESENTATION_COPY } from '../data/parentPresentationData';
+import { loadLatestLocalParentAck } from '../utils/parentAckSync';
 import {
   buildGoogleMapsUrl,
   copyTextSafely,
@@ -46,7 +50,8 @@ interface TodayScheduleTabProps {
   publicState: PublicProgramState;
   resolvedBoysSchedule: ScheduleGame[];
   resolvedGirlsSchedule: ScheduleGame[];
-  onJumpToTab: (tab: 'cards' | 'tools' | 'parents' | 'players' | 'coach') => void;
+  onJumpToTab: (tab: 'cards' | 'tools' | 'parents' | 'players' | 'coach-tools' | 'coach') => void;
+  onJumpToParentSlides?: () => void;
 }
 
 export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
@@ -56,8 +61,11 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
   resolvedBoysSchedule,
   resolvedGirlsSchedule,
   onJumpToTab,
+  onJumpToParentSlides,
 }) => {
   const copy = SHELL_COPY[lang].today;
+  const pt = PRESENTATION_COPY[lang];
+  const savedSlideReceipt = useMemo(() => loadLatestLocalParentAck(), []);
   const [filter, setFilter] = useState<ScheduleFilter>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -425,12 +433,53 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
         ))}
         <button
           type="button"
-          onClick={() => onJumpToTab('parents')}
-          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-400 text-slate-950 border border-amber-300 text-xs font-extrabold transition-colors ml-auto"
+          onClick={() => (onJumpToParentSlides ? onJumpToParentSlides() : onJumpToTab('parents'))}
+          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0B2351] hover:bg-[#1D4ED8] text-[#FDE047] text-xs font-extrabold transition-colors ml-auto"
         >
-          {lang === 'es' ? 'Formulario de Padres →' : 'Parent Intake Form →'}
+          {lang === 'es' ? 'Presentación Obligatoria →' : 'Required Parent Slides →'}
         </button>
       </nav>
+
+      {/* 0A2. HIGH-VISIBILITY REQUIRED PARENT PRESENTATION & DIGITAL SIGN-OFF CALLOUT */}
+      <section
+        aria-label={pt.homeCtaTitle}
+        className="rounded-2xl bg-gradient-to-r from-[#0B2351] via-[#13326E] to-[#0B2351] border-2 border-[#F59E0B] p-5 sm:p-6 text-white shadow-sm"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 max-w-3xl">
+            <div className="w-11 h-11 rounded-xl bg-[#F59E0B] text-slate-950 flex items-center justify-center shrink-0 mt-0.5">
+              <ClipboardCheck className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-xs font-extrabold text-[#FCD34D]">
+                {pt.moduleBadge}
+                {savedSlideReceipt && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                      <CheckCircle2 className="w-3.5 h-3.5 inline" aria-hidden="true" />
+                      {pt.homeCtaCompletedBadge} ({savedSlideReceipt.studentName})
+                    </span>
+                  </>
+                )}
+              </div>
+              <h2 className="font-athletic text-xl sm:text-2xl font-black text-white leading-tight [text-wrap:balance]">
+                {pt.homeCtaTitle}
+              </h2>
+              <p className="text-sm text-blue-100 leading-relaxed">{pt.moduleSubtitle}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => (onJumpToParentSlides ? onJumpToParentSlides() : onJumpToTab('parents'))}
+            className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-slate-950 font-black text-sm shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>{pt.homeCtaButton}</span>
+          </button>
+        </div>
+      </section>
 
       {/* 0B. LIVE TEAM ANNOUNCEMENT BANNER (COACH PIN PUBLISHER) */}
       {activeAnnouncement && (

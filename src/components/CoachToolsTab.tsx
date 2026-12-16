@@ -28,6 +28,7 @@ import {
   saveCachedTradingCardsRoster,
 } from '../utils/tradingCardsSync';
 import { getPhoenixNow } from '../utils/helpers';
+import { ParentSlideComplianceTracker } from './ParentSlideComplianceTracker';
 
 interface CoachToolsTabProps {
   lang: ParentLang;
@@ -1255,6 +1256,9 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
           </div>
         </div>
       </section>
+
+      {/* PARENT PRESENTATION COMPLIANCE TRACKER (29 STUDENTS) */}
+      <ParentSlideComplianceTracker lang={lang} students={allStudentsSorted} />
 
       {/* ON-SCREEN PRINT PREVIEW OF PAIRED 2-PER-PAGE SHEETS */}
       <section className="coach-batch-print-root space-y-5">

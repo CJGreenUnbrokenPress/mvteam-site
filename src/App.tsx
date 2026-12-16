@@ -31,7 +31,7 @@ import {
   saveCachedPublicState,
 } from './utils/appsScript';
 import { TodayScheduleTab } from './components/TodayScheduleTab';
-import { ParentsFamiliesTab } from './components/ParentsFamiliesTab';
+import { ParentsFamiliesTab, ParentSubSection } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
 import { CoachToolkitTab } from './components/CoachToolkitTab';
 import { CoachToolsTab } from './components/CoachToolsTab';
@@ -93,6 +93,7 @@ const AUDIENCE_TABS: NavTabDef[] = [
 
 interface InitialRouteParams {
   initialTab: AudienceTabId;
+  initialParentSection: ParentSubSection;
   autoScrollToPin: boolean;
 }
 
@@ -102,7 +103,11 @@ function readInitialRouteParams(): InitialRouteParams {
     const rawTab = (params.get('tab') || '').trim().toLowerCase();
 
     let initialTab: AudienceTabId = 'today';
-    if (
+    let initialParentSection: ParentSubSection = 'slides';
+    if (rawTab === 'slides' || rawTab === 'orientation') {
+      initialTab = 'parents';
+      initialParentSection = 'slides';
+    } else if (
       rawTab === 'coach' ||
       rawTab === 'coach-tools' ||
       rawTab === 'cards' ||
@@ -118,11 +123,13 @@ function readInitialRouteParams(): InitialRouteParams {
 
     return {
       initialTab,
+      initialParentSection,
       autoScrollToPin,
     };
   } catch {
     return {
       initialTab: 'today',
+      initialParentSection: 'slides',
       autoScrollToPin: false,
     };
   }
@@ -174,6 +181,9 @@ export function App() {
   // Print Sheet payloads for Player Tools & Parent Intake Form
   const [playerToolsPrint, setPlayerToolsPrint] = useState<PlayerToolsPrintContext | null>(null);
   const [parentIntakePrint, setParentIntakePrint] = useState<ParentIntakePrintPayload | null>(null);
+  const [parentSection, setParentSection] = useState<ParentSubSection>(
+    initialRoute.initialParentSection
+  );
   const [pendingScrollToIntake, setPendingScrollToIntake] = useState<boolean>(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -313,13 +323,22 @@ export function App() {
   }, []);
 
   const handleJumpToParentForm = useCallback(() => {
+    setParentSection('intake');
     setPendingScrollToIntake(true);
+    setActiveTab('parents');
+    syncUrlTabParam('parents');
+  }, []);
+
+  const handleJumpToParentSlides = useCallback(() => {
+    setParentSection('slides');
+    setPendingScrollToIntake(false);
     setActiveTab('parents');
     syncUrlTabParam('parents');
   }, []);
 
   const handleOpenParentFormFromAlert = useCallback(() => {
     setShowMeetingAlert(false);
+    setParentSection('intake');
     setPendingScrollToIntake(true);
     setActiveTab('parents');
     syncUrlTabParam('parents');
@@ -546,6 +565,7 @@ export function App() {
                 resolvedBoysSchedule={resolvedBoysSchedule}
                 resolvedGirlsSchedule={resolvedGirlsSchedule}
                 onJumpToTab={switchTab}
+                onJumpToParentSlides={handleJumpToParentSlides}
               />
             )}
             {activeTab === 'cards' && (
@@ -578,6 +598,8 @@ export function App() {
               <ParentsFamiliesTab
                 lang={lang}
                 activeTeam={activeTeam}
+                initialSection={parentSection}
+                onChangeSection={setParentSection}
                 onChangeLang={setLang}
                 onPreparePrintIntake={setParentIntakePrint}
               />
