@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   CalendarDays,
-  ClipboardCheck,
   ClipboardList,
   Dumbbell,
   HeartHandshake,
   Languages,
   Printer,
-  Users,
 } from 'lucide-react';
 import {
   AudienceTabId,
@@ -32,11 +31,9 @@ import {
   saveCachedPublicState,
 } from './utils/appsScript';
 import { TodayScheduleTab } from './components/TodayScheduleTab';
-import { ParentsFamiliesTab, ParentSubSection } from './components/ParentsFamiliesTab';
+import { ParentPriorityAnchor, ParentsFamiliesTab } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
-import { CoachToolkitTab } from './components/CoachToolkitTab';
-import { CoachToolsTab } from './components/CoachToolsTab';
-import { ParentPresentationModule } from './components/ParentPresentationModule';
+import { CoachWorkspaceSubTab, UnifiedCoachesTab } from './components/UnifiedCoachesTab';
 import { PlayerCardsTab } from './components/PlayerCardsTab';
 import { PlayerToolsPrintContext, PlayerToolsTab } from './components/PlayerToolsTab';
 import {
@@ -83,20 +80,20 @@ const BasketballCardIcon: React.FC<{ className?: string; 'aria-hidden'?: boolean
   </svg>
 );
 
+// EXACT 6 CLEAN AUDIENCE TABS — ZERO DUPLICATE PARENT OR COACH TABS
 const AUDIENCE_TABS: NavTabDef[] = [
   { id: 'today', icon: CalendarDays },
-  { id: 'slides', icon: ClipboardCheck },
   { id: 'cards', icon: BasketballCardIcon },
+  { id: 'players', icon: BookOpen },
   { id: 'tools', icon: Dumbbell },
-  { id: 'players', icon: Users },
   { id: 'parents', icon: HeartHandshake },
-  { id: 'coach-tools', icon: Printer },
   { id: 'coach', icon: ClipboardList },
 ];
 
 interface InitialRouteParams {
   initialTab: AudienceTabId;
-  initialParentSection: ParentSubSection;
+  initialParentFocus: ParentPriorityAnchor | null;
+  initialCoachSubTab: CoachWorkspaceSubTab;
   autoScrollToPin: boolean;
 }
 
@@ -106,12 +103,21 @@ function readInitialRouteParams(): InitialRouteParams {
     const rawTab = (params.get('tab') || '').trim().toLowerCase();
 
     let initialTab: AudienceTabId = 'today';
-    const initialParentSection: ParentSubSection = 'intake';
+    let initialParentFocus: ParentPriorityAnchor | null = null;
+    let initialCoachSubTab: CoachWorkspaceSubTab = 'slips';
+    let autoScrollToPin = false;
+
     if (rawTab === 'slides' || rawTab === 'orientation') {
-      initialTab = 'slides';
+      initialTab = 'parents';
+      initialParentFocus = 'slides';
+    } else if (rawTab === 'coach-tools') {
+      initialTab = 'coach';
+      initialCoachSubTab = 'slips';
+    } else if (rawTab === 'coach') {
+      initialTab = 'coach';
+      initialCoachSubTab = 'admin';
+      autoScrollToPin = true;
     } else if (
-      rawTab === 'coach' ||
-      rawTab === 'coach-tools' ||
       rawTab === 'cards' ||
       rawTab === 'tools' ||
       rawTab === 'parents' ||
@@ -121,17 +127,17 @@ function readInitialRouteParams(): InitialRouteParams {
       initialTab = rawTab;
     }
 
-    const autoScrollToPin = rawTab === 'coach';
-
     return {
       initialTab,
-      initialParentSection,
+      initialParentFocus,
+      initialCoachSubTab,
       autoScrollToPin,
     };
   } catch {
     return {
       initialTab: 'today',
-      initialParentSection: 'intake',
+      initialParentFocus: null,
+      initialCoachSubTab: 'slips',
       autoScrollToPin: false,
     };
   }
@@ -142,9 +148,7 @@ function syncUrlTabParam(tab?: AudienceTabId) {
     const url = new URL(window.location.href);
     url.searchParams.delete('team');
     if (
-      tab === 'slides' ||
       tab === 'coach' ||
-      tab === 'coach-tools' ||
       tab === 'cards' ||
       tab === 'tools' ||
       tab === 'parents' ||
@@ -169,6 +173,9 @@ export function App() {
   );
   const [dismissedLiveTakeoverKey, setDismissedLiveTakeoverKey] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AudienceTabId>(initialRoute.initialTab);
+  const [coachInitialSubTab, setCoachInitialSubTab] = useState<CoachWorkspaceSubTab>(
+    initialRoute.initialCoachSubTab
+  );
   const [autoScrollToPin, setAutoScrollToPin] = useState<boolean>(initialRoute.autoScrollToPin);
   const [lang, setLang] = useState<ParentLang>(() => {
     const saved = safeGetStorage('mv_parent_lang', 'en');
@@ -184,22 +191,24 @@ export function App() {
   // Print Sheet payloads for Player Tools & Parent Intake Form
   const [playerToolsPrint, setPlayerToolsPrint] = useState<PlayerToolsPrintContext | null>(null);
   const [parentIntakePrint, setParentIntakePrint] = useState<ParentIntakePrintPayload | null>(null);
-  const [parentSection, setParentSection] = useState<ParentSubSection>(
-    initialRoute.initialParentSection
+
+  // Smooth-scroll priority anchor inside the unified Parents tab
+  const [parentFocusSection, setParentFocusSection] = useState<ParentPriorityAnchor | null>(
+    initialRoute.initialParentFocus
   );
-  const [pendingScrollToIntake, setPendingScrollToIntake] = useState<boolean>(false);
+  const [parentFocusRequestId, setParentFocusRequestId] = useState<number>(
+    initialRoute.initialParentFocus ? 1 : 0
+  );
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const hasMountedRef = useRef<boolean>(false);
 
   const desktopTabRefs = useRef<Record<AudienceTabId, HTMLButtonElement | null>>({
     today: null,
-    slides: null,
     cards: null,
-    tools: null,
     players: null,
+    tools: null,
     parents: null,
-    'coach-tools': null,
     coach: null,
   });
 
@@ -220,21 +229,14 @@ export function App() {
     };
   }, []);
 
-  // Scroll immediately to top on EVERY tab change (except when jumping directly to intake form)
+  // Scroll immediately to top on tab change (unless jumping to a specific Priority anchor in Parents)
   useEffect(() => {
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       return;
     }
 
-    if (activeTab === 'parents' && pendingScrollToIntake) {
-      setPendingScrollToIntake(false);
-      window.setTimeout(() => {
-        const el = document.getElementById('parent-intake-form');
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 60);
+    if (activeTab === 'parents' && parentFocusSection) {
       return;
     }
 
@@ -248,7 +250,7 @@ export function App() {
     } catch {
       rootRef.current?.scrollIntoView();
     }
-  }, [activeTab, pendingScrollToIntake]);
+  }, [activeTab, parentFocusSection]);
 
   // Ensure print mode attribute cleans up cleanly after printing
   useEffect(() => {
@@ -293,6 +295,12 @@ export function App() {
   const switchTab = useCallback(
     (next: AudienceTabId) => {
       if (next !== 'coach') setAutoScrollToPin(false);
+      if (next === 'coach' && activeTab !== 'coach') {
+        setCoachInitialSubTab('slips');
+      }
+      if (next === 'parents') {
+        setParentFocusSection(null);
+      }
       setActiveTab(next);
       syncUrlTabParam(next);
       // Also reset scroll immediately if user clicks the already-active tab
@@ -327,22 +335,23 @@ export function App() {
   }, []);
 
   const handleJumpToParentForm = useCallback(() => {
-    setParentSection('intake');
-    setPendingScrollToIntake(true);
+    setParentFocusSection('intake');
+    setParentFocusRequestId((n) => n + 1);
     setActiveTab('parents');
     syncUrlTabParam('parents');
   }, []);
 
   const handleJumpToParentSlides = useCallback(() => {
-    setPendingScrollToIntake(false);
-    setActiveTab('slides');
-    syncUrlTabParam('slides');
+    setParentFocusSection('slides');
+    setParentFocusRequestId((n) => n + 1);
+    setActiveTab('parents');
+    syncUrlTabParam('parents');
   }, []);
 
   const handleOpenParentFormFromAlert = useCallback(() => {
     setShowMeetingAlert(false);
-    setParentSection('intake');
-    setPendingScrollToIntake(true);
+    setParentFocusSection('intake');
+    setParentFocusRequestId((n) => n + 1);
     setActiveTab('parents');
     syncUrlTabParam('parents');
   }, []);
@@ -385,7 +394,7 @@ export function App() {
     if (nextIdx !== null) {
       e.preventDefault();
       const targetTab = AUDIENCE_TABS[nextIdx].id;
-      setActiveTab(targetTab);
+      switchTab(targetTab);
       if (isDesktop) {
         desktopTabRefs.current[targetTab]?.focus();
       }
@@ -408,7 +417,7 @@ export function App() {
           {shell.skipToContent}
         </a>
 
-        {/* STICKY TOP BAR (Boys Basketball Hub Brand + Desktop 8-Tab Bar + EN|ES) */}
+        {/* STICKY TOP BAR (Boys Basketball Hub Brand + Clean 6-Tab Bar + EN|ES) */}
         <header className="print:hidden sticky top-0 z-40 bg-[#172554] text-white border-b-4 border-yellow-400 shadow-sm">
           <div className="max-w-7xl mx-auto px-3 sm:px-5">
             <div className="h-16 flex items-center justify-between gap-2">
@@ -418,7 +427,7 @@ export function App() {
                   type="button"
                   onClick={() => switchTab('today')}
                   aria-label="Monte Vista Blue Devils Boys Basketball Home"
-                  className="flex items-center gap-2 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg shrink-0"
+                  className="flex items-center gap-2 text-left min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg shrink-0 cursor-pointer"
                 >
                   <span className="inline-flex items-center justify-center w-9 h-10 sm:w-10 sm:h-11 rounded-xl bg-white border-2 border-yellow-400 p-0.5 shadow-xs shrink-0 overflow-hidden">
                     <img
@@ -438,12 +447,12 @@ export function App() {
                 </button>
               </div>
 
-              {/* Desktop 7-Tab Audience Bar (xl+ single row; md..xl uses clean 7-col bar below) */}
-              <nav aria-label="Primary audience sections" className="hidden xl:block">
+              {/* Desktop 6-Tab Audience Bar (lg+ single clean row) */}
+              <nav aria-label="Primary audience sections" className="hidden lg:block">
                 <div
                   role="tablist"
                   aria-label="Audience navigation"
-                  className="flex items-center gap-0.5"
+                  className="flex items-center gap-1"
                 >
                   {AUDIENCE_TABS.map((tab, idx) => {
                     const Icon = tab.icon;
@@ -463,13 +472,13 @@ export function App() {
                         tabIndex={selected ? 0 : -1}
                         onClick={() => switchTab(tab.id)}
                         onKeyDown={(e) => handleTabKeyDown(e, idx, true)}
-                        className={`inline-flex items-center gap-1 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer ${
                           selected
                             ? 'bg-yellow-400 text-slate-950 shadow-xs'
                             : 'text-blue-100 hover:bg-white/15 hover:text-white'
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                        <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
                         <span>{tabCopy.label}</span>
                       </button>
                     );
@@ -477,7 +486,7 @@ export function App() {
                 </div>
               </nav>
 
-              {/* Global Compact EN | Español Toggle Pill (Desktop, Tablet & Mobile) */}
+              {/* Global Compact EN | Español Toggle Pill */}
               <div
                 role="group"
                 aria-label="Global language toggle"
@@ -487,7 +496,7 @@ export function App() {
                   type="button"
                   aria-pressed={lang === 'en'}
                   onClick={() => setLang('en')}
-                  className={`min-h-[44px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors inline-flex items-center gap-1 ${
+                  className={`min-h-[44px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors inline-flex items-center gap-1 cursor-pointer ${
                     lang === 'en'
                       ? 'bg-amber-500 text-slate-950 shadow-xs'
                       : 'text-blue-100 hover:text-white'
@@ -500,7 +509,7 @@ export function App() {
                   type="button"
                   aria-pressed={lang === 'es'}
                   onClick={() => setLang('es')}
-                  className={`min-h-[44px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors ${
+                  className={`min-h-[44px] px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
                     lang === 'es'
                       ? 'bg-amber-500 text-slate-950 shadow-xs'
                       : 'text-blue-100 hover:text-white'
@@ -512,12 +521,12 @@ export function App() {
               </div>
             </div>
 
-            {/* Tablet & compact laptop secondary row (md..xl) so 8 tabs never crowd the header */}
-            <nav aria-label="Tablet audience sections" className="hidden md:block xl:hidden pb-2.5">
+            {/* Tablet secondary row (md..lg) cleanly showing all 6 tabs */}
+            <nav aria-label="Tablet audience sections" className="hidden md:block lg:hidden pb-2.5">
               <div
                 role="tablist"
                 aria-label="Audience navigation tablet"
-                className="grid grid-cols-4 lg:grid-cols-8 gap-1.5"
+                className="grid grid-cols-6 gap-1.5"
               >
                 {AUDIENCE_TABS.map((tab, idx) => {
                   const Icon = tab.icon;
@@ -534,7 +543,7 @@ export function App() {
                       tabIndex={selected ? 0 : -1}
                       onClick={() => switchTab(tab.id)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
-                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] px-1.5 py-2 rounded-xl text-xs font-extrabold transition-colors ${
+                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
                         selected
                           ? 'bg-yellow-400 text-slate-950 shadow-xs'
                           : 'bg-white/10 text-blue-100 hover:bg-white/20'
@@ -571,12 +580,20 @@ export function App() {
                 onJumpToParentSlides={handleJumpToParentSlides}
               />
             )}
-            {activeTab === 'slides' && <ParentPresentationModule lang={lang} />}
             {activeTab === 'cards' && (
               <PlayerCardsTab
                 lang={lang}
                 activeTeam={activeTeam}
                 onOpenPlayerTools={handleOpenPlayerToolsFromCard}
+              />
+            )}
+            {activeTab === 'players' && (
+              <PlayersBrigadeTab
+                lang={lang}
+                activeTeam={activeTeam}
+                selectedWeekDate={selectedWeekDate}
+                onChangeWeekDate={setSelectedWeekDate}
+                onJumpToPlayerTools={handleJumpToPlayerToolsByRole}
               />
             )}
             {activeTab === 'tools' && (
@@ -589,33 +606,25 @@ export function App() {
                 onPreparePrintTools={setPlayerToolsPrint}
               />
             )}
-            {activeTab === 'players' && (
-              <PlayersBrigadeTab
-                lang={lang}
-                activeTeam={activeTeam}
-                selectedWeekDate={selectedWeekDate}
-                onChangeWeekDate={setSelectedWeekDate}
-                onJumpToPlayerTools={handleJumpToPlayerToolsByRole}
-              />
-            )}
             {activeTab === 'parents' && (
               <ParentsFamiliesTab
                 lang={lang}
                 activeTeam={activeTeam}
-                initialSection={parentSection}
-                onChangeSection={setParentSection}
+                focusSection={parentFocusSection}
+                focusRequestId={parentFocusRequestId}
                 onChangeLang={setLang}
                 onPreparePrintIntake={setParentIntakePrint}
               />
             )}
-            {activeTab === 'coach-tools' && <CoachToolsTab lang={lang} />}
             {activeTab === 'coach' && (
-              <CoachToolkitTab
+              <UnifiedCoachesTab
+                lang={lang}
                 activeTeam={activeTeam}
                 publicState={publicState}
                 resolvedBoysSchedule={resolvedBoysSchedule}
                 resolvedGirlsSchedule={resolvedGirlsSchedule}
                 onUpdatePublicState={updatePublicState}
+                initialSubTab={coachInitialSubTab}
                 autoScrollToPin={autoScrollToPin}
                 onConsumedAutoScroll={() => setAutoScrollToPin(false)}
               />
@@ -623,7 +632,7 @@ export function App() {
           </div>
         </main>
 
-        {/* CLEAN BILINGUAL FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS (TEAM-SCOPED) */}
+        {/* CLEAN BILINGUAL FOOTER WITH DIRECT 1-PAGE PRINT SHORTCUTS */}
         <footer className="print:hidden bg-white border-t border-slate-200 mt-8">
           <div className="max-w-5xl mx-auto px-4 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-slate-700">
             <div className="flex items-center gap-3">
@@ -653,7 +662,7 @@ export function App() {
               <button
                 type="button"
                 onClick={handleFooterPrintBlankIntake}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-slate-950 font-bold text-xs transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-slate-950 font-bold text-xs transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {shell.footerPrintIntake}
@@ -661,7 +670,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => triggerPrintDocument('eligibility')}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {shell.footerPrintEligibility}
@@ -669,7 +678,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => triggerPrintDocument('family-rules')}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#172554] font-bold text-xs transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {shell.footerPrintFamilyRules}
@@ -678,7 +687,7 @@ export function App() {
           </div>
         </footer>
 
-        {/* MOBILE ACCESSIBLE BOTTOM 8-TAB SCROLLABLE BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
+        {/* MOBILE ACCESSIBLE BOTTOM 6-TAB BAR (ZERO OVERFLOW, ZERO HORIZONTAL SCROLL NEEDED) */}
         <nav
           aria-label="Mobile audience navigation"
           className="print:hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 border-yellow-400 shadow-lg"
@@ -686,7 +695,7 @@ export function App() {
           <div
             role="tablist"
             aria-label="Audience navigation mobile"
-            className="flex overflow-x-auto no-scrollbar"
+            className="grid grid-cols-6"
           >
             {AUDIENCE_TABS.map((tab, idx) => {
               const Icon = tab.icon;
@@ -703,7 +712,7 @@ export function App() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => switchTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-w-[66px] flex-1 shrink-0 min-h-[56px] px-1 py-1.5 text-[10px] font-extrabold transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[56px] px-1 py-1.5 text-[10px] font-extrabold transition-colors cursor-pointer ${
                     selected
                       ? 'bg-yellow-400 text-slate-950'
                       : 'text-blue-100 hover:bg-white/10'
@@ -718,7 +727,7 @@ export function App() {
         </nav>
       </div>
 
-      {/* DEDICATED SINGLE-PAGE 8.5x11 US LETTER PRINT SHEETS (SCOPED TO ACTIVE TEAM) */}
+      {/* DEDICATED SINGLE-PAGE 8.5x11 US LETTER PRINT SHEETS */}
       <PrintSheets
         selectedWeekDate={selectedWeekDate}
         parentLang={lang}
@@ -727,7 +736,7 @@ export function App() {
         parentIntakePrint={parentIntakePrint}
       />
 
-      {/* MANDATORY PARENT MEETING TAKEOVER (ALSO COVERS DIRECT ?team= DEEP LINKS) */}
+      {/* MANDATORY PARENT MEETING TAKEOVER */}
       {showMeetingAlert && (
         <MandatoryMeetingAlert
           lang={lang}

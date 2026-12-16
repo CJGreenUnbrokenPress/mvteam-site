@@ -2,12 +2,10 @@ import { BUNDLED_MASCOT_DATA_URL } from './bundledCardDataUrls';
 
 export type AudienceTabId =
   | 'today'
-  | 'slides'
   | 'cards'
-  | 'tools'
   | 'players'
+  | 'tools'
   | 'parents'
-  | 'coach-tools'
   | 'coach';
 export type ParentLang = 'en' | 'es';
 export type ScheduleFilter = 'all' | 'mv' | 'road' | 'post';
@@ -1336,14 +1334,12 @@ export const SHELL_COPY = {
     brandSub: 'mvteam.win · Boys Basketball (6–8)',
     skipToContent: 'Skip to main content',
     tabs: {
-      today: { label: 'Today & Schedule', short: 'Schedule' },
-      slides: { label: 'Parent Slides', short: 'Slides' },
-      cards: { label: 'Player Cards', short: 'Cards' },
-      tools: { label: 'Player Tools', short: 'Tools' },
-      players: { label: 'Playbook & Ops', short: 'Playbook' },
-      parents: { label: 'Parent Form', short: 'Form' },
-      'coach-tools': { label: 'Coach Tools', short: 'Slips' },
-      coach: { label: 'Coach Toolkit', short: 'Coach' },
+      today: { label: 'Home', short: 'Home' },
+      cards: { label: 'Roster & Cards', short: 'Roster' },
+      players: { label: 'Playbook', short: 'Playbook' },
+      tools: { label: 'Players', short: 'Players' },
+      parents: { label: 'Parents', short: 'Parents' },
+      coach: { label: 'Coaches', short: 'Coaches' },
     },
     footerPrintEligibility: 'Print Eligibility Form',
     footerPrintFamilyRules: 'Print Family Rules Guide',
@@ -1417,14 +1413,12 @@ export const SHELL_COPY = {
     brandSub: 'mvteam.win · Básquetbol Varonil (6–8)',
     skipToContent: 'Ir al contenido principal',
     tabs: {
-      today: { label: 'Hoy y Calendario', short: 'Juegos' },
-      slides: { label: 'Presentación', short: 'Slides' },
-      cards: { label: 'Tarjetas', short: 'Tarjetas' },
-      tools: { label: 'Herramientas', short: 'Tools' },
-      players: { label: 'Jugadas y Ops', short: 'Jugadas' },
-      parents: { label: 'Formulario', short: 'Forma' },
-      'coach-tools': { label: 'Herram. Coach', short: 'Boletas' },
-      coach: { label: 'Panel del Coach', short: 'Coach' },
+      today: { label: 'Inicio', short: 'Inicio' },
+      cards: { label: 'Plantel y Tarjetas', short: 'Plantel' },
+      players: { label: 'Pizarra y Reglas', short: 'Pizarra' },
+      tools: { label: 'Jugadores', short: 'Jugadores' },
+      parents: { label: 'Padres y Elegibilidad', short: 'Padres' },
+      coach: { label: 'Entrenadores', short: 'Coaches' },
     },
     footerPrintEligibility: 'Imprimir Hoja de Elegibilidad',
     footerPrintFamilyRules: 'Imprimir Guía Familiar CSD',
