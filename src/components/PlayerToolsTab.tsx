@@ -28,6 +28,7 @@ import {
   ROLE_PLAYBOOK_GUIDES,
 } from '../data/playerToolsData';
 import { safeGetStorage, safeSetStorage, triggerPrintDocument } from '../utils/helpers';
+import { AnonymousCohesionSurvey } from './AnonymousCohesionSurvey';
 
 export interface PlayerToolsPrintContext {
   team: ScheduleTeam;
@@ -289,6 +290,9 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
           </div>
         </div>
       </section>
+
+      {/* ANONYMOUS 17-PLAYER TEAM PULSE & COHESION SURVEY */}
+      <AnonymousCohesionSurvey lang={lang} />
 
       {/* 2. PERSONALIZED ACTIVE PLAYER BANNER WITH PORTRAIT THUMBNAIL */}
       <section
