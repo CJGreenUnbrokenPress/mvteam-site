@@ -152,23 +152,23 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* 1. HERO + QUICK 29-STUDENT SELECTOR */}
+      {/* 1. HERO + QUICK 21-STUDENT SELECTOR */}
       <section className="rounded-2xl text-white border-2 shadow-sm overflow-hidden bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400">
         <div className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-yellow-300">
                 {isEs
-                  ? 'Centro Personalizado del Estudiante-Atleta · Varonil'
-                  : 'Personalized Student-Athlete Hub · Boys Basketball'}
+                  ? 'Centro Único del Estudiante-Atleta · Varonil (21 Miembros)'
+                  : 'One-Stop Student-Athlete Hub · Boys Basketball (21 Members)'}
               </p>
               <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-0.5">
-                {isEs ? 'Herramientas del Jugador' : 'Player Tools'}
+                {isEs ? 'Zona de Jugadores' : 'Player Hub'}
               </h1>
               <p className="text-xs sm:text-sm text-blue-100 mt-1">
                 {isEs
-                  ? 'Toca tu nombre abajo para abrir tu guía personalizada de posición, nutrición pre-partido y entrenamiento en casa.'
-                  : 'Tap your name below to open your personalized position playbook, pre-game nutrition sheet, and break workout.'}
+                  ? 'Completa la Encuesta Anónima de Cohesión o toca tu nombre para abrir tu guía de posición, nutrición pre-partido y rutina en casa.'
+                  : 'Take the Anonymous Team Pulse & Cohesion Check or tap your name below to open your position superpower guide, pre-game fuel, and break workout.'}
               </p>
             </div>
 
@@ -192,12 +192,14 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
             </div>
           </div>
 
-          {/* INTERACTIVE 29-STUDENT SELECTOR */}
+          {/* INTERACTIVE 21-STUDENT SELECTOR */}
           <div className="rounded-xl bg-slate-950/65 border border-white/20 p-3.5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <label className="text-xs font-extrabold uppercase tracking-wider text-yellow-200 flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {isEs ? 'Elige Tu Nombre (29 Estudiantes):' : 'Select Your Name (29 Students):'}
+                {isEs
+                  ? `Elige Tu Nombre (${boysSlots.length} Estudiantes):`
+                  : `Select Your Name (${boysSlots.length} Students):`}
               </label>
               <select
                 aria-label={isEs ? 'Seleccionar estudiante' : 'Select student'}
@@ -205,24 +207,42 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
                 onChange={(e) => setSelectedBoysCode(e.target.value)}
                 className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-slate-950 font-extrabold text-sm border-2 border-yellow-400 focus:outline-none sm:w-80"
               >
-                <optgroup label={isEs ? 'Jugadores del Plantel (12)' : 'Roster Players (12)'}>
+                <optgroup
+                  label={
+                    isEs
+                      ? `Jugadores del Plantel (${rosterPlayers.length})`
+                      : `Official Roster (${rosterPlayers.length})`
+                  }
+                >
                   {rosterPlayers.map((p) => (
                     <option key={p.cardCode} value={p.cardCode}>
                       {p.displayName} — {p.role} ({p.grade})
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label={isEs ? 'Reservas Activas (5)' : 'Active Reserves (5)'}>
+                <optgroup
+                  label={
+                    isEs
+                      ? `Reservas Activas (${activeReserves.length})`
+                      : `Active Reserves (${activeReserves.length})`
+                  }
+                >
                   {activeReserves.map((p) => (
                     <option key={p.cardCode} value={p.cardCode}>
                       {p.displayName} — {p.role} ({p.grade})
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label={isEs ? 'Operaciones / Ops (12)' : 'Ops Crew (12)'}>
+                <optgroup
+                  label={
+                    isEs
+                      ? `Managers / Operaciones (${opsCrew.length})`
+                      : `Team Managers / Ops (${opsCrew.length})`
+                  }
+                >
                   {opsCrew.map((p) => (
                     <option key={p.cardCode} value={p.cardCode}>
-                      {p.displayName} — Ops ({p.grade})
+                      {p.displayName} — Manager / Ops ({p.grade})
                     </option>
                   ))}
                 </optgroup>
@@ -233,15 +253,21 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
             <div className="space-y-2 pt-1">
               {[
                 {
-                  label: isEs ? 'Plantel (12)' : 'Roster Players (12)',
+                  label: isEs
+                    ? `Plantel Oficial (${rosterPlayers.length})`
+                    : `Official Roster (${rosterPlayers.length})`,
                   items: rosterPlayers,
                 },
                 {
-                  label: isEs ? 'Reservas Activas (5)' : 'Active Reserves (5)',
+                  label: isEs
+                    ? `Reservas Activas (${activeReserves.length})`
+                    : `Active Reserves (${activeReserves.length})`,
                   items: activeReserves,
                 },
                 {
-                  label: isEs ? 'Operaciones (12)' : 'Ops (12)',
+                  label: isEs
+                    ? `Managers / Operaciones (${opsCrew.length})`
+                    : `Team Managers / Ops (${opsCrew.length})`,
                   items: opsCrew,
                 },
               ].map((group) => (

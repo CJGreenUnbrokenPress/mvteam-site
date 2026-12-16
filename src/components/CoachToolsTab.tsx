@@ -33,7 +33,7 @@ interface CoachToolsTabProps {
   lang: ParentLang;
 }
 
-type SquadPreset = 'active' | 'roster' | 'all';
+type SquadPreset = 'all' | 'active' | 'managers';
 type SlipPrintLang = 'en' | 'bilingual';
 
 interface SlipSubjectRow {
@@ -144,8 +144,8 @@ function filterStudentsByPreset(
   students: TradingCardSlot[],
   preset: SquadPreset
 ): TradingCardSlot[] {
-  if (preset === 'roster') return students.filter((s) => s.tier === 'roster');
   if (preset === 'active') return students.filter((s) => s.tier === 'roster' || s.tier === 'reserve');
+  if (preset === 'managers') return students.filter((s) => s.tier === 'ops');
   return students;
 }
 
@@ -590,13 +590,13 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     shiftIsoDate(getUpcomingFridayIso(), -1)
   );
 
-  // Squad preset + checked student codes
-  const [squadPreset, setSquadPreset] = useState<SquadPreset>('active');
+  // Squad preset + checked student codes (defaults to All 21 active program members = 11 sheets)
+  const [squadPreset, setSquadPreset] = useState<SquadPreset>('all');
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(() => {
     const initial = loadCachedTradingCardsRoster('boys').cards.filter(
       (c) => c.visible !== false && c.displayName.trim().length > 0
     );
-    return new Set(filterStudentsByPreset(initial, 'active').map((c) => c.cardCode));
+    return new Set(filterStudentsByPreset(initial, 'all').map((c) => c.cardCode));
   });
 
   // UI toggles
@@ -623,7 +623,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     };
   }, []);
 
-  // All 29 authoritative Boys students, strictly sorted alphabetically by First Name
+  // All 21 authoritative Boys students, strictly sorted alphabetically by First Name
   const allStudentsSorted = useMemo(() => {
     return rosterState.cards
       .filter((c) => c.visible !== false && c.displayName.trim().length > 0)
@@ -637,6 +637,10 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
   );
   const rosterOnlyCount = useMemo(
     () => allStudentsSorted.filter((s) => s.tier === 'roster').length,
+    [allStudentsSorted]
+  );
+  const managersCount = useMemo(
+    () => allStudentsSorted.filter((s) => s.tier === 'ops').length,
     [allStudentsSorted]
   );
   const totalProgramCount = allStudentsSorted.length;
@@ -990,46 +994,6 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
-                onClick={() => handleSelectPreset('active')}
-                className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
-                  squadPreset === 'active'
-                    ? 'bg-blue-50 border-[#123678] text-[#0B2351] shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="text-xs font-black">
-                  {isEs
-                    ? `Equipo Activo en Cancha (${activeCount})`
-                    : `Active On-Court Squad (${activeCount} Players)`}
-                </div>
-                <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
-                  {isEs
-                    ? `${rosterOnlyCount} Plantel + ${activeCount - rosterOnlyCount} Reservas Activas`
-                    : `${rosterOnlyCount} Roster + ${activeCount - rosterOnlyCount} Active Reserves`}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('roster')}
-                className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
-                  squadPreset === 'roster'
-                    ? 'bg-blue-50 border-[#123678] text-[#0B2351] shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="text-xs font-black">
-                  {isEs
-                    ? `Solo Plantel Oficial (${rosterOnlyCount})`
-                    : `Official Game Roster Only (${rosterOnlyCount} Players)`}
-                </div>
-                <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
-                  {isEs ? 'Solo jugadores del plantel oficial' : 'Official 12-player game roster'}
-                </div>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => handleSelectPreset('all')}
                 className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
                   squadPreset === 'all'
@@ -1039,11 +1003,55 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               >
                 <div className="text-xs font-black">
                   {isEs
-                    ? `Todo el Programa incl. Ops (${totalProgramCount})`
-                    : `All Program Members incl. Ops Crew (${totalProgramCount})`}
+                    ? `Todos los Miembros Activos (${totalProgramCount})`
+                    : `All ${totalProgramCount} Active Program Members`}
                 </div>
                 <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
-                  {isEs ? 'Plantel + Reservas + Operaciones' : 'Roster + Reserves + Ops Crew'}
+                  {isEs
+                    ? `${rosterOnlyCount} Plantel + ${activeCount - rosterOnlyCount} Reservas + ${managersCount} Managers`
+                    : `${rosterOnlyCount} Roster + ${activeCount - rosterOnlyCount} Reserves + ${managersCount} Managers`}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectPreset('active')}
+                className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                  squadPreset === 'active'
+                    ? 'bg-blue-50 border-[#123678] text-[#0B2351] shadow-xs'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                <div className="text-xs font-black">
+                  {isEs
+                    ? `${activeCount} Jugadores en Cancha`
+                    : `${activeCount} On-Court Players`}
+                </div>
+                <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
+                  {isEs
+                    ? `${rosterOnlyCount} Plantel + ${activeCount - rosterOnlyCount} Reservas Activas`
+                    : `${rosterOnlyCount} Official Roster + ${activeCount - rosterOnlyCount} Active Reserves`}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectPreset('managers')}
+                className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                  squadPreset === 'managers'
+                    ? 'bg-blue-50 border-[#123678] text-[#0B2351] shadow-xs'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                <div className="text-xs font-black">
+                  {isEs
+                    ? `${managersCount} Managers / Operaciones`
+                    : `${managersCount} Team Managers / Ops`}
+                </div>
+                <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
+                  {isEs
+                    ? 'Carlos, Dylan, Richard y Victor'
+                    : 'Carlos, Dylan, Richard & Victor'}
                 </div>
               </button>
             </div>

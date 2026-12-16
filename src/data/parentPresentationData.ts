@@ -63,17 +63,14 @@ export interface SignOffRosterStudent {
 }
 
 /**
- * Exact 29 full names sorted alphabetically matching the deployed Google Sheet
- * RosterChecklist tab character-for-character so submissions auto-flip to SIGNED.
+ * Exact 21 active Boys program students sorted alphabetically (12 Roster + 5 Active Reserves + 4 Team Managers / Ops).
+ * Matches the deployed Google Sheet RosterChecklist tab character-for-character so submissions auto-flip to SIGNED.
  */
-export const SIGNOFF_ROSTER_29: SignOffRosterStudent[] = [
+export const SIGNOFF_ROSTER_21: SignOffRosterStudent[] = [
   { name: 'Abdiel Mendoza', grade: '8th Grade', division: 'Active Reserve', tierKey: 'reserve' },
   { name: 'Angel Frias', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
   { name: 'Ariel Valdez Cardenas', grade: '7th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Asher Finch Luna', grade: '6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
   { name: 'Bailey Larson', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Brandon Granados', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
-  { name: 'Brandon Santiago Gonzalez', grade: '7th/6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
   { name: 'Carlos Ramirez', grade: '8th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
   { name: 'Darren Nesbitt', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
   { name: 'Dominic Carrasco', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
@@ -81,22 +78,20 @@ export const SIGNOFF_ROSTER_29: SignOffRosterStudent[] = [
   { name: 'Eddie Hernandez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
   { name: 'Iker Dominguez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
   { name: 'Irvin Cruz Bastidas', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Jacob Chatlin', grade: '7th/6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
   { name: 'Jorge Barraza', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
   { name: 'Kaden Williams', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Kevin Brito', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
   { name: 'Martin Barraza', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
   { name: 'Martin Tony Zepeda', grade: '7th/6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
   { name: 'Michael Lowry', grade: '6th Grade', division: 'Official Team Roster', tierKey: 'roster' },
   { name: 'Richard Yazzi', grade: '6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
-  { name: 'Rodrigo Ulloa', grade: '8th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
   { name: 'Roman Banda Sosa', grade: '7th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Ryan Marshall', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
-  { name: 'Sebastian Ulloa', grade: '6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
   { name: 'Troy Krumm', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
   { name: 'Uriel Perez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
   { name: 'Victor Castillo', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
 ];
+
+/** Backward-compatible export alias pointing to the authoritative 21-student roster */
+export const SIGNOFF_ROSTER_29: SignOffRosterStudent[] = SIGNOFF_ROSTER_21;
 
 export const AKTIVATE_URL = 'https://www.registermyathlete.com/';
 export const GAME_DAY_CONCERN_URL = 'https://forms.gle/pyE3MgcANKeMc74D9';
@@ -715,7 +710,7 @@ export const PRESENTATION_COPY = {
     formSub:
       'Complete once per student-athlete. Logs directly to the Monte Vista Parent Sign-Off Sheet and notifies Co-Coaches Cameron Green & Dhruv Nair.',
     studentLabel: 'Student-Athlete Name',
-    studentPlaceholder: 'Select student-athlete from 2026–27 Boys Roster (29 students)...',
+    studentPlaceholder: 'Select student-athlete from 2026–27 Boys Roster (21 students)...',
     writeInOption: 'Other / Write-In Student',
     writeInLabel: 'Enter Student Full Name',
     writeInPlaceholder: 'e.g., Jordan Ramirez (7th Grade)',
@@ -774,7 +769,7 @@ export const PRESENTATION_COPY = {
     formSub:
       'Complete una vez por estudiante-atleta. Se registra directamente en la hoja oficial de Monte Vista y notifica a los Co-Entrenadores Cameron Green y Dhruv Nair.',
     studentLabel: 'Nombre del Estudiante-Atleta',
-    studentPlaceholder: 'Seleccione al estudiante del plantel varonil 2026–27 (29 alumnos)...',
+    studentPlaceholder: 'Seleccione al estudiante del plantel varonil 2026–27 (21 alumnos)...',
     writeInOption: 'Otro / Escribir Nombre del Estudiante',
     writeInLabel: 'Escriba el Nombre Completo del Estudiante',
     writeInPlaceholder: 'ej. Jordan Ramirez (7.° Grado)',

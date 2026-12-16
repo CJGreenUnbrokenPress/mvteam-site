@@ -1,6 +1,6 @@
 import { ParentLang } from '../data/programData';
 import {
-  SIGNOFF_ROSTER_29,
+  SIGNOFF_ROSTER_21,
   SignOffDivision,
 } from '../data/parentPresentationData';
 import { safeGetStorage, safeSetStorage } from './helpers';
@@ -313,9 +313,9 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
     localByNormName.set(normalizeStudentKey(rec.studentName), rec);
   }
 
-  // Fallback baseline from authoritative 29 students merged with local submissions
+  // Fallback baseline from authoritative 21 active students merged with local submissions
   const buildLocalFallback = (): LiveChecklistStudentRow[] =>
-    SIGNOFF_ROSTER_29.map((s) => {
+    SIGNOFF_ROSTER_21.map((s) => {
       const local = localByNormName.get(normalizeStudentKey(s.name));
       return {
         studentName: s.name,
@@ -366,45 +366,50 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
 
     const rawChecklist = Array.isArray(data.checklist) ? data.checklist : [];
 
-    // checklist[0] is the header row:
-    // ["Student Name", "Grade", "Program Division", "Slide Sign-Off Status",
-    //  "Last Signed Timestamp", "Parent / Guardian", "Parent Phone", "Aktivate Status", "Verification Code"]
+    // Index Google Sheet checklist rows by normalized name, then project strictly onto the 21 active students
+    // so any legacy rows for the 8 purged former Ops students are permanently excluded.
     if (rawChecklist.length > 1) {
-      const parsed: LiveChecklistStudentRow[] = [];
+      const sheetByNormName = new Map<string, unknown[]>();
       for (const rawRow of rawChecklist.slice(1)) {
         if (!Array.isArray(rawRow)) continue;
         const studentName = String(rawRow[0] ?? '').trim();
         if (!studentName) continue;
-        const grade = String(rawRow[1] ?? '').trim();
-        const programDivision = String(rawRow[2] ?? '').trim();
-        const rawStatus = String(rawRow[3] ?? '').trim();
-        const lastSignedTimestamp = String(rawRow[4] ?? '').trim();
-        const parentGuardian = String(rawRow[5] ?? '').trim();
-        const parentPhone = String(rawRow[6] ?? '').trim();
-        const aktivateStatus = String(rawRow[7] ?? '').trim();
-        const verificationCode = String(rawRow[8] ?? '').trim();
+        sheetByNormName.set(normalizeStudentKey(studentName), rawRow);
+      }
 
+      const parsed: LiveChecklistStudentRow[] = SIGNOFF_ROSTER_21.map((s) => {
+        const key = normalizeStudentKey(s.name);
+        const rawRow = sheetByNormName.get(key);
+        const local = localByNormName.get(key);
+
+        const rawStatus = rawRow ? String(rawRow[3] ?? '').trim() : '';
+        const lastSignedTimestamp = rawRow ? String(rawRow[4] ?? '').trim() : '';
+        const parentGuardian = rawRow ? String(rawRow[5] ?? '').trim() : '';
+        const parentPhone = rawRow ? String(rawRow[6] ?? '').trim() : '';
+        const aktivateStatus = rawRow ? String(rawRow[7] ?? '').trim() : '';
+        const verificationCode = rawRow ? String(rawRow[8] ?? '').trim() : '';
         const cloudSigned = isSignedStatusString(rawStatus) || Boolean(verificationCode);
-        const local = localByNormName.get(normalizeStudentKey(studentName));
 
-        parsed.push({
-          studentName,
-          grade,
-          programDivision,
-          tierKey: inferTierKey(programDivision),
+        return {
+          studentName: s.name,
+          grade: s.grade,
+          programDivision: s.division,
+          tierKey: s.tierKey,
           isSigned: cloudSigned || Boolean(local),
-          rawStatus: cloudSigned ? rawStatus || '✅ SIGNED' : local ? '✅ SIGNED' : rawStatus || '⏳ PENDING',
+          rawStatus: cloudSigned
+            ? rawStatus || '✅ SIGNED'
+            : local
+              ? '✅ SIGNED'
+              : rawStatus || '⏳ PENDING',
           lastSignedTimestamp: lastSignedTimestamp || local?.signedTimestampMst || '',
           parentGuardian: parentGuardian || local?.parentGuardian || '',
           parentPhone: parentPhone || local?.parentPhone || '',
           aktivateStatus: aktivateStatus || local?.aktivateStatus || '',
           verificationCode: verificationCode || local?.verificationCode || '',
-        });
-      }
+        };
+      });
 
-      if (parsed.length > 0) {
-        return { ok: true, fromCloud: true, checklist: parsed };
-      }
+      return { ok: true, fromCloud: true, checklist: parsed };
     }
 
     // Fallback if checklist array wasn't populated yet, inspect `rows`
@@ -417,7 +422,7 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
       if (name) cloudByNormName.set(normalizeStudentKey(name), obj);
     }
 
-    const merged = SIGNOFF_ROSTER_29.map((s) => {
+    const merged = SIGNOFF_ROSTER_21.map((s) => {
       const key = normalizeStudentKey(s.name);
       const cloud = cloudByNormName.get(key);
       const local = localByNormName.get(key);

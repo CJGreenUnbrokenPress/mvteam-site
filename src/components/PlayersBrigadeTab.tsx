@@ -890,8 +890,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               {isEs
-                ? 'Nuestros 12 estudiantes de Operaciones hacen que el libro, reloj, estadísticas, video y banca funcionen como un equipo de campeonato.'
-                : 'Our 12 Ops Crew leaders power the official scorebook, clock, live stats, game film, equipment, and championship bench energy.'}
+                ? 'Nuestros 4 Managers del Equipo / Operaciones hacen que el libro, reloj, estadísticas, video y banca funcionen como un equipo de campeonato.'
+                : 'Our 4 Team Managers / Ops Crew leaders power the official scorebook, clock, live stats, game film, equipment, and championship bench energy.'}
             </p>
           </div>
           {onJumpToPlayerTools && (
@@ -912,7 +912,9 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
         {/* Named Boys Ops Roster Chips */}
         <div className="rounded-xl bg-teal-50/80 border border-teal-300 p-3.5 space-y-1.5">
           <p className="text-[11px] font-black uppercase tracking-wider text-teal-900">
-            {isEs ? 'Miembros Oficiales del Equipo de Operaciones (12)' : 'Official Blue Devils Ops Crew (12)'}
+            {isEs
+              ? `Managers Oficiales / Equipo de Operaciones (${opsNames.length})`
+              : `Official Team Managers / Ops Crew (${opsNames.length})`}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {opsNames.map((name) => (

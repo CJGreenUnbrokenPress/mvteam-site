@@ -172,8 +172,8 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
               <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-300">
                 <Images className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {isEs
-                  ? 'Pósteres Oficiales 2026–27 · 29 Estudiantes'
-                  : 'Official 2026–27 Boys Roster Posters · 29 Students'}
+                  ? 'Pósteres Oficiales 2026–27 · 21 Estudiantes'
+                  : 'Official 2026–27 Boys Roster Posters · 21 Students'}
               </div>
               {!compactHeader && (
                 <h2 className="font-athletic text-xl sm:text-2xl font-black text-white mt-0.5">
@@ -195,7 +195,7 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
                 onClick={onOpenPlayerCards}
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs sm:text-sm shrink-0 transition-colors"
               >
-                {isEs ? 'Ver las 29 Tarjetas Interactivas' : 'Open 29 Interactive Cards'}
+                {isEs ? 'Ver las 21 Tarjetas Interactivas' : 'Open 21 Interactive Cards'}
               </button>
             )}
           </div>

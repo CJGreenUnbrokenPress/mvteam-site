@@ -55,18 +55,18 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
     {
       id: 'slips',
       icon: FileText,
-      labelEn: 'Weekly Eligibility Slips',
-      labelEs: 'Boletas Semanales',
-      descEn: '2-per-page half-sheet batch printer',
-      descEs: 'Impresora 2 por hoja (Salón C105)',
+      labelEn: 'Weekly Eligibility Slips (21)',
+      labelEs: 'Boletas Semanales (21)',
+      descEn: '2-per-page half-sheet batch printer (11 sheets)',
+      descEs: 'Impresora 2 por hoja · 11 hojas (Salón C105)',
     },
     {
       id: 'compliance',
       icon: CheckCircle2,
-      labelEn: 'Parent Compliance (29)',
-      labelEs: 'Firmas de Padres (29)',
+      labelEn: 'Parent Compliance (21)',
+      labelEs: 'Firmas de Padres (21)',
       descEn: 'Live 17-slide sign-off tracker',
-      descEs: 'Control en vivo de firmas',
+      descEs: 'Control en vivo de firmas (21 alumnos)',
     },
     {
       id: 'cohesion',
@@ -80,10 +80,10 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
     {
       id: 'admin',
       icon: Settings,
-      labelEn: 'Site & Photo Admin',
-      labelEs: 'Admin Sitio y Fotos',
-      descEn: 'Alerts, scores, photo studio & clipboard',
-      descEs: 'Alertas, marcadores y álbum',
+      labelEn: 'Site, Banner & Photo Admin',
+      labelEs: 'Admin Sitio, Alertas y Fotos',
+      descEn: 'Banners, scores, photo studio & clipboard',
+      descEs: 'Alertas, marcadores y álbum de fotos',
     },
   ];
 
@@ -98,12 +98,12 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
           <div>
             <p className="text-[11px] font-black uppercase tracking-wider text-[#1e3a8a]">
               {isEs
-                ? 'Centro Unificado de Entrenadores · Co-Entrenadores Green y Nair (Salón C105)'
-                : 'Unified Coaches Workspace · Co-Coaches Green & Nair (Room C105)'}
+                ? 'Centro de Entrenadores · Co-Entrenadores Green y Nair (Salón C105)'
+                : 'Coach Hub · Co-Coaches Green & Nair (Room C105)'}
             </p>
           </div>
           <span className="text-[11px] font-bold text-slate-500">
-            {isEs ? '4 Herramientas · 0 Duplicados' : '4 Integrated Coach Modules'}
+            {isEs ? '21 Alumnos Activos · 4 Herramientas' : '21 Active Students · 4 Coach Modules'}
           </span>
         </div>
 

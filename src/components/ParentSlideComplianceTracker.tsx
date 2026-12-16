@@ -84,7 +84,7 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
   }, [loadLiveSheet]);
 
   const stats = useMemo(() => {
-    const total = checklist.length || 29;
+    const total = checklist.length || 21;
     const signedTotal = checklist.filter((r) => r.isSigned).length;
 
     const rosterRows = checklist.filter((r) => r.tierKey === 'roster');
@@ -100,7 +100,7 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
       reserveSigned: reserveRows.filter((r) => r.isSigned).length,
       reserveTotal: reserveRows.length || 5,
       opsSigned: opsRows.filter((r) => r.isSigned).length,
-      opsTotal: opsRows.length || 12,
+      opsTotal: opsRows.length || 4,
       onCourtTotal: rosterRows.length + reserveRows.length || 17,
     };
   }, [checklist]);
@@ -222,8 +222,8 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
           <div className="min-w-0">
             <h3 className="font-athletic text-lg sm:text-xl font-black text-[#0B2351]">
               {isEs
-                ? 'Control en Vivo de Firma de Padres (29 Alumnos)'
-                : 'Parent Slide Sign-Off Live Tracker (29 Students)'}
+                ? 'Control en Vivo de Firma de Padres (21 Alumnos)'
+                : 'Parent Slide Sign-Off Live Tracker (21 Students)'}
             </h3>
             <p className="text-xs sm:text-sm font-semibold text-slate-600 mt-0.5 tabular-nums">
               <span className="font-black text-emerald-700">
@@ -311,7 +311,7 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
             </div>
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
               <div className="text-xs font-bold text-slate-500">
-                {isEs ? 'Equipo de Ops' : 'Ops Crew'}
+                {isEs ? 'Managers / Ops' : 'Team Managers / Ops'}
               </div>
               <div className="font-athletic text-2xl font-black text-slate-800 mt-0.5 tabular-nums">
                 {stats.opsSigned} / {stats.opsTotal}

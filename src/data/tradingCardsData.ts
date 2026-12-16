@@ -210,10 +210,10 @@ export function getTierMeta(tier: DivisionTierKey): TierVisualMeta {
     case 'ops':
       return {
         key: 'ops',
-        labelEn: 'Ops',
-        labelEs: 'Operaciones',
-        pluralEn: 'Ops',
-        pluralEs: 'Operaciones',
+        labelEn: 'Team Manager / Ops',
+        labelEs: 'Manager / Ops',
+        pluralEn: 'Team Managers / Ops',
+        pluralEs: 'Managers / Ops',
         badgeClass: 'bg-teal-950 text-teal-200 border border-teal-400/70',
         activeBtnClass: 'bg-teal-700 text-white border-teal-800 shadow-xs',
       };
@@ -307,11 +307,11 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
   },
   {
     id: 'ops',
-    titleEn: 'Blue Devils Ops Crew (12)',
-    titleEs: 'Equipo de Operaciones Blue Devils (12)',
+    titleEn: 'Team Managers / Ops Crew (4)',
+    titleEs: 'Managers / Operaciones (4)',
     subtitleEn: 'Game-Day & Program Leadership · Stats, Scorebook, Clock, Video & Equipment',
     subtitleEs: 'Liderazgo de Partido y Programa · Estadísticas, Mesa, Reloj, Video y Equipo',
-    count: 12,
+    count: 4,
     badgeClass: 'bg-teal-400 text-slate-950',
     borderClass: 'border-teal-400',
     fullAssetPath: './posters/mv_boys_ops_crew_2026_27.webp',
@@ -330,9 +330,9 @@ interface OfficialBoysSeed {
 }
 
 /**
- * Official 29-Student Deduplicated Boys Roster
- * Duplicates #28 and #31 removed; every student keeps their exact verified Card Number photo (01–30).
- * Ordered cleanly by Tier (Roster Players 12 -> Active Reserves 5 -> Ops 12) and Unit/Position.
+ * Official 21-Student Streamlined Boys Roster
+ * 12 Official Team Roster + 5 Active Reserves + 4 Team Managers / Ops Crew.
+ * Every student retains their verified Card Number photo (01–30).
  */
 const OFFICIAL_BOYS_ROSTER_SEED: OfficialBoysSeed[] = [
   // ROSTER PLAYERS (12)
@@ -492,87 +492,15 @@ const OFFICIAL_BOYS_ROSTER_SEED: OfficialBoysSeed[] = [
     unitRoleEs: 'Refuerzo Base (#1)',
   },
 
-  // OPS (12)
-  {
-    cardNumber: 4,
-    displayName: 'Kevin Brito',
-    grade: '7th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
-  },
-  {
-    cardNumber: 5,
-    displayName: 'Ryan Marshall',
-    grade: '7th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
-  },
-  {
-    cardNumber: 8,
-    displayName: 'Brandon Granados',
-    grade: '7th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
-  },
-  {
-    cardNumber: 9,
-    displayName: 'Asher Finch Luna',
-    grade: '6th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
-  },
-  {
-    cardNumber: 13,
-    displayName: 'Victor Castillo',
-    grade: '7th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
-  },
-  {
-    cardNumber: 14,
-    displayName: 'Sebastian Ulloa',
-    grade: '6th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
-  },
-  {
-    cardNumber: 16,
-    displayName: 'Richard Yazzi',
-    grade: '6th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
-  },
-  {
-    cardNumber: 21,
-    displayName: 'Rodrigo Ulloa',
-    grade: '8th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
-  },
+  // TEAM MANAGERS / BLUE DEVILS OPS CREW (4)
   {
     cardNumber: 22,
     displayName: 'Carlos Ramirez',
     grade: '8th',
     tier: 'ops',
     role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
+    unitRoleEn: 'Team Manager / Ops Crew',
+    unitRoleEs: 'Manager del Equipo / Operaciones',
   },
   {
     cardNumber: 23,
@@ -580,26 +508,26 @@ const OFFICIAL_BOYS_ROSTER_SEED: OfficialBoysSeed[] = [
     grade: '7th',
     tier: 'ops',
     role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
+    unitRoleEn: 'Team Manager / Ops Crew',
+    unitRoleEs: 'Manager del Equipo / Operaciones',
   },
   {
-    cardNumber: 24,
-    displayName: 'Jacob Chatlin',
-    grade: '7th/6th',
+    cardNumber: 16,
+    displayName: 'Richard Yazzi',
+    grade: '6th',
     tier: 'ops',
     role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
+    unitRoleEn: 'Team Manager / Ops Crew',
+    unitRoleEs: 'Manager del Equipo / Operaciones',
   },
   {
-    cardNumber: 26,
-    displayName: 'Brandon Santiago Gonzalez',
-    grade: '7th/6th',
+    cardNumber: 13,
+    displayName: 'Victor Castillo',
+    grade: '7th',
     tier: 'ops',
     role: 'OPS',
-    unitRoleEn: 'Game-Day & Program Leadership',
-    unitRoleEs: 'Liderazgo de Partido y Programa',
+    unitRoleEn: 'Team Manager / Ops Crew',
+    unitRoleEs: 'Manager del Equipo / Operaciones',
   },
 ];
 

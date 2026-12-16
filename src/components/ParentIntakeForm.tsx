@@ -567,7 +567,7 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
             {isEs ? '1. Datos del Estudiante y Equipo' : '1. Student & Team Details'}
           </legend>
 
-          {/* Alphabetical 29-Student Selector + Squad Tier */}
+          {/* Alphabetical 21-Student Selector + Squad Tier */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Student Selector / Name (A–Z) */}
             <div>
@@ -586,8 +586,8 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
                 >
                   <option value="">
                     {isEs
-                      ? '— Selecciona de los 29 estudiantes (A–Z) —'
-                      : '— Select from 29 Boys Students (A–Z) —'}
+                      ? '— Selecciona de los 21 estudiantes (A–Z) —'
+                      : '— Select from 21 Boys Students (A–Z) —'}
                   </option>
                   {alphabeticalBoysSlots.map((s) => (
                     <option key={s.cardCode} value={s.cardCode}>

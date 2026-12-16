@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Bus,
   Calendar,
   CalendarPlus,
@@ -15,6 +16,8 @@ import {
   MessageSquare,
   Shield,
   Trophy,
+  Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -479,6 +482,99 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
             <span>{pt.homeCtaButton}</span>
           </button>
         </div>
+      </section>
+
+      {/* 0A3. ONE-STOP AUDIENCE QUICK LAUNCH CARDS (PLAYER HUB · PARENT HUB · COACH HUB) */}
+      <section
+        aria-label={lang === 'es' ? 'Acceso Directo por Perfil' : 'One-Stop Quick Launch Hubs'}
+        className="grid grid-cols-1 md:grid-cols-3 gap-3"
+      >
+        <button
+          type="button"
+          onClick={() => onJumpToTab('tools')}
+          className="group text-left rounded-2xl bg-white hover:bg-blue-50/70 border-2 border-slate-200 hover:border-[#1e3a8a] p-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#172554] text-amber-300 flex items-center justify-center shrink-0">
+              <Trophy className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-black uppercase tracking-wider text-[#1e3a8a]">
+                {lang === 'es' ? 'Para Jugadores' : 'For Players'}
+              </p>
+              <h2 className="font-athletic text-lg font-black text-[#172554] leading-tight mt-0.5">
+                {lang === 'es' ? 'Zona de Jugadores' : 'Player Hub'}
+              </h2>
+              <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
+                {lang === 'es'
+                  ? 'Encuesta Anónima de Cohesión (17 jugadores), Guía de Posiciones y Nutrición.'
+                  : 'Anonymous Team Cohesion Survey (17 players), Position Guide & Pre-Game Fuel.'}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-black text-[#1e3a8a] group-hover:translate-x-0.5 transition-transform">
+            {lang === 'es' ? 'Abrir Zona de Jugadores' : 'Open Player Hub'}
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onJumpToTab('parents')}
+          className="group text-left rounded-2xl bg-amber-50/70 hover:bg-amber-50 border-2 border-[#F59E0B] p-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F59E0B] text-slate-950 flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-black uppercase tracking-wider text-amber-900">
+                {lang === 'es' ? 'Para Padres y Familias' : 'For Parents & Families'}
+              </p>
+              <h2 className="font-athletic text-lg font-black text-[#172554] leading-tight mt-0.5">
+                {lang === 'es' ? 'Padres y Elegibilidad' : 'Parent Hub (Eligibility)'}
+              </h2>
+              <p className="text-xs font-medium text-slate-700 mt-1 leading-relaxed">
+                {lang === 'es'
+                  ? 'Lista de Elegibilidad, Aktivate, Firma de 17 Diapositivas, Cuota de $25 y Salida.'
+                  : 'Eligibility At-A-Glance, Aktivate, 17-Slide Sign-Off, $25 Tax Credit Fee & Intake.'}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-black text-[#172554] group-hover:translate-x-0.5 transition-transform">
+            {lang === 'es' ? 'Ir a Elegibilidad Familiar' : 'Open Parent Eligibility Hub'}
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onJumpToTab('coach')}
+          className="group text-left rounded-2xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-[#172554] p-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-300 flex items-center justify-center shrink-0">
+              <Wrench className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+                {lang === 'es' ? 'Para Co-Entrenadores' : 'For Co-Coaches'}
+              </p>
+              <h2 className="font-athletic text-lg font-black text-[#172554] leading-tight mt-0.5">
+                {lang === 'es' ? 'Entrenadores' : 'Coach Hub'}
+              </h2>
+              <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
+                {lang === 'es'
+                  ? '21 Boletas Semanales, Control de Firmas, Bóveda Cohesión (PIN) y Admin del Sitio.'
+                  : '21 Weekly Eligibility Slips, Parent Compliance, Cohesion Vault (PIN) & Site Admin.'}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-black text-[#172554] group-hover:translate-x-0.5 transition-transform">
+            {lang === 'es' ? 'Abrir Centro de Entrenadores' : 'Open Coach Hub'}
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+        </button>
       </section>
 
       {/* 0B. LIVE TEAM ANNOUNCEMENT BANNER (COACH PIN PUBLISHER) */}

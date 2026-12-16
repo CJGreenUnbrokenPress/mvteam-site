@@ -22,11 +22,25 @@ export const TRADING_CARDS_ROSTER_KEY_GIRLS = 'tradingCardsGirlsRoster_v2';
 export const TRADING_CARDS_IMG_CHUNK_PREFIX_BOYS = 'tradingCardsImgs_v2_part';
 export const TRADING_CARDS_IMG_CHUNK_PREFIX_GIRLS = 'tradingCardsGirlsImgs_part';
 
-const LOCAL_ROSTER_KEY_BOYS = 'mv_trading_cards_roster_v6';
+const LOCAL_ROSTER_KEY_BOYS = 'mv_trading_cards_roster_v7';
 const LOCAL_ROSTER_KEY_GIRLS = 'mv_trading_cards_girls_roster_v2';
 const LOCAL_IMGS_KEY_BOYS = 'mv_trading_cards_imgs_v2';
 const LOCAL_IMGS_KEY_GIRLS = 'mv_trading_cards_girls_imgs_v1';
 const MAX_SHEET_CELL_CHARS = 44000;
+
+// Permanently purged duplicate cards (#28, #31) and 8 streamlined former Ops Crew card codes
+const PURGED_BOYS_CARD_CODES = new Set([
+  '04',
+  '05',
+  '08',
+  '09',
+  '14',
+  '21',
+  '24',
+  '26',
+  '28',
+  '31',
+]);
 
 export interface CompressedCardImage {
   dataUrl: string;
@@ -105,8 +119,8 @@ export function normalizeTradingCardsState(
           ? (team === 'girls' ? 'G' : '') + String(obj.cardNumber).padStart(2, '0')
           : '';
     if (!code) continue;
-    // Skip deleted duplicate Boys cards #28 and #31
-    if (team === 'boys' && (code === '28' || code === '31')) continue;
+    // Skip deleted duplicate Boys cards (#28, #31) and 8 purged former Ops Crew cards
+    if (team === 'boys' && PURGED_BOYS_CARD_CODES.has(code)) continue;
     savedByCode.set(code, obj);
     if (!defaultByCode.has(code)) {
       extraSavedCodes.push(code);
