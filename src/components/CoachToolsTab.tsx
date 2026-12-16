@@ -1258,7 +1258,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
       </section>
 
       {/* PARENT PRESENTATION COMPLIANCE TRACKER (29 STUDENTS) */}
-      <ParentSlideComplianceTracker lang={lang} students={allStudentsSorted} />
+      <ParentSlideComplianceTracker lang={lang} />
 
       {/* ON-SCREEN PRINT PREVIEW OF PAIRED 2-PER-PAGE SHEETS */}
       <section className="coach-batch-print-root space-y-5">

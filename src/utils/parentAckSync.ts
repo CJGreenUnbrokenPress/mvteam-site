@@ -1,68 +1,80 @@
 import { ParentLang } from '../data/programData';
+import {
+  SIGNOFF_ROSTER_29,
+  SignOffDivision,
+} from '../data/parentPresentationData';
 import { safeGetStorage, safeSetStorage } from './helpers';
 
 // ============================================================================
-// CENTRAL CONFIG FOR PARENT ORIENTATION SIGN-OFF SYNC
-// Checks localStorage ('mv_ack_webhook_url') first so Coach Green can paste
-// or update a Google Sheets Web App URL right inside Coach Tools without code.
+// DEDICATED PARENT PRESENTATION SIGN-OFF GOOGLE APPS SCRIPT WEB APP URL
+// Completely separate from the existing photo gallery / SiteState spreadsheet.
 // ============================================================================
-export const PARENT_ACK_WEBHOOK_STORAGE_KEY = 'mv_ack_webhook_url';
-export const PARENT_ACK_RECORDS_STORAGE_KEY = 'mv_parent_slide_acks_v1';
-export const PARENT_ACK_MANUAL_STORAGE_KEY = 'mv_parent_ack_manual_v1';
-export const PARENT_ACK_LATEST_STORAGE_KEY = 'mv_parent_ack_latest_v1';
+export const DEFAULT_PARENT_SIGNOFF_WEBHOOK_URL =
+  'https://script.google.com/macros/s/AKfycbwT7641Qz3Jm03Sm7QbzG_C7i3iOXSoLGTBPnEXkdHOquIWHWjwIX8LkJsVdBlbM3A6LQ/exec';
 
-export const FORMSUBMIT_COACH_GREEN_URL =
-  'https://formsubmit.co/ajax/cjgreen@creightonschools.org';
-
-const ENV_WEBHOOK_URL =
-  typeof import.meta !== 'undefined' &&
-  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-    ?.VITE_PARENT_ACK_WEBHOOK_URL
-    ? String(
-        (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-          ?.VITE_PARENT_ACK_WEBHOOK_URL || ''
-      ).trim()
-    : '';
-
-export const PARENT_ACK_WEBHOOK_URL: string = ENV_WEBHOOK_URL;
+export const PARENT_SIGNOFF_WEBHOOK_STORAGE_KEY = 'mv_parent_signoff_webhook_url';
+export const PARENT_ACK_RECORDS_STORAGE_KEY = 'mv_parent_slide_acks_v2';
+export const PARENT_ACK_LATEST_STORAGE_KEY = 'mv_parent_ack_latest_v2';
 
 export function isValidHttpsWebhookUrl(url: string): boolean {
   const trimmed = url.trim();
   return trimmed.startsWith('https://') && trimmed.length > 14;
 }
 
-export function getParentAckWebhookUrl(): string {
-  const stored = safeGetStorage(PARENT_ACK_WEBHOOK_STORAGE_KEY, '').trim();
+/**
+ * Returns the active Parent Presentation Sign-Off Apps Script URL.
+ * Checks optional localStorage override ('mv_parent_signoff_webhook_url') and
+ * falls back automatically to DEFAULT_PARENT_SIGNOFF_WEBHOOK_URL with zero setup.
+ */
+export function getParentSignOffWebhookUrl(): string {
+  const stored = safeGetStorage(PARENT_SIGNOFF_WEBHOOK_STORAGE_KEY, '').trim();
   if (isValidHttpsWebhookUrl(stored)) return stored;
-  if (isValidHttpsWebhookUrl(PARENT_ACK_WEBHOOK_URL)) return PARENT_ACK_WEBHOOK_URL;
-  return '';
+  return DEFAULT_PARENT_SIGNOFF_WEBHOOK_URL;
 }
 
-export function setParentAckWebhookUrl(rawUrl: string): {
+export function setParentSignOffWebhookUrl(rawUrl: string): {
   ok: boolean;
   url: string;
-  cleared: boolean;
+  usedDefault: boolean;
 } {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
-    safeSetStorage(PARENT_ACK_WEBHOOK_STORAGE_KEY, '');
-    return { ok: true, url: '', cleared: true };
+    safeSetStorage(PARENT_SIGNOFF_WEBHOOK_STORAGE_KEY, '');
+    return { ok: true, url: DEFAULT_PARENT_SIGNOFF_WEBHOOK_URL, usedDefault: true };
   }
   if (!isValidHttpsWebhookUrl(trimmed)) {
-    return { ok: false, url: getParentAckWebhookUrl(), cleared: false };
+    return { ok: false, url: getParentSignOffWebhookUrl(), usedDefault: false };
   }
-  safeSetStorage(PARENT_ACK_WEBHOOK_STORAGE_KEY, trimmed);
-  return { ok: true, url: trimmed, cleared: false };
+  safeSetStorage(PARENT_SIGNOFF_WEBHOOK_STORAGE_KEY, trimmed);
+  return { ok: true, url: trimmed, usedDefault: trimmed === DEFAULT_PARENT_SIGNOFF_WEBHOOK_URL };
+}
+
+export function resetParentSignOffWebhookUrl(): string {
+  safeSetStorage(PARENT_SIGNOFF_WEBHOOK_STORAGE_KEY, '');
+  return DEFAULT_PARENT_SIGNOFF_WEBHOOK_URL;
+}
+
+export interface ParentSignOffPayload {
+  Verification_Code: string;
+  Student_Athlete: string;
+  Program_Tier: string;
+  Parent_Guardian: string;
+  Parent_Phone: string;
+  Parent_Email: string;
+  Aktivate_Physical_Status: string;
+  Slides_Viewed: string;
+  All_5_Policies_Accepted: string;
+  Digital_Signature: string;
+  Signed_Timestamp_MST: string;
+  Language_Used: string;
 }
 
 export interface ParentAckRecord {
   verificationCode: string;
   studentName: string;
-  studentCardCode?: string;
   grade: string;
   programTier: string;
-  parentName: string;
-  relationship: string;
+  parentGuardian: string;
   parentEmail: string;
   parentPhone: string;
   aktivateStatus: string;
@@ -71,43 +83,53 @@ export interface ParentAckRecord {
   digitalSignature: string;
   signedTimestampMst: string;
   languageUsed: 'EN' | 'ES';
-  source?: 'online' | 'sheet' | 'manual';
+  status?: 'SIGNED' | 'PENDING';
 }
 
-export interface ManualParentAckEntry {
-  cardCode: string;
+export interface LiveChecklistStudentRow {
   studentName: string;
-  checked: boolean;
-  updatedAtMst: string;
-  note?: string;
+  grade: string;
+  programDivision: SignOffDivision | string;
+  tierKey: 'roster' | 'reserve' | 'ops';
+  isSigned: boolean;
+  rawStatus: string;
+  lastSignedTimestamp: string;
+  parentGuardian: string;
+  parentPhone: string;
+  aktivateStatus: string;
+  verificationCode: string;
 }
 
 export function formatPhoenixMstTimestamp(date = new Date()): string {
   try {
-    return `${date.toLocaleString('en-US', {
+    return date.toLocaleString('en-US', {
       timeZone: 'America/Phoenix',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true,
-    })} MST`;
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
   } catch {
-    return `${date.toLocaleString('en-US')} MST`;
+    return date.toLocaleString('en-US');
   }
 }
 
-export function generateVerificationCode(studentName: string): string {
-  const firstToken = (studentName || 'PLAYER')
-    .trim()
-    .split(/\s+/)[0]
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 10) || 'PLAYER';
+export function generateVerificationCode(studentName: string, prefix = 'MV27'): string {
+  const firstToken =
+    (studentName || 'PLAYER')
+      .trim()
+      .split(/\s+/)[0]
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 10) || 'PLAYER';
   const rand = Math.floor(1000 + Math.random() * 9000);
-  return `MV27-${firstToken}-${rand}`;
+  return `${prefix}-${firstToken}-${rand}`;
+}
+
+export function normalizeStudentKey(name: string): string {
+  const clean = name.trim().toLowerCase().replace(/\s+/g, ' ');
+  // Ensure cross-spelling resilience between Kaden/Kaiden and Troy Krumm/Troy Crum
+  if (clean === 'kaiden williams') return 'kaden williams';
+  if (clean === 'troy crum') return 'troy krumm';
+  return clean;
 }
 
 export function loadLocalParentAckRecords(): ParentAckRecord[] {
@@ -126,10 +148,11 @@ export function loadLocalParentAckRecords(): ParentAckRecord[] {
 
 export function saveLocalParentAckRecord(record: ParentAckRecord): ParentAckRecord[] {
   const existing = loadLocalParentAckRecords();
+  const normTarget = normalizeStudentKey(record.studentName);
   const filtered = existing.filter(
     (r) =>
       r.verificationCode !== record.verificationCode &&
-      r.studentName.trim().toLowerCase() !== record.studentName.trim().toLowerCase()
+      normalizeStudentKey(r.studentName) !== normTarget
   );
   const next = [record, ...filtered];
   safeSetStorage(PARENT_ACK_RECORDS_STORAGE_KEY, JSON.stringify(next));
@@ -148,63 +171,28 @@ export function loadLatestLocalParentAck(): ParentAckRecord | null {
   }
 }
 
-export function loadManualCoachOverrides(): Record<string, ManualParentAckEntry> {
-  const raw = safeGetStorage(PARENT_ACK_MANUAL_STORAGE_KEY, '{}');
-  try {
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    return parsed as Record<string, ManualParentAckEntry>;
-  } catch {
-    return {};
-  }
-}
-
-export function toggleManualCoachOverride(
-  cardCode: string,
-  studentName: string,
-  checked: boolean,
-  note = 'In-person meeting / paper slip verified by Coach'
-): Record<string, ManualParentAckEntry> {
-  const current = loadManualCoachOverrides();
-  const next = { ...current };
-  if (checked) {
-    next[cardCode] = {
-      cardCode,
-      studentName,
-      checked: true,
-      updatedAtMst: formatPhoenixMstTimestamp(),
-      note,
-    };
-  } else {
-    delete next[cardCode];
-  }
-  safeSetStorage(PARENT_ACK_MANUAL_STORAGE_KEY, JSON.stringify(next));
-  return next;
-}
-
-export interface SubmitParentAckResult {
-  formSubmitOk: boolean;
-  webhookAttempted: boolean;
-  webhookOk: boolean;
+export interface SubmitParentSignOffResult {
+  syncedToSheet: boolean;
+  error?: string;
   record: ParentAckRecord;
 }
 
-export async function submitParentOrientationAck(
+/**
+ * CORS-safe POST directly to the deployed Google Apps Script Web App.
+ * Uses Content-Type: text/plain;charset=utf-8 to avoid browser OPTIONS preflight blocks.
+ * Does NOT double-send via FormSubmit because the Apps Script calls MailApp.sendEmail directly.
+ */
+export async function submitParentSignOffToAppsScript(
   record: ParentAckRecord
-): Promise<SubmitParentAckResult> {
-  // Always persist locally first so parent never loses their verification receipt
+): Promise<SubmitParentSignOffResult> {
+  // Always persist locally first so parent immediately keeps their certificate & verification ID
   saveLocalParentAckRecord(record);
 
-  const gradePart = record.grade ? ` (${record.grade})` : '';
-  const formSubmitPayload = {
-    _subject: `✅ [MV Winter Sports] Parent Slide Sign-Off: ${record.studentName}${gradePart}`,
-    _cc: 'dnair@creightonschools.org',
-    _replyto: record.parentEmail,
-    _template: 'table',
+  const payload: ParentSignOffPayload = {
     Verification_Code: record.verificationCode,
     Student_Athlete: record.studentName,
     Program_Tier: record.programTier,
-    Parent_Guardian: `${record.parentName} (${record.relationship})`,
+    Parent_Guardian: record.parentGuardian,
     Parent_Phone: record.parentPhone,
     Parent_Email: record.parentEmail,
     Aktivate_Physical_Status: record.aktivateStatus,
@@ -215,155 +203,249 @@ export async function submitParentOrientationAck(
     Language_Used: record.languageUsed,
   };
 
-  const formSubmitPromise = fetch(FORMSUBMIT_COACH_GREEN_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify(formSubmitPayload),
-  })
-    .then((res) => res.ok)
-    .catch(() => false);
-
-  const webhookUrl = getParentAckWebhookUrl();
-  let webhookPromise: Promise<boolean> = Promise.resolve(false);
-  if (webhookUrl) {
-    const webhookBody = JSON.stringify({
-      action: 'submitParentOrientationAck',
-      ...formSubmitPayload,
-      studentCardCode: record.studentCardCode || '',
-      grade: record.grade,
-      parentName: record.parentName,
-      relationship: record.relationship,
-    });
-
-    webhookPromise = fetch(webhookUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
-      },
-      body: webhookBody,
-    })
-      .then((res) => res.ok)
-      .catch(async () => {
-        try {
-          await fetch(webhookUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: {
-              'Content-Type': 'text/plain;charset=utf-8',
-            },
-            body: webhookBody,
-          });
-          return true;
-        } catch {
-          return false;
-        }
-      });
-  }
-
-  const [formSubmitOk, webhookOk] = await Promise.all([formSubmitPromise, webhookPromise]);
-
-  return {
-    formSubmitOk,
-    webhookAttempted: Boolean(webhookUrl),
-    webhookOk,
-    record,
-  };
-}
-
-function normalizeRemoteRow(raw: unknown): ParentAckRecord | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Record<string, unknown>;
-  const studentName = String(
-    r.Student_Athlete ?? r.studentName ?? r.student_name ?? r.student ?? ''
-  ).trim();
-  if (!studentName) return null;
-
-  const rawParent = String(
-    r.Parent_Guardian ?? r.parentName ?? r.parent_guardian ?? r.parent ?? ''
-  ).trim();
-
-  return {
-    verificationCode: String(
-      r.Verification_Code ?? r.verificationCode ?? r.verification_code ?? 'SHEET-VERIFIED'
-    ).trim(),
-    studentName,
-    studentCardCode: String(r.studentCardCode ?? r.cardCode ?? '').trim() || undefined,
-    grade: String(r.grade ?? r.Grade ?? '').trim(),
-    programTier: String(r.Program_Tier ?? r.programTier ?? '').trim(),
-    parentName: rawParent || 'Parent on file',
-    relationship: String(r.relationship ?? r.Relationship ?? '').trim(),
-    parentEmail: String(r.Parent_Email ?? r.parentEmail ?? r.email ?? '').trim(),
-    parentPhone: String(r.Parent_Phone ?? r.parentPhone ?? r.phone ?? '').trim(),
-    aktivateStatus: String(
-      r.Aktivate_Physical_Status ?? r.aktivateStatus ?? r.aktivate_status ?? ''
-    ).trim(),
-    slidesViewed: String(r.Slides_Viewed ?? r.slidesViewed ?? '17 of 17 Verified').trim(),
-    allPoliciesAccepted: String(
-      r.All_5_Policies_Accepted ?? r.allPoliciesAccepted ?? 'YES — Digitally Signed'
-    ).trim(),
-    digitalSignature: String(
-      r.Digital_Signature ?? r.digitalSignature ?? rawParent
-    ).trim(),
-    signedTimestampMst: String(
-      r.Signed_Timestamp_MST ?? r.signedTimestampMst ?? r.timestamp ?? ''
-    ).trim(),
-    languageUsed: String(r.Language_Used ?? r.languageUsed ?? 'EN').toUpperCase() === 'ES' ? 'ES' : 'EN',
-    source: 'sheet',
-  };
-}
-
-export async function fetchParentAcksFromWebhook(): Promise<{
-  ok: boolean;
-  configured: boolean;
-  records: ParentAckRecord[];
-  error?: string;
-}> {
-  const url = getParentAckWebhookUrl();
-  if (!url) {
-    return { ok: false, configured: false, records: [] };
-  }
+  const webhookUrl = getParentSignOffWebhookUrl();
 
   try {
-    const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(`${url}${sep}action=listParentOrientationAcks&t=${Date.now()}`, {
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+    });
+
+    if (!res.ok) {
+      return {
+        syncedToSheet: false,
+        error: `HTTP ${res.status}`,
+        record,
+      };
+    }
+
+    // Attempt to inspect JSON response if readable; treat HTTP 200 as success
+    try {
+      const text = await res.text();
+      if (text.trim().startsWith('{')) {
+        const parsed = JSON.parse(text) as { ok?: boolean; error?: string };
+        if (parsed.ok === false) {
+          return {
+            syncedToSheet: false,
+            error: parsed.error || 'Apps Script returned ok: false',
+            record,
+          };
+        }
+      }
+    } catch {
+      // Opaque / non-JSON success body still counts as delivered on 2xx
+    }
+
+    return { syncedToSheet: true, record };
+  } catch (err) {
+    return {
+      syncedToSheet: false,
+      error: err instanceof Error ? err.message : 'Network error',
+      record,
+    };
+  }
+}
+
+/**
+ * 1-click Coach Manual Override / In-Person Meeting verification POST
+ * Saves permanently to the deployed Google Sheet via the same Apps Script endpoint.
+ */
+export async function submitCoachInPersonOverride(params: {
+  studentName: string;
+  grade: string;
+  programDivision: string;
+  lang: ParentLang;
+}): Promise<SubmitParentSignOffResult> {
+  const mstTimestamp = formatPhoenixMstTimestamp();
+  const verificationCode = generateVerificationCode(params.studentName, 'MV27-INP');
+
+  const record: ParentAckRecord = {
+    verificationCode,
+    studentName: params.studentName,
+    grade: params.grade,
+    programTier: params.programDivision,
+    parentGuardian: 'In-Person Meeting / Coach Verified',
+    parentPhone: 'Verified in Room C105',
+    parentEmail: 'cjgreen@creightonschools.org',
+    aktivateStatus: 'Verified In-Person by Coach',
+    slidesViewed: 'Verified by Coach Green',
+    allPoliciesAccepted: 'YES — Verified In-Person / Manual Override',
+    digitalSignature: 'Verified by Coach Cameron Green',
+    signedTimestampMst: mstTimestamp,
+    languageUsed: params.lang === 'es' ? 'ES' : 'EN',
+    status: 'SIGNED',
+  };
+
+  return submitParentSignOffToAppsScript(record);
+}
+
+function inferTierKey(division: string): 'roster' | 'reserve' | 'ops' {
+  const lower = division.toLowerCase();
+  if (lower.includes('roster')) return 'roster';
+  if (lower.includes('reserve')) return 'reserve';
+  return 'ops';
+}
+
+function isSignedStatusString(raw: string): boolean {
+  const upper = raw.trim().toUpperCase();
+  return upper.includes('SIGNED') || upper.includes('VERIFIED') || upper.includes('✅');
+}
+
+export interface FetchLiveChecklistResult {
+  ok: boolean;
+  fromCloud: boolean;
+  checklist: LiveChecklistStudentRow[];
+  error?: string;
+}
+
+/**
+ * Executes GET against the deployed Parent Sign-Off Apps Script (`doGet()`),
+ * parsing `{ ok: true, rows: [...], checklist: [...] }` and merging with any
+ * freshly saved local browser submissions so Coach Tools always shows live data.
+ */
+export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistResult> {
+  const webhookUrl = getParentSignOffWebhookUrl();
+  const localRecords = loadLocalParentAckRecords();
+  const localByNormName = new Map<string, ParentAckRecord>();
+  for (const rec of localRecords) {
+    localByNormName.set(normalizeStudentKey(rec.studentName), rec);
+  }
+
+  // Fallback baseline from authoritative 29 students merged with local submissions
+  const buildLocalFallback = (): LiveChecklistStudentRow[] =>
+    SIGNOFF_ROSTER_29.map((s) => {
+      const local = localByNormName.get(normalizeStudentKey(s.name));
+      return {
+        studentName: s.name,
+        grade: s.grade,
+        programDivision: s.division,
+        tierKey: s.tierKey,
+        isSigned: Boolean(local),
+        rawStatus: local ? '✅ SIGNED' : '⏳ PENDING',
+        lastSignedTimestamp: local?.signedTimestampMst || '',
+        parentGuardian: local?.parentGuardian || '',
+        parentPhone: local?.parentPhone || '',
+        aktivateStatus: local?.aktivateStatus || '',
+        verificationCode: local?.verificationCode || '',
+      };
+    });
+
+  try {
+    const res = await fetch(webhookUrl, {
       method: 'GET',
       redirect: 'follow',
       cache: 'no-store',
     });
+
     if (!res.ok) {
       return {
         ok: false,
-        configured: true,
-        records: [],
+        fromCloud: false,
+        checklist: buildLocalFallback(),
         error: `HTTP ${res.status}`,
       };
     }
-    const json = (await res.json()) as unknown;
-    let rawArray: unknown[] = [];
-    if (Array.isArray(json)) {
-      rawArray = json;
-    } else if (json && typeof json === 'object') {
-      const obj = json as Record<string, unknown>;
-      if (Array.isArray(obj.rows)) rawArray = obj.rows;
-      else if (Array.isArray(obj.records)) rawArray = obj.records;
-      else if (Array.isArray(obj.data)) rawArray = obj.data;
-      else if (Array.isArray(obj.submissions)) rawArray = obj.submissions;
+
+    const data = (await res.json()) as {
+      ok?: boolean;
+      rows?: unknown[];
+      checklist?: unknown[][];
+      error?: string;
+    };
+
+    if (data.ok === false) {
+      return {
+        ok: false,
+        fromCloud: false,
+        checklist: buildLocalFallback(),
+        error: data.error || 'Apps Script returned ok: false',
+      };
     }
 
-    const normalized = rawArray
-      .map(normalizeRemoteRow)
-      .filter((item): item is ParentAckRecord => Boolean(item));
+    const rawChecklist = Array.isArray(data.checklist) ? data.checklist : [];
 
-    return { ok: true, configured: true, records: normalized };
+    // checklist[0] is the header row:
+    // ["Student Name", "Grade", "Program Division", "Slide Sign-Off Status",
+    //  "Last Signed Timestamp", "Parent / Guardian", "Parent Phone", "Aktivate Status", "Verification Code"]
+    if (rawChecklist.length > 1) {
+      const parsed: LiveChecklistStudentRow[] = [];
+      for (const rawRow of rawChecklist.slice(1)) {
+        if (!Array.isArray(rawRow)) continue;
+        const studentName = String(rawRow[0] ?? '').trim();
+        if (!studentName) continue;
+        const grade = String(rawRow[1] ?? '').trim();
+        const programDivision = String(rawRow[2] ?? '').trim();
+        const rawStatus = String(rawRow[3] ?? '').trim();
+        const lastSignedTimestamp = String(rawRow[4] ?? '').trim();
+        const parentGuardian = String(rawRow[5] ?? '').trim();
+        const parentPhone = String(rawRow[6] ?? '').trim();
+        const aktivateStatus = String(rawRow[7] ?? '').trim();
+        const verificationCode = String(rawRow[8] ?? '').trim();
+
+        const cloudSigned = isSignedStatusString(rawStatus) || Boolean(verificationCode);
+        const local = localByNormName.get(normalizeStudentKey(studentName));
+
+        parsed.push({
+          studentName,
+          grade,
+          programDivision,
+          tierKey: inferTierKey(programDivision),
+          isSigned: cloudSigned || Boolean(local),
+          rawStatus: cloudSigned ? rawStatus || '✅ SIGNED' : local ? '✅ SIGNED' : rawStatus || '⏳ PENDING',
+          lastSignedTimestamp: lastSignedTimestamp || local?.signedTimestampMst || '',
+          parentGuardian: parentGuardian || local?.parentGuardian || '',
+          parentPhone: parentPhone || local?.parentPhone || '',
+          aktivateStatus: aktivateStatus || local?.aktivateStatus || '',
+          verificationCode: verificationCode || local?.verificationCode || '',
+        });
+      }
+
+      if (parsed.length > 0) {
+        return { ok: true, fromCloud: true, checklist: parsed };
+      }
+    }
+
+    // Fallback if checklist array wasn't populated yet, inspect `rows`
+    const rawRows = Array.isArray(data.rows) ? data.rows : [];
+    const cloudByNormName = new Map<string, Record<string, unknown>>();
+    for (const item of rawRows) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const name = String(obj.Student_Athlete ?? obj.studentName ?? '').trim();
+      if (name) cloudByNormName.set(normalizeStudentKey(name), obj);
+    }
+
+    const merged = SIGNOFF_ROSTER_29.map((s) => {
+      const key = normalizeStudentKey(s.name);
+      const cloud = cloudByNormName.get(key);
+      const local = localByNormName.get(key);
+      const isSigned = Boolean(cloud || local);
+      return {
+        studentName: s.name,
+        grade: s.grade,
+        programDivision: s.division,
+        tierKey: s.tierKey,
+        isSigned,
+        rawStatus: isSigned ? '✅ SIGNED' : '⏳ PENDING',
+        lastSignedTimestamp:
+          String(cloud?.Signed_Timestamp_MST ?? '') || local?.signedTimestampMst || '',
+        parentGuardian: String(cloud?.Parent_Guardian ?? '') || local?.parentGuardian || '',
+        parentPhone: String(cloud?.Parent_Phone ?? '') || local?.parentPhone || '',
+        aktivateStatus:
+          String(cloud?.Aktivate_Physical_Status ?? '') || local?.aktivateStatus || '',
+        verificationCode:
+          String(cloud?.Verification_Code ?? '') || local?.verificationCode || '',
+      };
+    });
+
+    return { ok: true, fromCloud: true, checklist: merged };
   } catch (err) {
     return {
       ok: false,
-      configured: true,
-      records: [],
+      fromCloud: false,
+      checklist: buildLocalFallback(),
       error: err instanceof Error ? err.message : 'Network error',
     };
   }
@@ -377,7 +459,7 @@ export function buildBackupMailtoHref(record: ParentAckRecord): string {
     `Verification Code: ${record.verificationCode}`,
     `Student-Athlete: ${record.studentName}${record.grade ? ` (${record.grade})` : ''}`,
     `Program Tier: ${record.programTier}`,
-    `Parent / Guardian: ${record.parentName} (${record.relationship})`,
+    `Parent / Guardian: ${record.parentGuardian}`,
     `Parent Phone: ${record.parentPhone}`,
     `Parent Email: ${record.parentEmail}`,
     `Aktivate & Physical Status: ${record.aktivateStatus}`,
@@ -452,7 +534,7 @@ export function printOrientationReceipt(record: ParentAckRecord, lang: ParentLan
 <html lang="${isEs ? 'es' : 'en'}">
 <head>
   <meta charset="UTF-8" />
-  <title>Monte Vista Parent Orientation Receipt — ${escapeHtml(record.studentName)}</title>
+  <title>Blue Devils Parent Orientation Certificate — ${escapeHtml(record.studentName)}</title>
   <style>
     @page { size: letter portrait; margin: 0.5in; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -477,7 +559,7 @@ export function printOrientationReceipt(record: ParentAckRecord, lang: ParentLan
     <div class="hdr">
       <div>
         <div class="school">Monte Vista School · Creighton School District · mvteam.win</div>
-        <h1>${isEs ? 'Comprobante Oficial de Orientación para Padres' : 'Official Parent Orientation Completion Receipt'}</h1>
+        <h1>${isEs ? 'Certificado de Orientación para Padres Blue Devils' : 'Blue Devils Parent Orientation Completion Certificate'}</h1>
       </div>
       <div class="code">${escapeHtml(record.verificationCode)}</div>
     </div>
@@ -486,20 +568,20 @@ export function printOrientationReceipt(record: ParentAckRecord, lang: ParentLan
     </div>
     <table>
       <tr><th>${isEs ? 'Estudiante-Atleta' : 'Student-Athlete'}</th><td><strong>${escapeHtml(record.studentName)}</strong>${record.grade ? ` · ${escapeHtml(record.grade)}` : ''}</td></tr>
-      <tr><th>${isEs ? 'Nivel del Programa' : 'Program Tier'}</th><td>${escapeHtml(record.programTier)}</td></tr>
-      <tr><th>${isEs ? 'Padre / Madre / Tutor' : 'Parent / Legal Guardian'}</th><td>${escapeHtml(record.parentName)} (${escapeHtml(record.relationship)})</td></tr>
+      <tr><th>${isEs ? 'División del Programa' : 'Program Tier'}</th><td>${escapeHtml(record.programTier)}</td></tr>
+      <tr><th>${isEs ? 'Padre / Madre / Tutor' : 'Parent / Legal Guardian'}</th><td>${escapeHtml(record.parentGuardian)}</td></tr>
       <tr><th>${isEs ? 'Correo y Teléfono' : 'Email & Cell Phone'}</th><td>${escapeHtml(record.parentEmail)} · ${escapeHtml(record.parentPhone)}</td></tr>
       <tr><th>${isEs ? 'Estado Aktivate / Examen Físico' : 'Aktivate & Physical Status'}</th><td>${escapeHtml(record.aktivateStatus)}</td></tr>
-      <tr><th>${isEs ? 'Firma Digital Escrita' : 'Typed Electronic Signature'}</th><td><strong>${escapeHtml(record.digitalSignature)}</strong></td></tr>
+      <tr><th>${isEs ? 'Firma Electrónica Escrita' : 'Typed Electronic Signature'}</th><td><strong>${escapeHtml(record.digitalSignature)}</strong></td></tr>
       <tr><th>${isEs ? 'Fecha y Hora (Phoenix MST)' : 'Signed Timestamp (Phoenix MST)'}</th><td>${escapeHtml(record.signedTimestampMst)}</td></tr>
     </table>
     <div class="policies">
       <h2>${isEs ? '5 Políticas Obligatorias Confirmadas' : 'All 5 Mandatory Policies Accepted'}</h2>
       <ul>
-        <li>${isEs ? 'Presentación completa de 17 diapositivas revisada.' : 'Full 17-slide 2026–2027 Monte Vista Winter Sports Parent Presentation reviewed.'}</li>
-        <li>${isEs ? 'Examen Físico 2026–2027 en Aktivate y cuota de $25 (o apoyo con Sra. Arroyo).' : '2026–2027 Sports Physical on Aktivate & $25 Tax-Credit Fee (or Assistant Principal waiver) understood.'}</li>
-        <li>${isEs ? 'Prácticas lun/mar/jue/vie 3:00–4:00 PM, regla de 3 faltas injustificadas y aviso previo.' : 'Mon/Tue/Thu/Fri 3:00–4:00 PM practices, 3-unexcused-practice rule & advance communication accepted.'}</li>
-        <li>${isEs ? 'Boletas académicas cada jueves en práctica y salida autorizada únicamente por el entrenador.' : 'Thursday grade checks & coach-only parent dismissal sign-out accepted.'}</li>
+        <li>${isEs ? 'Las 17 diapositivas de la Presentación para Padres 2026–2027 revisadas.' : 'All 17 slides of the 2026–2027 Monte Vista Winter Sports Parent Presentation reviewed.'}</li>
+        <li>${isEs ? 'Examen Físico 2026–2027 en Aktivate y cuota de $25 (o apoyo con Sra. Arroyo).' : '2026–2027 Sports Physical on Aktivate & $25 Tax-Credit Fee (or Assistant Principal waiver) accepted.'}</li>
+        <li>${isEs ? 'Prácticas lun/mar/jue/vie 3:00–4:00 PM, regla de 3 faltas injustificadas y aviso previo.' : 'Mon/Tue/Thu/Fri 3:00–4:00 PM practices, 3-unexcused-practice rule & prior communication accepted.'}</li>
+        <li>${isEs ? 'Revisiones académicas cada jueves en práctica y salida autorizada únicamente por el entrenador.' : 'Thursday grade checks & coach-only parent dismissal safety rule accepted.'}</li>
         <li>${isEs ? 'Código de conducta estudiantil y código de espectadores “FANATIC”.' : 'Student Code of Conduct & “FANATIC” Spectator Sportsmanship Code accepted.'}</li>
       </ul>
     </div>
@@ -517,8 +599,7 @@ export function printOrientationReceipt(record: ParentAckRecord, lang: ParentLan
 export interface MissingParentPrintRow {
   studentName: string;
   grade: string;
-  tierLabel: string;
-  role: string;
+  division: string;
 }
 
 export function printMissingParentsFollowUpList(
@@ -537,7 +618,7 @@ export function printMissingParentsFollowUpList(
             <td style="text-align:center;font-weight:700;">${idx + 1}</td>
             <td><strong>${escapeHtml(r.studentName)}</strong></td>
             <td style="text-align:center;">${escapeHtml(r.grade || '—')}</td>
-            <td>${escapeHtml(r.tierLabel)} (${escapeHtml(r.role)})</td>
+            <td>${escapeHtml(r.division)}</td>
             <td>&nbsp;</td>
           </tr>
         `
@@ -568,7 +649,7 @@ export function printMissingParentsFollowUpList(
   <div class="hdr">
     <div>
       <h1>Monte Vista Blue Devils — Missing Parent Orientation Sign-Offs</h1>
-      <div class="sub">Printed ${escapeHtml(stamped)} · Room C105 (Co-Coaches Cameron Green &amp; Dhruv Nair) · Direct link: mvteam.win/?tab=slides</div>
+      <div class="sub">Printed ${escapeHtml(stamped)} MST · Room C105 (Co-Coaches Cameron Green &amp; Dhruv Nair) · Direct link: mvteam.win/?tab=slides</div>
     </div>
     <div class="stats">${signedCount} / ${totalCount} Signed · ${missingRows.length} Pending</div>
   </div>
@@ -577,16 +658,16 @@ export function printMissingParentsFollowUpList(
       <tr>
         <th style="width: 6%; text-align:center;">#</th>
         <th style="width: 28%;">Student-Athlete</th>
-        <th style="width: 10%; text-align:center;">Grade</th>
-        <th style="width: 20%;">Tier / Pos</th>
-        <th style="width: 36%;">Parent Contacted / Follow-Up Notes (Call / Text / Paper Slip)</th>
+        <th style="width: 12%; text-align:center;">Grade</th>
+        <th style="width: 22%;">Program Division</th>
+        <th style="width: 32%;">Parent Contacted / Follow-Up Notes</th>
       </tr>
     </thead>
     <tbody>
       ${bodyRows}
     </tbody>
   </table>
-  <p class="note"><strong>Parent Direct Link:</strong> Send families to <strong>mvteam.win</strong> &rarr; tap <em>Required Parent Slides &amp; Sign-Off</em> (17 slides + 1-minute digital signature).</p>
+  <p class="note"><strong>Parent Direct Link:</strong> Send families to <strong>mvteam.win/?tab=slides</strong> &rarr; view all 17 slides and submit the 1-minute digital sign-off.</p>
 </body>
 </html>`;
 

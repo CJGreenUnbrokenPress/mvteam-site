@@ -22,19 +22,15 @@ import {
 import { ParentLang, PROGRAM_INFO } from '../data/programData';
 import {
   AKTIVATE_STATUS_OPTIONS,
-  getTierDisplayLabel,
+  getDivisionDisplayLabel,
   MANDATORY_POLICY_CHECKS,
   MandatoryPolicyCheck,
   PRESENTATION_COPY,
   PRESENTATION_SLIDES,
   PresentationSlide,
   RELATIONSHIP_OPTIONS,
+  SIGNOFF_ROSTER_29,
 } from '../data/parentPresentationData';
-import { TradingCardSlot } from '../data/tradingCardsData';
-import {
-  fetchTradingCardsFromCloud,
-  loadCachedTradingCardsRoster,
-} from '../utils/tradingCardsSync';
 import {
   buildBackupMailtoHref,
   formatPhoenixMstTimestamp,
@@ -42,7 +38,7 @@ import {
   loadLatestLocalParentAck,
   ParentAckRecord,
   printOrientationReceipt,
-  submitParentOrientationAck,
+  submitParentSignOffToAppsScript,
 } from '../utils/parentAckSync';
 import { QrCodeSvg } from './QrCodeSvg';
 
@@ -60,34 +56,6 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
   const t = PRESENTATION_COPY[lang];
   const isEs = lang === 'es';
 
-  // Authoritative 29 Boys students sorted alphabetically by First Name
-  const [rosterCards, setRosterCards] = useState<TradingCardSlot[]>(
-    () => loadCachedTradingCardsRoster('boys').cards
-  );
-
-  useEffect(() => {
-    let active = true;
-    fetchTradingCardsFromCloud('boys')
-      .then((res) => {
-        if (active && res.syncedFromCloud && res.roster?.cards?.length) {
-          setRosterCards(res.roster.cards);
-        }
-      })
-      .catch(() => {
-        // Fallback silently to cached roster
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const sortedStudents = useMemo(() => {
-    return rosterCards
-      .filter((c) => c.visible !== false && c.displayName.trim().length > 0)
-      .slice()
-      .sort((a, b) => a.displayName.localeCompare(b.displayName, 'en', { sensitivity: 'base' }));
-  }, [rosterCards]);
-
   // 17-Slide Viewer state
   const [currentSlideIdx, setCurrentSlideIdx] = useState<number>(0); // 0..16
   const [visitedSlides, setVisitedSlides] = useState<Set<number>>(() => new Set([1]));
@@ -97,14 +65,16 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
   const scrollCardRefs = useRef<Record<number, HTMLElement | null>>({});
 
   // Gated Sign-Off Form state
-  const [selectedStudentCode, setSelectedStudentCode] = useState<string>('');
+  const [selectedStudentValue, setSelectedStudentValue] = useState<string>('');
   const [writeInStudentName, setWriteInStudentName] = useState<string>('');
   const [parentName, setParentName] = useState<string>('');
   const [relationship, setRelationship] = useState<string>('Mother');
   const [parentEmail, setParentEmail] = useState<string>('');
   const [parentPhone, setParentPhone] = useState<string>('');
   const [aktivateStatus, setAktivateStatus] = useState<string>(AKTIVATE_STATUS_OPTIONS[0].value);
-  const [checkedPolicies, setCheckedPolicies] = useState<Record<MandatoryPolicyCheck['id'], boolean>>({
+  const [checkedPolicies, setCheckedPolicies] = useState<
+    Record<MandatoryPolicyCheck['id'], boolean>
+  >({
     slides: false,
     aktivate: false,
     attendance: false,
@@ -116,7 +86,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  // Completed receipt state
+  // Completed certificate state
   const [completedReceipt, setCompletedReceipt] = useState<ParentAckRecord | null>(null);
   const [deliverySucceeded, setDeliverySucceeded] = useState<boolean>(true);
   const [previousLocalReceipt, setPreviousLocalReceipt] = useState<ParentAckRecord | null>(() =>
@@ -136,6 +106,18 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
       next.add(slideNum);
       return next;
     });
+  }, []);
+
+  const markAllSlidesVisited = useCallback(() => {
+    const all = new Set<number>();
+    for (let n = 1; n <= TOTAL_SLIDES; n += 1) {
+      all.add(n);
+    }
+    setVisitedSlides(all);
+    window.setTimeout(() => {
+      const el = document.getElementById('parent-orientation-signoff-form');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }, []);
 
   const goToSlide = useCallback(
@@ -171,7 +153,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [scrollMode, currentSlideIdx, goToSlide]);
 
-  // IntersectionObserver for Scroll Mode: marks slides as viewed when scrolled into view
+  // IntersectionObserver for One-Page Scroll Mode: auto-marks slides as parent scrolls through
   useEffect(() => {
     if (!scrollMode) return;
     if (typeof IntersectionObserver === 'undefined') return;
@@ -187,7 +169,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
           }
         }
       },
-      { threshold: 0.45 }
+      { threshold: 0.4 }
     );
 
     for (const slide of PRESENTATION_SLIDES) {
@@ -213,7 +195,6 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
     const dy = touch.clientY - touchStartYRef.current;
     touchStartXRef.current = null;
     touchStartYRef.current = null;
-    // Trigger swipe only if horizontal drag is clear and greater than vertical scroll
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
       if (dx < 0) goToSlide(currentSlideIdx + 1);
       else goToSlide(currentSlideIdx - 1);
@@ -229,34 +210,27 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
     return missing;
   }, [visitedSlides]);
 
-  const selectedStudentObj = useMemo(
-    () => sortedStudents.find((s) => s.cardCode === selectedStudentCode) || null,
-    [sortedStudents, selectedStudentCode]
+  const selectedRosterEntry = useMemo(
+    () => SIGNOFF_ROSTER_29.find((s) => s.name === selectedStudentValue) || null,
+    [selectedStudentValue]
   );
 
-  const isWriteInStudent = selectedStudentCode === '__OTHER__';
+  const isWriteInStudent = selectedStudentValue === '__OTHER__';
+  // Exact full name WITHOUT grade suffix so Google Sheet RosterChecklist matches character-for-character
   const resolvedStudentName = isWriteInStudent
     ? writeInStudentName.trim()
-    : selectedStudentObj?.displayName || '';
-  const resolvedGrade = isWriteInStudent
-    ? ''
-    : selectedStudentObj?.grade
-      ? `${selectedStudentObj.grade} Grade`
-      : '';
+    : selectedRosterEntry?.name || '';
+  const resolvedGrade = isWriteInStudent ? '' : selectedRosterEntry?.grade || '';
   const resolvedTierLabel = isWriteInStudent
     ? 'Write-In Student'
-    : selectedStudentObj
-      ? getTierDisplayLabel(selectedStudentObj.tier, 'en')
-      : '';
+    : selectedRosterEntry?.division || '';
 
   const allPoliciesChecked = useMemo(
     () => MANDATORY_POLICY_CHECKS.every((item) => checkedPolicies[item.id]),
     [checkedPolicies]
   );
 
-  const signatureMatchesGuardian =
-    parentName.trim().length > 1 &&
-    typedSignature.trim().toLowerCase() === parentName.trim().toLowerCase();
+  const signatureEntered = typedSignature.trim().length >= 2;
 
   const canSubmit =
     allSlidesViewed &&
@@ -265,7 +239,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
     parentEmail.trim().includes('@') &&
     parentPhone.trim().length >= 7 &&
     allPoliciesChecked &&
-    signatureMatchesGuardian &&
+    signatureEntered &&
     !submitting;
 
   const handleTogglePolicy = (id: MandatoryPolicyCheck['id']) => {
@@ -286,44 +260,37 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
       return;
     }
 
-    if (!signatureMatchesGuardian && parentName.trim().length > 0 && typedSignature.trim().length > 0) {
-      setFormError(t.sigMismatch);
-      return;
-    }
-
     if (!canSubmit) {
       setFormError(t.validationIncomplete);
       return;
     }
 
     setSubmitting(true);
-    const stamped = formatPhoenixMstTimestamp();
-    setLiveTimestamp(stamped);
+    const mstTimestamp = formatPhoenixMstTimestamp();
+    setLiveTimestamp(mstTimestamp);
 
     const record: ParentAckRecord = {
-      verificationCode: generateVerificationCode(resolvedStudentName),
+      verificationCode: generateVerificationCode(resolvedStudentName, 'MV27'),
       studentName: resolvedStudentName,
-      studentCardCode: selectedStudentObj?.cardCode,
       grade: resolvedGrade,
-      programTier: resolvedTierLabel || 'Boys Basketball Program',
-      parentName: parentName.trim(),
-      relationship,
+      programTier: resolvedTierLabel || 'Official Team Roster',
+      parentGuardian: `${parentName.trim()} (${relationship})`,
       parentEmail: parentEmail.trim(),
       parentPhone: parentPhone.trim(),
       aktivateStatus,
       slidesViewed: '17 of 17 Verified',
-      allPoliciesAccepted: 'YES — Digitally Signed',
+      allPoliciesAccepted: 'YES — All 5 Policies Checked & Digitally Signed',
       digitalSignature: typedSignature.trim(),
-      signedTimestampMst: stamped,
+      signedTimestampMst: mstTimestamp,
       languageUsed: lang === 'es' ? 'ES' : 'EN',
-      source: 'online',
+      status: 'SIGNED',
     };
 
     try {
-      const result = await submitParentOrientationAck(record);
+      const result = await submitParentSignOffToAppsScript(record);
       setCompletedReceipt(result.record);
       setPreviousLocalReceipt(result.record);
-      setDeliverySucceeded(result.formSubmitOk || result.webhookOk);
+      setDeliverySucceeded(result.syncedToSheet);
       onAckSubmitted?.(result.record);
       window.setTimeout(() => {
         const el = document.getElementById('parent-orientation-receipt');
@@ -336,7 +303,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
 
   const handleResetForSibling = () => {
     setCompletedReceipt(null);
-    setSelectedStudentCode('');
+    setSelectedStudentValue('');
     setWriteInStudentName('');
     setFormError(null);
     window.setTimeout(scrollToForm, 60);
@@ -354,9 +321,9 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
             <div className="text-xs font-extrabold tracking-wide text-[#FCD34D]">
               {t.moduleBadge} · {isEs ? 'Ciclo Escolar 2026–2027' : '2026–2027 Season'}
             </div>
-            <h2 className="font-athletic text-2xl sm:text-3xl font-black tracking-tight text-white [text-wrap:balance]">
+            <h1 className="font-athletic text-2xl sm:text-3xl font-black tracking-tight text-white [text-wrap:balance]">
               {t.moduleTitle}
-            </h2>
+            </h1>
             <p className="text-sm sm:text-base text-blue-100 leading-relaxed">
               {t.moduleSubtitle}
             </p>
@@ -399,7 +366,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
               onClick={() => setCompletedReceipt(previousLocalReceipt)}
               className="underline font-extrabold text-amber-300 hover:text-amber-200 cursor-pointer"
             >
-              {isEs ? 'Ver Recibo Oficial →' : 'View Official Receipt →'}
+              {isEs ? 'Ver Certificado Oficial →' : 'View Official Certificate →'}
             </button>
           </div>
         )}
@@ -407,7 +374,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
 
       {/* INTERACTIVE 17-SLIDE VIEWER */}
       <section aria-label={t.moduleTitle} className="space-y-4">
-        {/* Progress Bar + Metadata Strip */}
+        {/* Progress Bar + Clickable Slide Number Buttons 1–17 */}
         <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
             <div className="flex items-center gap-2 font-extrabold text-[#0B2351] tabular-nums">
@@ -420,15 +387,14 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
             <div className="text-xs font-semibold text-slate-500">
               {scrollMode
                 ? isEs
-                  ? 'Desplázate por todas las diapositivas o marca cada tarjeta como vista'
-                  : 'Scroll through all 17 slides or tap Mark Viewed on each card'
+                  ? 'Lea las 17 diapositivas en una sola página y pulse el botón al final de la diapositiva 17'
+                  : 'Scroll through all 17 slides and click “Mark All 17 Slides Read” at the bottom of Slide 17'
                 : isEs
                   ? 'Desliza en tu teléfono o usa las flechas del teclado ← →'
                   : 'Swipe on mobile or use arrow keys ← → to advance'}
             </div>
           </div>
 
-          {/* Smooth Progress Bar */}
           <div
             role="progressbar"
             aria-valuenow={visitedSlides.size}
@@ -445,7 +411,6 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
             />
           </div>
 
-          {/* Clickable 1..17 Slide Dot / Step Indicator */}
           {!scrollMode && (
             <div
               role="tablist"
@@ -479,7 +444,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
           )}
         </div>
 
-        {/* SLIDE STAGE: Either Slide-by-Slide Deck OR Accessible Scroll Mode */}
+        {/* SLIDE STAGE */}
         {!scrollMode ? (
           <div className="space-y-3">
             <div
@@ -497,7 +462,6 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
               />
             </div>
 
-            {/* Previous / Next Bar */}
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -559,6 +523,11 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                   isVisited={visitedSlides.has(slide.number)}
                   showMarkButton={true}
                   onMarkVisited={() => markSlideVisited(slide.number)}
+                  onMarkAllRead={
+                    slide.number === TOTAL_SLIDES && !allSlidesViewed
+                      ? markAllSlidesVisited
+                      : undefined
+                  }
                   onJumpToForm={
                     slide.number === TOTAL_SLIDES && allSlidesViewed ? scrollToForm : undefined
                   }
@@ -587,7 +556,9 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
           )}
           <div className="space-y-2 min-w-0 flex-1">
             <p className="text-sm sm:text-base font-black leading-snug">
-              {allSlidesViewed ? `✅ ${t.unlockedBanner}` : `🔒 ${t.lockedBanner(visitedSlides.size)}`}
+              {allSlidesViewed
+                ? `✅ ${t.unlockedBanner}`
+                : `🔒 ${t.lockedBanner(visitedSlides.size)}`}
             </p>
             {!allSlidesViewed && missingSlideNumbers.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -616,7 +587,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
         </div>
       </section>
 
-      {/* OFFICIAL COMPLETION RECEIPT (AFTER SUBMIT) OR GATED SIGN-OFF FORM */}
+      {/* OFFICIAL COMPLETION CERTIFICATE (AFTER SUBMIT) OR GATED SIGN-OFF FORM */}
       {completedReceipt ? (
         <section
           id="parent-orientation-receipt"
@@ -629,9 +600,9 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                 <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-200">
                   {t.receiptSubtitle}
                 </p>
-                <h3 className="font-athletic text-xl sm:text-2xl font-black text-white">
+                <h2 className="font-athletic text-xl sm:text-2xl font-black text-white">
                   {t.receiptTitle}
-                </h3>
+                </h2>
                 <p className="text-xs sm:text-sm text-emerald-100 font-bold mt-0.5">
                   {t.receiptVerifiedBadge}
                 </p>
@@ -667,7 +638,9 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                   {completedReceipt.studentName}
                   {completedReceipt.grade ? ` · ${completedReceipt.grade}` : ''}
                 </dd>
-                <dd className="text-xs font-semibold text-slate-600">{completedReceipt.programTier}</dd>
+                <dd className="text-xs font-semibold text-slate-600">
+                  {getDivisionDisplayLabel(completedReceipt.programTier, lang)}
+                </dd>
               </div>
 
               <div>
@@ -675,7 +648,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                   {isEs ? 'Padre / Tutor Legal' : 'Parent / Legal Guardian'}
                 </dt>
                 <dd className="font-black text-slate-900 mt-0.5">
-                  {completedReceipt.parentName} ({completedReceipt.relationship})
+                  {completedReceipt.parentGuardian}
                 </dd>
                 <dd className="text-xs font-semibold text-slate-600">
                   {completedReceipt.parentEmail} · {completedReceipt.parentPhone}
@@ -686,16 +659,20 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                 <dt className="text-xs font-bold text-slate-500">
                   {isEs ? 'Estado Aktivate y Examen Físico' : 'Aktivate & Physical Status'}
                 </dt>
-                <dd className="font-bold text-slate-900 mt-0.5">{completedReceipt.aktivateStatus}</dd>
+                <dd className="font-bold text-slate-900 mt-0.5">
+                  {completedReceipt.aktivateStatus}
+                </dd>
               </div>
 
               <div>
                 <dt className="text-xs font-bold text-slate-500">
                   {isEs ? 'Firma Digital y Fecha/Hora (MST)' : 'Typed Signature & Timestamp (MST)'}
                 </dt>
-                <dd className="font-black text-[#0B2351] mt-0.5">{completedReceipt.digitalSignature}</dd>
+                <dd className="font-black text-[#0B2351] mt-0.5">
+                  {completedReceipt.digitalSignature}
+                </dd>
                 <dd className="text-xs font-mono text-slate-600 tabular-nums">
-                  {completedReceipt.signedTimestampMst}
+                  {completedReceipt.signedTimestampMst} MST
                 </dd>
               </div>
             </dl>
@@ -710,13 +687,15 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                 <span>{t.printReceiptBtn}</span>
               </button>
 
-              <a
-                href={buildBackupMailtoHref(completedReceipt)}
-                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-slate-950 font-extrabold text-sm shadow-xs transition-colors"
-              >
-                <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t.backupEmailBtn}</span>
-              </a>
+              {!deliverySucceeded && (
+                <a
+                  href={buildBackupMailtoHref(completedReceipt)}
+                  className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-slate-950 font-extrabold text-sm shadow-xs transition-colors"
+                >
+                  <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.backupEmailBtn}</span>
+                </a>
+              )}
 
               <button
                 type="button"
@@ -731,15 +710,13 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
       ) : (
         <section
           className={`rounded-2xl bg-white border-2 shadow-sm overflow-hidden transition-opacity ${
-            allSlidesViewed
-              ? 'border-[#0B2351] opacity-100'
-              : 'border-slate-200 opacity-65'
+            allSlidesViewed ? 'border-[#0B2351] opacity-100' : 'border-slate-200 opacity-65'
           }`}
         >
           <div className="bg-slate-50 border-b border-slate-200 px-5 py-4 sm:px-6">
-            <h3 className="font-athletic text-xl sm:text-2xl font-black text-[#0B2351]">
+            <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#0B2351]">
               {t.formHeading}
-            </h3>
+            </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">{t.formSub}</p>
           </div>
 
@@ -757,26 +734,26 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                   <select
                     id="ack-student-select"
                     required
-                    value={selectedStudentCode}
-                    onChange={(e) => setSelectedStudentCode(e.target.value)}
+                    value={selectedStudentValue}
+                    onChange={(e) => setSelectedStudentValue(e.target.value)}
                     className="w-full min-h-[46px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:border-[#1D4ED8] focus:outline-none"
                   >
                     <option value="">{t.studentPlaceholder}</option>
-                    {sortedStudents.map((s) => (
-                      <option key={s.cardCode} value={s.cardCode}>
-                        {s.displayName} {s.grade ? `(${s.grade})` : ''} — {getTierDisplayLabel(s.tier, lang)}
+                    {SIGNOFF_ROSTER_29.map((student) => (
+                      <option key={student.name} value={student.name}>
+                        {student.name} ({student.grade} · {getDivisionDisplayLabel(student.division, lang)})
                       </option>
                     ))}
                     <option value="__OTHER__">{t.writeInOption}</option>
                   </select>
 
-                  {selectedStudentObj && (
+                  {selectedRosterEntry && (
                     <p className="text-xs font-semibold text-slate-600 pt-1">
                       <span className="font-extrabold text-[#0B2351]">
-                        {selectedStudentObj.displayName}
+                        {selectedRosterEntry.name}
                       </span>{' '}
-                      · {selectedStudentObj.grade ? `${selectedStudentObj.grade} ${isEs ? 'Grado' : 'Grade'}` : '6–8'} ·{' '}
-                      {getTierDisplayLabel(selectedStudentObj.tier, lang)} ({selectedStudentObj.role})
+                      · {selectedRosterEntry.grade} ·{' '}
+                      {getDivisionDisplayLabel(selectedRosterEntry.division, lang)}
                     </p>
                   )}
 
@@ -842,24 +819,6 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
 
                 <div className="space-y-1.5">
                   <label
-                    htmlFor="ack-parent-email"
-                    className="block text-sm font-extrabold text-[#0B2351]"
-                  >
-                    {t.emailLabel} <span className="text-red-600">*</span>
-                  </label>
-                  <input
-                    id="ack-parent-email"
-                    type="email"
-                    required
-                    value={parentEmail}
-                    onChange={(e) => setParentEmail(e.target.value)}
-                    placeholder={t.emailPlaceholder}
-                    className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 focus:border-[#1D4ED8] focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
                     htmlFor="ack-parent-phone"
                     className="block text-sm font-extrabold text-[#0B2351]"
                   >
@@ -875,9 +834,27 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                     className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="ack-parent-email"
+                    className="block text-sm font-extrabold text-[#0B2351]"
+                  >
+                    {t.emailLabel} <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    id="ack-parent-email"
+                    type="email"
+                    required
+                    value={parentEmail}
+                    onChange={(e) => setParentEmail(e.target.value)}
+                    placeholder={t.emailPlaceholder}
+                    className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 focus:border-[#1D4ED8] focus:outline-none"
+                  />
+                </div>
               </div>
 
-              {/* 2. Aktivate & Physical Quick-Check */}
+              {/* 2. Aktivate & Physical Status */}
               <div className="space-y-2.5 pt-2 border-t border-slate-200">
                 <p className="text-sm font-extrabold text-[#0B2351]">
                   {t.aktivateLabel} <span className="text-red-600">*</span>
@@ -944,12 +921,12 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                 </div>
               </div>
 
-              {/* 4. Typed Digital Signature & Phoenix MST Timestamp */}
+              {/* 4. Typed Electronic Signature & Phoenix MST Timestamp */}
               <div className="space-y-3 pt-2 border-t border-slate-200">
-                <h4 className="text-sm font-extrabold text-[#0B2351] flex items-center gap-2">
+                <h3 className="text-sm font-extrabold text-[#0B2351] flex items-center gap-2">
                   <FileCheck2 className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
                   <span>{t.sigHeading}</span>
-                </h4>
+                </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                   <div className="md:col-span-2 space-y-1.5">
@@ -966,18 +943,8 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                       value={typedSignature}
                       onChange={(e) => setTypedSignature(e.target.value)}
                       placeholder={t.sigPlaceholder}
-                      className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-base font-black italic text-[#0B2351] bg-white focus:outline-none ${
-                        typedSignature.trim().length > 0 && !signatureMatchesGuardian
-                          ? 'border-red-500 focus:border-red-600'
-                          : 'border-slate-300 focus:border-[#1D4ED8]'
-                      }`}
+                      className="w-full min-h-[46px] rounded-xl border border-slate-300 focus:border-[#1D4ED8] px-3.5 py-2.5 text-base font-black italic text-[#0B2351] bg-white focus:outline-none"
                     />
-                    {typedSignature.trim().length > 0 && !signatureMatchesGuardian && (
-                      <p className="text-xs font-bold text-red-700 flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{t.sigMismatch}</span>
-                      </p>
-                    )}
                   </div>
 
                   <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
@@ -986,7 +953,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                       <span>{t.timestampLabel}</span>
                     </div>
                     <div className="font-mono text-xs font-black text-slate-900 mt-1 tabular-nums">
-                      {liveTimestamp}
+                      {liveTimestamp} MST
                     </div>
                   </div>
                 </div>
@@ -1027,6 +994,7 @@ interface SlideCardProps {
   isVisited: boolean;
   showMarkButton: boolean;
   onMarkVisited: () => void;
+  onMarkAllRead?: () => void;
   onJumpToForm?: () => void;
 }
 
@@ -1036,6 +1004,7 @@ const SlideCard: React.FC<SlideCardProps> = ({
   isVisited,
   showMarkButton,
   onMarkVisited,
+  onMarkAllRead,
   onJumpToForm,
 }) => {
   const t = PRESENTATION_COPY[lang];
@@ -1103,9 +1072,9 @@ const SlideCard: React.FC<SlideCardProps> = ({
               />
             </div>
             <div className="space-y-3">
-              <h3 className="font-athletic text-3xl sm:text-4xl font-black tracking-tight text-white [text-wrap:balance]">
+              <h2 className="font-athletic text-3xl sm:text-4xl font-black tracking-tight text-white [text-wrap:balance]">
                 {slide.title[lang]}
-              </h3>
+              </h2>
               {slide.subtitle && (
                 <p className="text-base sm:text-lg font-bold text-[#FDE047] leading-snug">
                   {slide.subtitle[lang]}
@@ -1123,9 +1092,9 @@ const SlideCard: React.FC<SlideCardProps> = ({
         {/* SLIDE 5: FEATURED QUOTE */}
         {slide.kind === 'quote' && (
           <div className="max-w-2xl mx-auto text-center space-y-5 py-2">
-            <h3 className="font-athletic text-xl sm:text-2xl font-black text-[#FCD34D]">
+            <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#FCD34D]">
               {slide.title[lang]}
-            </h3>
+            </h2>
             {slide.quotes?.[0] && (
               <blockquote className="font-athletic text-2xl sm:text-3xl font-black leading-snug text-white [text-wrap:balance]">
                 {slide.quotes[0][lang]}
@@ -1148,9 +1117,9 @@ const SlideCard: React.FC<SlideCardProps> = ({
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#F59E0B] text-slate-950 mx-auto">
               <Sparkles className="w-7 h-7" aria-hidden="true" />
             </div>
-            <h3 className="font-athletic text-3xl sm:text-4xl font-black text-white">
+            <h2 className="font-athletic text-3xl sm:text-4xl font-black text-white">
               {slide.title[lang]}
-            </h3>
+            </h2>
             {slide.subtitle && (
               <p className="text-base sm:text-lg font-semibold text-blue-100 leading-relaxed">
                 {slide.subtitle[lang]}
@@ -1159,8 +1128,18 @@ const SlideCard: React.FC<SlideCardProps> = ({
             {slide.highlightNote && (
               <p className="text-sm font-bold text-[#FDE047]">{slide.highlightNote[lang]}</p>
             )}
-            {onJumpToForm && (
-              <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              {onMarkAllRead && (
+                <button
+                  type="button"
+                  onClick={onMarkAllRead}
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-sm cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.markAllReadBtn}</span>
+                </button>
+              )}
+              {onJumpToForm && (
                 <button
                   type="button"
                   onClick={onJumpToForm}
@@ -1168,17 +1147,17 @@ const SlideCard: React.FC<SlideCardProps> = ({
                 >
                   <span>{t.jumpToFormBtn}</span>
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
 
         {/* SLIDE 3: MISSION */}
         {slide.kind === 'mission' && (
           <div className="space-y-5">
-            <h3 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
+            <h2 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
               {slide.title[lang]}
-            </h3>
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {slide.quotes?.map((q, idx) => (
                 <blockquote
@@ -1195,9 +1174,9 @@ const SlideCard: React.FC<SlideCardProps> = ({
         {/* SLIDE 4: LIFETIME VALUES */}
         {slide.kind === 'values' && (
           <div className="space-y-5">
-            <h3 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
+            <h2 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
               {slide.title[lang]}
-            </h3>
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {slide.bullets?.map((val, idx) => (
                 <div
@@ -1218,9 +1197,9 @@ const SlideCard: React.FC<SlideCardProps> = ({
         {slide.kind === 'qr-portal' && slide.url && (
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center">
             <div className="space-y-4">
-              <h3 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
+              <h2 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
                 {slide.title[lang]}
-              </h3>
+              </h2>
               {slide.subtitle && (
                 <p className="text-base text-slate-700 leading-relaxed">{slide.subtitle[lang]}</p>
               )}
@@ -1258,9 +1237,9 @@ const SlideCard: React.FC<SlideCardProps> = ({
         {/* SLIDE 12: FANATIC SPECTATOR ACROSTIC */}
         {slide.kind === 'fanatic' && slide.fanaticRows && (
           <div className="space-y-4">
-            <h3 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
+            <h2 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
               {slide.title[lang]}
-            </h3>
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {slide.fanaticRows.map((row, idx) => (
                 <div
@@ -1282,9 +1261,9 @@ const SlideCard: React.FC<SlideCardProps> = ({
         {/* SLIDE 16: CONTACTS DIRECTORY */}
         {slide.kind === 'contacts' && slide.contacts && (
           <div className="space-y-4">
-            <h3 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
+            <h2 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
               {slide.title[lang]}
-            </h3>
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {slide.contacts.map((person) => (
                 <div
@@ -1309,7 +1288,7 @@ const SlideCard: React.FC<SlideCardProps> = ({
           </div>
         )}
 
-        {/* STANDARD STRUCTURED CONTENT SLIDES (2, 7, 8, 9, 10, 11, 13, 14) */}
+        {/* STANDARD STRUCTURED CONTENT SLIDES */}
         {(slide.kind === 'bullets' ||
           slide.kind === 'fees' ||
           slide.kind === 'physicals' ||
@@ -1321,9 +1300,9 @@ const SlideCard: React.FC<SlideCardProps> = ({
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
-                <h3 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
+                <h2 className="font-athletic text-2xl sm:text-3xl font-black text-[#0B2351] [text-wrap:balance]">
                   {slide.title[lang]}
-                </h3>
+                </h2>
                 {slide.subtitle && (
                   <p className="text-sm sm:text-base font-bold text-slate-600">
                     {slide.subtitle[lang]}

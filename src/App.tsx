@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
+  ClipboardCheck,
   ClipboardList,
   Dumbbell,
   HeartHandshake,
@@ -35,6 +36,7 @@ import { ParentsFamiliesTab, ParentSubSection } from './components/ParentsFamili
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
 import { CoachToolkitTab } from './components/CoachToolkitTab';
 import { CoachToolsTab } from './components/CoachToolsTab';
+import { ParentPresentationModule } from './components/ParentPresentationModule';
 import { PlayerCardsTab } from './components/PlayerCardsTab';
 import { PlayerToolsPrintContext, PlayerToolsTab } from './components/PlayerToolsTab';
 import {
@@ -83,6 +85,7 @@ const BasketballCardIcon: React.FC<{ className?: string; 'aria-hidden'?: boolean
 
 const AUDIENCE_TABS: NavTabDef[] = [
   { id: 'today', icon: CalendarDays },
+  { id: 'slides', icon: ClipboardCheck },
   { id: 'cards', icon: BasketballCardIcon },
   { id: 'tools', icon: Dumbbell },
   { id: 'players', icon: Users },
@@ -103,10 +106,9 @@ function readInitialRouteParams(): InitialRouteParams {
     const rawTab = (params.get('tab') || '').trim().toLowerCase();
 
     let initialTab: AudienceTabId = 'today';
-    let initialParentSection: ParentSubSection = 'slides';
+    const initialParentSection: ParentSubSection = 'intake';
     if (rawTab === 'slides' || rawTab === 'orientation') {
-      initialTab = 'parents';
-      initialParentSection = 'slides';
+      initialTab = 'slides';
     } else if (
       rawTab === 'coach' ||
       rawTab === 'coach-tools' ||
@@ -129,7 +131,7 @@ function readInitialRouteParams(): InitialRouteParams {
   } catch {
     return {
       initialTab: 'today',
-      initialParentSection: 'slides',
+      initialParentSection: 'intake',
       autoScrollToPin: false,
     };
   }
@@ -140,6 +142,7 @@ function syncUrlTabParam(tab?: AudienceTabId) {
     const url = new URL(window.location.href);
     url.searchParams.delete('team');
     if (
+      tab === 'slides' ||
       tab === 'coach' ||
       tab === 'coach-tools' ||
       tab === 'cards' ||
@@ -191,6 +194,7 @@ export function App() {
 
   const desktopTabRefs = useRef<Record<AudienceTabId, HTMLButtonElement | null>>({
     today: null,
+    slides: null,
     cards: null,
     tools: null,
     players: null,
@@ -330,10 +334,9 @@ export function App() {
   }, []);
 
   const handleJumpToParentSlides = useCallback(() => {
-    setParentSection('slides');
     setPendingScrollToIntake(false);
-    setActiveTab('parents');
-    syncUrlTabParam('parents');
+    setActiveTab('slides');
+    syncUrlTabParam('slides');
   }, []);
 
   const handleOpenParentFormFromAlert = useCallback(() => {
@@ -405,9 +408,9 @@ export function App() {
           {shell.skipToContent}
         </a>
 
-        {/* STICKY TOP BAR (Boys Basketball Hub Brand + Desktop 7-Tab Bar + EN|ES) */}
+        {/* STICKY TOP BAR (Boys Basketball Hub Brand + Desktop 8-Tab Bar + EN|ES) */}
         <header className="print:hidden sticky top-0 z-40 bg-[#172554] text-white border-b-4 border-yellow-400 shadow-sm">
-          <div className="max-w-6xl mx-auto px-3 sm:px-5">
+          <div className="max-w-7xl mx-auto px-3 sm:px-5">
             <div className="h-16 flex items-center justify-between gap-2">
               {/* Left: Mascot Brand + Boys Basketball Hub Badge */}
               <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
@@ -509,12 +512,12 @@ export function App() {
               </div>
             </div>
 
-            {/* Tablet & compact laptop secondary row (md..xl) so 7 tabs never crowd the team/language pills */}
+            {/* Tablet & compact laptop secondary row (md..xl) so 8 tabs never crowd the header */}
             <nav aria-label="Tablet audience sections" className="hidden md:block xl:hidden pb-2.5">
               <div
                 role="tablist"
                 aria-label="Audience navigation tablet"
-                className="grid grid-cols-7 gap-1.5"
+                className="grid grid-cols-4 lg:grid-cols-8 gap-1.5"
               >
                 {AUDIENCE_TABS.map((tab, idx) => {
                   const Icon = tab.icon;
@@ -568,6 +571,7 @@ export function App() {
                 onJumpToParentSlides={handleJumpToParentSlides}
               />
             )}
+            {activeTab === 'slides' && <ParentPresentationModule lang={lang} />}
             {activeTab === 'cards' && (
               <PlayerCardsTab
                 lang={lang}
@@ -674,12 +678,16 @@ export function App() {
           </div>
         </footer>
 
-        {/* MOBILE ACCESSIBLE BOTTOM 7-TAB BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
+        {/* MOBILE ACCESSIBLE BOTTOM 8-TAB SCROLLABLE BAR (>= 44px TAP TARGETS, ZERO OVERFLOW AT 360px) */}
         <nav
           aria-label="Mobile audience navigation"
           className="print:hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#172554] border-t-2 border-yellow-400 shadow-lg"
         >
-          <div role="tablist" aria-label="Audience navigation mobile" className="grid grid-cols-7">
+          <div
+            role="tablist"
+            aria-label="Audience navigation mobile"
+            className="flex overflow-x-auto no-scrollbar"
+          >
             {AUDIENCE_TABS.map((tab, idx) => {
               const Icon = tab.icon;
               const selected = activeTab === tab.id;
@@ -695,7 +703,7 @@ export function App() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => switchTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-0.5 py-1.5 text-[9.5px] font-extrabold transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 min-w-[66px] flex-1 shrink-0 min-h-[56px] px-1 py-1.5 text-[10px] font-extrabold transition-colors ${
                     selected
                       ? 'bg-yellow-400 text-slate-950'
                       : 'text-blue-100 hover:bg-white/10'

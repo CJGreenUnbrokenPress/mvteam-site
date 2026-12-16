@@ -2,6 +2,7 @@ import { BUNDLED_MASCOT_DATA_URL } from './bundledCardDataUrls';
 
 export type AudienceTabId =
   | 'today'
+  | 'slides'
   | 'cards'
   | 'tools'
   | 'players'
@@ -1336,6 +1337,7 @@ export const SHELL_COPY = {
     skipToContent: 'Skip to main content',
     tabs: {
       today: { label: 'Today & Schedule', short: 'Schedule' },
+      slides: { label: 'Parent Slides', short: 'Slides' },
       cards: { label: 'Player Cards', short: 'Cards' },
       tools: { label: 'Player Tools', short: 'Tools' },
       players: { label: 'Playbook & Ops', short: 'Playbook' },
@@ -1416,6 +1418,7 @@ export const SHELL_COPY = {
     skipToContent: 'Ir al contenido principal',
     tabs: {
       today: { label: 'Hoy y Calendario', short: 'Juegos' },
+      slides: { label: 'Presentación', short: 'Slides' },
       cards: { label: 'Tarjetas', short: 'Tarjetas' },
       tools: { label: 'Herramientas', short: 'Tools' },
       players: { label: 'Jugadas y Ops', short: 'Jugadas' },

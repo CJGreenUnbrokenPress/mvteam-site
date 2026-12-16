@@ -53,6 +53,51 @@ export interface PresentationSlide {
   contacts?: ContactPerson[];
 }
 
+export type SignOffDivision = 'Official Team Roster' | 'Active Reserve' | 'Blue Devils Ops Crew';
+
+export interface SignOffRosterStudent {
+  name: string; // Exact character-for-character match with Google Sheet RosterChecklist
+  grade: string;
+  division: SignOffDivision;
+  tierKey: 'roster' | 'reserve' | 'ops';
+}
+
+/**
+ * Exact 29 full names sorted alphabetically matching the deployed Google Sheet
+ * RosterChecklist tab character-for-character so submissions auto-flip to SIGNED.
+ */
+export const SIGNOFF_ROSTER_29: SignOffRosterStudent[] = [
+  { name: 'Abdiel Mendoza', grade: '8th Grade', division: 'Active Reserve', tierKey: 'reserve' },
+  { name: 'Angel Frias', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Ariel Valdez Cardenas', grade: '7th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Asher Finch Luna', grade: '6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Bailey Larson', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Brandon Granados', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Brandon Santiago Gonzalez', grade: '7th/6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Carlos Ramirez', grade: '8th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Darren Nesbitt', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
+  { name: 'Dominic Carrasco', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Dylan Hernandez', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Eddie Hernandez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Iker Dominguez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Irvin Cruz Bastidas', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Jacob Chatlin', grade: '7th/6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Jorge Barraza', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
+  { name: 'Kaden Williams', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Kevin Brito', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Martin Barraza', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
+  { name: 'Martin Tony Zepeda', grade: '7th/6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
+  { name: 'Michael Lowry', grade: '6th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Richard Yazzi', grade: '6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Rodrigo Ulloa', grade: '8th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Roman Banda Sosa', grade: '7th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Ryan Marshall', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Sebastian Ulloa', grade: '6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+  { name: 'Troy Krumm', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Uriel Perez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
+  { name: 'Victor Castillo', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
+];
+
 export const AKTIVATE_URL = 'https://www.registermyathlete.com/';
 export const GAME_DAY_CONCERN_URL = 'https://forms.gle/pyE3MgcANKeMc74D9';
 
@@ -62,19 +107,19 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
     kind: 'cover',
     kicker: {
       en: 'Monte Vista School · Creighton School District',
-      es: 'Escuela Monte Vista · Distrito Escolar Creighton',
+      es: 'Escuela Monte Vista · Distrito Escolar de Creighton',
     },
     title: {
       en: 'Winter Season Sports: Monte Vista 2026–2027',
       es: 'Deportes de Temporada de Invierno: Monte Vista 2026–2027',
     },
     subtitle: {
-      en: 'Required Creighton School District & Monte Vista Athletics Parent Orientation',
-      es: 'Orientación Obligatoria para Padres de Deportes del Distrito Escolar Creighton y Monte Vista',
+      en: 'Required Creighton School District Winter Sports Parent Orientation',
+      es: 'Orientación Obligatoria para Padres de Deportes de Invierno del Distrito Escolar de Creighton',
     },
     highlightNote: {
-      en: 'Blue Devils Boys Basketball · Grades 6–8 · Co-Coaches Mr. Cameron Green (Room C105) & Mr. Dhruv Nair',
-      es: 'Básquetbol Varonil Blue Devils · Grados 6–8 · Co-Entrenadores Sr. Cameron Green (Salón C105) y Sr. Dhruv Nair',
+      en: 'Monte Vista Blue Devils Boys Basketball · Grades 6–8 · Co-Coaches Mr. Cameron Green (Room C105) & Mr. Dhruv Nair',
+      es: 'Básquetbol Varonil Monte Vista Blue Devils · Grados 6–8 · Co-Entrenadores Sr. Cameron Green (Salón C105) y Sr. Dhruv Nair',
     },
   },
   {
@@ -89,8 +134,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Objetivo de la Orientación',
     },
     subtitle: {
-      en: 'Objective for this orientation is to understand:',
-      es: 'El objetivo de esta orientación es comprender:',
+      en: 'Objective is to understand:',
+      es: 'El objetivo es comprender:',
     },
     bullets: [
       {
@@ -98,20 +143,20 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
         es: 'Actualizaciones para los Deportes Estudiantiles',
       },
       {
-        en: 'Fee Structure ($25 Tax-Credit Activity Fee)',
-        es: 'Estructura de Cuotas (Cuota de Actividad de $25 con Crédito Fiscal)',
+        en: 'Fee Structure ($25 Tax-Credit Fee)',
+        es: 'Estructura de Cuotas (Cuota de $25 con Crédito Fiscal)',
       },
       {
-        en: '2026–2027 Sports Physical Requirement',
-        es: 'Requisito del Examen Físico Deportivo 2026–2027',
+        en: '2026–2027 Sports Physical',
+        es: 'Examen Físico Deportivo 2026–2027',
       },
       {
-        en: 'Concussion Training & Safety',
-        es: 'Capacitación y Seguridad sobre Conmociones Cerebrales',
+        en: 'Concussion Training',
+        es: 'Capacitación sobre Conmociones Cerebrales',
       },
       {
-        en: 'Required Athletic Forms (Aktivate)',
-        es: 'Formularios Atléticos Obligatorios (Aktivate)',
+        en: 'Forms (Aktivate)',
+        es: 'Formularios Atléticos (Aktivate)',
       },
       {
         en: 'Practice & Game Schedule',
@@ -128,16 +173,16 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
     },
     title: {
       en: 'Creighton School District Athletics Mission',
-      es: 'Misión de Deportes del Distrito Escolar Creighton',
+      es: 'Misión de Deportes del Distrito Escolar de Creighton',
     },
     quotes: [
       {
         en: '“The mission of the Creighton School District Athletic program is to work together to provide a caring, personal learning experience that teaches each child to think, create, and lead.”',
-        es: '“La misión del programa atlético del Distrito Escolar Creighton es trabajar juntos para brindar una experiencia de aprendizaje cálida y personal que enseñe a cada estudiante a pensar, crear y liderar.”',
+        es: '“La misión del programa atlético del Distrito Escolar de Creighton es trabajar juntos para brindar una experiencia de aprendizaje cálida y personal que enseñe a cada estudiante a pensar, crear y liderar.”',
       },
       {
         en: '“Creighton School District Athletics is a competitive league that fosters leadership, skill building, social development, and sportsmanship.”',
-        es: '“Los Deportes del Distrito Escolar Creighton forman una liga competitiva que fomenta el liderazgo, el desarrollo de habilidades, el crecimiento social y el espíritu deportivo.”',
+        es: '“Los Deportes del Distrito Escolar de Creighton forman una liga competitiva que fomenta el liderazgo, el desarrollo de habilidades, el crecimiento social y el espíritu deportivo.”',
       },
     ],
   },
@@ -159,8 +204,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       { en: 'Hard Work', es: 'Trabajo Duro y Disciplina' },
       { en: 'Encouragement', es: 'Apoyo y Ánimo Mutuo' },
       { en: 'Love of Athletics', es: 'Amor por el Deporte' },
-      { en: 'Foundation for Exercise', es: 'Base para una Vida Activa' },
-      { en: 'Positive Academic Incentive', es: 'Incentivo Académico Positivo' },
+      { en: 'Foundation for Exercise', es: 'Base para el Ejercicio' },
+      { en: 'Academic Incentive', es: 'Incentivo Académico' },
     ],
   },
   {
@@ -171,8 +216,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Compromiso de Liderazgo',
     },
     title: {
-      en: 'Role Model Standard',
-      es: 'Estándar de Modelo a Seguir',
+      en: 'Exemplary Role Models',
+      es: 'Modelos Ejemplares a Seguir',
     },
     quotes: [
       {
@@ -198,8 +243,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Portal Oficial de Aktivate (Register My Athlete)',
     },
     subtitle: {
-      en: 'All athletic registration, required forms, concussion paperwork, and 2026–2027 sports physical uploads are completed online through Aktivate.',
-      es: 'Todo el registro atlético, formularios obligatorios, capacitación de conmoción cerebral y exámenes físicos deportivos 2026–2027 se completan en línea en Aktivate.',
+      en: 'Athletic clearance forms and sports physical uploads are completed on Aktivate.',
+      es: 'Los formularios de autorización atlética y los exámenes físicos deportivos se completan y suben en Aktivate.',
     },
     url: AKTIVATE_URL,
     actionLabel: {
@@ -207,8 +252,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Abrir Portal de Aktivate ↗',
     },
     secondaryNote: {
-      en: 'Scan the QR code with your phone camera or tap the button directly to create/update your athlete profile.',
-      es: 'Escanea el código QR con la cámara de tu teléfono o toca el botón directamente para crear o actualizar el perfil de tu hijo.',
+      en: 'Scan the QR code with your phone camera or tap the button directly to open Register My Athlete.',
+      es: 'Escanea el código QR con tu teléfono o toca el botón directamente para abrir Aktivate.',
     },
   },
   {
@@ -236,8 +281,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
         es: 'Las cuotas de actividad deportiva son deducibles de impuestos.',
       },
       {
-        en: 'The sports fee is required of all athletes. If the fee is a financial burden, please contact Assistant Principal Mrs. Arroyo (karroyo@creightonschools.org) for confidential support.',
-        es: 'La cuota deportiva es obligatoria para todos los atletas. Si representa una dificultad económica, comuníquese de forma confidencial con la Subdirectora Sra. Arroyo (karroyo@creightonschools.org).',
+        en: 'The sports fee is required of all athletes. If the fee is a financial burden, please contact Assistant Principal Mrs. Arroyo (karroyo@creightonschools.org).',
+        es: 'La cuota deportiva es obligatoria para todos los atletas. Si representa una dificultad económica, comuníquese con la Subdirectora Sra. Arroyo (karroyo@creightonschools.org).',
       },
     ],
     highlightNote: {
@@ -258,16 +303,16 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
     },
     bullets: [
       {
-        en: 'Sports physicals for the 2026–2027 school year are required. Each student must have a current sports physical on file before participating in any sport.',
-        es: 'Los exámenes físicos deportivos del ciclo escolar 2026–2027 son obligatorios. Cada estudiante debe tener un examen físico vigente registrado antes de participar en cualquier deporte.',
+        en: 'Sports physicals for the 2026–2027 school year are required before participating in any sport.',
+        es: 'Los exámenes físicos deportivos para el ciclo escolar 2026–2027 son obligatorios antes de participar en cualquier deporte.',
       },
       {
-        en: 'Yearly sports physicals ensure players are cleared by a medical professional to participate safely.',
-        es: 'Los exámenes físicos anuales garantizan que un profesional médico autorice la participación segura de cada jugador.',
+        en: 'Yearly physicals ensure players are cleared by a medical professional to participate safely.',
+        es: 'Los exámenes físicos anuales aseguran que un profesional médico autorice la participación segura del jugador.',
       },
       {
-        en: 'Completed sports physicals must be uploaded to Aktivate (registermyathlete.com).',
-        es: 'Los exámenes físicos completados deben subirse a Aktivate (registermyathlete.com).',
+        en: 'Sports physicals must be uploaded to Aktivate (registermyathlete.com).',
+        es: 'Los exámenes físicos deportivos deben subirse a Aktivate (registermyathlete.com).',
       },
     ],
     url: AKTIVATE_URL,
@@ -289,12 +334,12 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
     },
     bullets: [
       {
-        en: 'Proper conduct & good sportsmanship at all times',
-        es: 'Conducta adecuada y buen espíritu deportivo en todo momento',
+        en: 'Proper conduct & good sportsmanship',
+        es: 'Conducta adecuada y buen espíritu deportivo',
       },
       {
         en: 'Gracious in victory and defeat',
-        es: 'Respetuoso y digno tanto en la victoria como en la derrota',
+        es: 'Respetuoso tanto en la victoria como en la derrota',
       },
       {
         en: 'Cooperate with ALL school personnel',
@@ -302,23 +347,23 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       },
       {
         en: 'Athletes do NOT question the referees',
-        es: 'Los atletas NO cuestionan ni discuten con los árbitros',
+        es: 'Los atletas NO cuestionan a los árbitros',
       },
       {
         en: 'Report on time for practices & games',
-        es: 'Llegar puntualmente a todas las prácticas y juegos',
+        es: 'Llegar puntualmente a prácticas y juegos',
       },
       {
-        en: 'Dismissal Safety: Only the coach can authorize students to leave with their parents',
-        es: 'Seguridad de Salida: Únicamente el entrenador puede autorizar que los estudiantes se retiren con sus padres',
+        en: 'Only the coach can authorize students to leave with their parents',
+        es: 'Únicamente el entrenador puede autorizar que los estudiantes se retiren con sus padres',
       },
       {
         en: 'Remain academically eligible',
-        es: 'Mantenerse académicamente elegible todas las semanas',
+        es: 'Mantenerse académicamente elegible',
       },
       {
-        en: 'Take proper care of school-issued uniform',
-        es: 'Cuidar adecuadamente el uniforme proporcionado por la escuela',
+        en: 'Take care of school uniform',
+        es: 'Cuidar el uniforme escolar',
       },
     ],
   },
@@ -336,16 +381,16 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
     bullets: [
       {
         en: 'Players have a total of 3 unexcused practices they are allowed to miss before dismissal from the team.',
-        es: 'Los jugadores tienen un límite total de 3 prácticas sin justificar antes de ser dados de baja del equipo.',
+        es: 'Los jugadores tienen un total de 3 prácticas sin justificar permitidas antes de ser dados de baja del equipo.',
       },
       {
-        en: 'Exemptions with Prior Communication: Appointments, funerals, family emergencies, or illness communicated to the coach in advance are exempt from this rule.',
-        es: 'Exenciones con Comunicación Previa: Citas médicas, funerales, emergencias familiares o enfermedad comunicadas al entrenador con anticipación están exentas de esta regla.',
+        en: 'Prior communication of appointments, funerals, family emergencies, or illness are exempt from this rule.',
+        es: 'La comunicación previa de citas, funerales, emergencias familiares o enfermedad está exenta de esta regla.',
       },
     ],
     highlightNote: {
-      en: 'Key Rule: Communicate BEFORE practice begins so an excused absence is documented cleanly.',
-      es: 'Regla Clave: Comuníquese ANTES de que inicie la práctica para registrar debidamente la ausencia justificada.',
+      en: 'Key Rule: Communicate BEFORE practice starts so excused absences are documented.',
+      es: 'Regla Clave: Avise ANTES de que inicie la práctica para registrar ausencias justificadas.',
     },
   },
   {
@@ -356,26 +401,22 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Primero Estudiante, Después Atleta',
     },
     title: {
-      en: 'Academic Expectations & Weekly Grade Checks',
-      es: 'Expectativas Académicas y Revisiones Semanales de Calificaciones',
+      en: 'Academic Expectations & Grade Checks',
+      es: 'Expectativas Académicas y Revisiones de Calificaciones',
     },
     bullets: [
       {
-        en: 'Procedure: Weekly Grade & Classroom Behavior Checks across every class.',
-        es: 'Procedimiento: Revisión Semanal de Calificaciones y Conducta en el Salón en todas las clases.',
+        en: 'Procedure: Weekly Grade & Behavior Checks are due every Thursday at practice (maintain C / 70%+ and respectful citizenship).',
+        es: 'Procedimiento: Las Revisiones Semanales de Calificaciones y Conducta se entregan cada jueves en la práctica (mantener C / 70%+ y buena conducta).',
       },
       {
-        en: 'Due Date: Grade checks are due every Thursday at practice (maintain C / 70% or higher and respectful behavior).',
-        es: 'Fecha de Entrega: Las boletas se entregan cada jueves en la práctica (mantener C / 70% o más y conducta respetuosa).',
-      },
-      {
-        en: 'Students should keep grades up consistently every week—not scramble the week of games in order to play.',
-        es: 'Los estudiantes deben mantener sus calificaciones al día todas las semanas, sin esperar a la semana de juegos para ponerse al corriente.',
+        en: 'Players must stay on top of classwork consistently—not scramble the week of games in order to play.',
+        es: 'Los jugadores deben mantenerse al día con sus tareas todas las semanas, no apresurarse solo la semana de juegos para poder jugar.',
       },
     ],
     highlightNote: {
-      en: 'Zero-Exception Classroom Rule: If any teacher marks a student ineligible for academics or behavior, the student does not play.',
-      es: 'Regla Sin Excepciones: Si cualquier maestro marca al alumno como no elegible por calificaciones o conducta, el estudiante no juega.',
+      en: 'Zero-Exception Classroom Rule: If any teacher marks a student ineligible for academics or behavior, the student will not play.',
+      es: 'Regla Sin Excepciones: Si cualquier maestro marca al alumno como no elegible por calificaciones o conducta, el alumno no jugará.',
     },
   },
   {
@@ -416,12 +457,12 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
         es: 'Los juegos se realizan hasta dos veces por semana en lunes, martes o jueves.',
       },
       {
-        en: 'Game venues include Monte Vista, Iron Mountain, TCA, & Biltmore (check the live mvteam.win Schedule tab for exact opponent dates & gym addresses).',
-        es: 'Las sedes incluyen Monte Vista, Iron Mountain, TCA y Biltmore (revisa la pestaña Calendario en vivo en mvteam.win para fechas exactas y direcciones de gimnasios).',
+        en: 'Venues include Monte Vista, Iron Mountain, TCA, & Biltmore (see the mvteam.win Schedule tab for exact dates).',
+        es: 'Las sedes incluyen Monte Vista, Iron Mountain, TCA y Biltmore (vea la pestaña Calendario en mvteam.win para fechas exactas).',
       },
       {
-        en: 'Boys & Girls teams alternate starting order across district matchups; district doubleheaders begin as early as 4:15 PM / 4:30 PM (check each game listing on mvteam.win).',
-        es: 'Los equipos Varonil y Femenil alternan el orden de inicio en la liga; las jornadas dobles comienzan desde las 4:15 PM / 4:30 PM (verifica cada juego en mvteam.win).',
+        en: 'Boys & Girls alternate who starts first; game tip-offs begin at 4:15 PM / 4:30 PM.',
+        es: 'Los equipos Varonil y Femenil alternan quién inicia primero; los juegos comienzan a las 4:15 PM / 4:30 PM.',
       },
     ],
   },
@@ -433,21 +474,21 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Rutina Semanal de Prácticas',
     },
     title: {
-      en: 'Practice Schedule & Attendance Requirements',
-      es: 'Horario de Prácticas y Requisitos de Asistencia',
+      en: 'Practice Schedule & Requirements',
+      es: 'Horario de Prácticas y Requisitos',
     },
     bullets: [
       {
-        en: 'Standard weekly practices are held 4 times a week: Monday, Tuesday, Thursday, and Friday from 3:00 PM – 4:00 PM (unless adjusted for half-days/holidays on the mvteam.win weekly alert banner).',
-        es: 'Las prácticas semanales regulares son 4 veces por semana: lunes, martes, jueves y viernes de 3:00 PM a 4:00 PM (salvo ajustes por medios días o feriados en el aviso semanal de mvteam.win).',
+        en: 'Standard practices run 4 times a week: Monday, Tuesday, Thursday, and Friday from 3:00 PM – 4:00 PM (check the mvteam.win weekly alert banner for half-day schedule adjustments).',
+        es: 'Las prácticas regulares son 4 veces por semana: lunes, martes, jueves y viernes de 3:00 PM a 4:00 PM (revise el aviso semanal en mvteam.win para ajustes por medios días).',
       },
       {
         en: 'Missing 3 unexcused practices may lead to removal from the team.',
         es: 'Faltar a 3 prácticas sin justificar puede resultar en la baja del equipo.',
       },
       {
-        en: 'Required Communication: Players/parents are required to communicate with Coach Green or Coach Nair ahead of time if they cannot make a practice or game.',
-        es: 'Comunicación Obligatoria: Jugadores y padres deben avisar con anticipación al Entrenador Green o al Entrenador Nair si no pueden asistir a una práctica o juego.',
+        en: 'Players/parents are required to communicate with Coach Green or Coach Nair in advance if they cannot make a practice or game.',
+        es: 'Jugadores y padres deben comunicarse con anticipación con el Entrenador Green o el Entrenador Nair si no pueden asistir a una práctica o juego.',
       },
     ],
     highlightNote: {
@@ -467,8 +508,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Formulario de Inquietudes del Día de Juego (Distrito)',
     },
     subtitle: {
-      en: 'Official Creighton School District feedback & concern form for game-day matters.',
-      es: 'Formulario oficial del Distrito Escolar Creighton para comentarios o inquietudes relacionadas con los días de juego.',
+      en: 'Official Creighton School District Game Day Concern Form.',
+      es: 'Formulario oficial de inquietudes del día de juego del Distrito Escolar de Creighton.',
     },
     url: GAME_DAY_CONCERN_URL,
     actionLabel: {
@@ -476,8 +517,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Abrir Formulario de Día de Juego ↗',
     },
     secondaryNote: {
-      en: 'Scan the QR code or tap the button directly to open the official district Google Form.',
-      es: 'Escanea el código QR o toca el botón directamente para abrir el formulario oficial del distrito.',
+      en: 'Scan the QR code or tap the button directly to submit game-day feedback to the district.',
+      es: 'Escanea el código QR o toca el botón directamente para enviar comentarios del día de juego al distrito.',
     },
   },
   {
@@ -488,8 +529,8 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: 'Directorio Escolar y de Entrenadores',
     },
     title: {
-      en: 'Monte Vista & District Athletic Contacts',
-      es: 'Contactos Atléticos de Monte Vista y del Distrito',
+      en: 'District & Monte Vista Athletic Contacts',
+      es: 'Contactos Atléticos del Distrito y Monte Vista',
     },
     contacts: [
       {
@@ -542,12 +583,12 @@ export const PRESENTATION_SLIDES: PresentationSlide[] = [
       es: '¡Muchas Gracias!',
     },
     subtitle: {
-      en: '“Thank you for taking the time to review this required Winter Sports information and partner with us for a safe, positive, championship-character 2026–2027 Blue Devils season!”',
-      es: '“¡Gracias por tomarse el tiempo de revisar esta información obligatoria de Deportes de Invierno y colaborar con nosotros para una temporada 2026–2027 segura, positiva y de gran carácter Blue Devils!”',
+      en: '“Thank you for taking time to review this important Winter Sports information and supporting Monte Vista Blue Devils Basketball!”',
+      es: '“¡Gracias por tomarse el tiempo de revisar esta importante información de Deportes de Invierno y apoyar al Básquetbol Monte Vista Blue Devils!”',
     },
     highlightNote: {
-      en: 'Final Step: Complete the 1-minute Parent Digital Acknowledgment Form directly below to notify Co-Coaches Green & Nair.',
-      es: 'Paso Final: Completa el Formulario Digital de Confirmación para Padres justo abajo (toma 1 minuto) para notificar a los Co-Entrenadores Green y Nair.',
+      en: 'Final Step: Complete the 1-minute Parent Digital Acknowledgment Form directly below to log your sign-off with Coach Green & Coach Nair.',
+      es: 'Paso Final: Complete el Formulario de Firma Digital justo abajo (1 minuto) para registrar su confirmación con los entrenadores Green y Nair.',
     },
   },
 ];
@@ -560,19 +601,19 @@ export interface AktivateStatusOption {
 
 export const AKTIVATE_STATUS_OPTIONS: AktivateStatusOption[] = [
   {
-    value: 'Already uploaded & cleared on Aktivate',
-    labelEn: 'Already uploaded & cleared on Aktivate',
-    labelEs: 'Ya subido y aprobado en Aktivate',
+    value: 'Cleared — Physical & Aktivate Completed',
+    labelEn: 'Cleared — Physical & Aktivate Completed',
+    labelEs: 'Aprobado — Examen Físico y Aktivate Completados',
   },
   {
-    value: 'In progress — completing physical / Aktivate upload this week',
-    labelEn: 'In progress — completing physical / Aktivate upload this week',
-    labelEs: 'En proceso — completando el examen físico / registro en Aktivate esta semana',
+    value: 'In Progress — Uploading Physical / Aktivate This Week',
+    labelEn: 'In Progress — Uploading Physical / Aktivate This Week',
+    labelEs: 'En Proceso — Subiendo Examen Físico / Aktivate Esta Semana',
   },
   {
-    value: 'Need assistance with Aktivate or $25 fee waiver referral',
-    labelEn: 'Need assistance with Aktivate or $25 fee waiver referral',
-    labelEs: 'Necesito ayuda con Aktivate o referencia para apoyo con la cuota de $25',
+    value: 'Need Help — Requesting Aktivate Assistance or $25 Fee Waiver Info',
+    labelEn: 'Need Help — Requesting Aktivate Assistance or $25 Fee Waiver Info',
+    labelEs: 'Necesito Ayuda — Solicito Asistencia con Aktivate o Información de Apoyo para la Cuota de $25',
   },
 ];
 
@@ -593,23 +634,23 @@ export const MANDATORY_POLICY_CHECKS: MandatoryPolicyCheck[] = [
   {
     id: 'slides',
     title: {
-      en: '1. Full Presentation Reviewed',
-      es: '1. Presentación Completa Revisada',
+      en: '1. All 17 Slides Reviewed',
+      es: '1. Las 17 Diapositivas Revisadas',
     },
     body: {
-      en: 'I confirm I have viewed and read all 17 slides of the 2026–2027 Monte Vista Winter Sports Parent Presentation.',
-      es: 'Confirmo que he visto y leído las 17 diapositivas de la Presentación para Padres de Deportes de Invierno 2026–2027 de Monte Vista.',
+      en: 'I confirm I have viewed and read the entire 2026–2027 Monte Vista Winter Sports Parent Presentation.',
+      es: 'Confirmo que he visto y leído toda la Presentación para Padres de Deportes de Invierno 2026–2027 de Monte Vista.',
     },
   },
   {
     id: 'aktivate',
     title: {
-      en: '2. Aktivate, $25 Activity Fee & Sports Physical',
-      es: '2. Aktivate, Cuota de $25 y Examen Físico Deportivo',
+      en: '2. Aktivate, $25 Tax-Credit Fee & 2026–27 Physical',
+      es: '2. Aktivate, Cuota de $25 con Crédito Fiscal y Examen Físico 2026–27',
     },
     body: {
-      en: 'I understand a 2026–2027 Sports Physical uploaded to Aktivate and the $25 Tax-Credit Sports Activity Fee (or Assistant Principal waiver arrangement) are required for athletic participation.',
-      es: 'Entiendo que se requiere subir el Examen Físico Deportivo 2026–2027 en Aktivate y cubrir la Cuota de Actividad de $25 con Crédito Fiscal (o solicitar apoyo confidencial con la Subdirectora) para participar.',
+      en: 'I understand a current 2026–2027 Sports Physical uploaded to Aktivate and the $25 Sports Activity Fee (or Assistant Principal waiver) are required to participate.',
+      es: 'Entiendo que se requiere subir el Examen Físico Deportivo 2026–2027 vigente en Aktivate y cubrir la Cuota de Actividad de $25 (o apoyo con la Subdirectora) para participar.',
     },
   },
   {
@@ -619,19 +660,19 @@ export const MANDATORY_POLICY_CHECKS: MandatoryPolicyCheck[] = [
       es: '3. Asistencia y Regla de las 3 Prácticas',
     },
     body: {
-      en: 'I understand practices run Mon/Tue/Thu/Fri (3:00–4:00 PM unless noted for half-days), missing 3 unexcused practices may result in dismissal, and advance coach communication is required for any excused absence.',
-      es: 'Entiendo que las prácticas son lun/mar/jue/vie (3:00–4:00 PM salvo medios días), faltar a 3 prácticas sin justificar puede resultar en baja del equipo y se requiere avisar antes al entrenador para justificar ausencias.',
+      en: 'I understand practices run Mon/Tue/Thu/Fri (3:00–4:00 PM unless adjusted for half-days), 3 unexcused absences may lead to dismissal, and prior coach communication is required for absences.',
+      es: 'Entiendo que las prácticas son lun/mar/jue/vie (3:00–4:00 PM salvo medios días), 3 faltas injustificadas pueden causar baja del equipo y se requiere avisar antes al entrenador.',
     },
   },
   {
     id: 'academics',
     title: {
-      en: '4. Thursday Grade Checks & Coach Sign-Out',
-      es: '4. Revisiones de Calificaciones los Jueves y Salida con el Coach',
+      en: '4. Thursday Grade Checks & Coach Dismissal Safety',
+      es: '4. Revisiones de Calificaciones los Jueves y Seguridad de Salida',
     },
     body: {
-      en: 'I understand academic grade checks are due Thursdays at practice and that only a coach may authorize a student-athlete to leave a game or practice with a parent.',
-      es: 'Entiendo que las boletas de calificaciones se entregan cada jueves en la práctica y que únicamente un entrenador puede autorizar que el estudiante se retire de un juego o práctica con sus padres.',
+      en: 'I understand grade checks are due Thursdays at practice and that only a coach can authorize my child to leave a practice or game with a parent.',
+      es: 'Entiendo que las boletas de calificaciones se entregan los jueves en la práctica y que únicamente un entrenador puede autorizar que mi hijo se retire con sus padres.',
     },
   },
   {
@@ -641,8 +682,8 @@ export const MANDATORY_POLICY_CHECKS: MandatoryPolicyCheck[] = [
       es: '5. Conducta del Estudiante y del Espectador “FANATIC”',
     },
     body: {
-      en: 'Both my family and my student-athlete agree to uphold Creighton School District sportsmanship standards—never questioning referees and cheering positively for everyone.',
-      es: 'Tanto mi familia como mi hijo nos comprometemos a cumplir las normas de espíritu deportivo del Distrito Escolar Creighton: nunca cuestionar a los árbitros y animar positivamente a todos.',
+      en: 'Our family and student-athlete agree to follow Creighton School District sportsmanship rules, never question referees, and cheer positively.',
+      es: 'Nuestra familia y nuestro estudiante-atleta aceptamos seguir las normas de espíritu deportivo del Distrito Escolar de Creighton, nunca cuestionar a los árbitros y animar positivamente.',
     },
   },
 ];
@@ -650,31 +691,32 @@ export const MANDATORY_POLICY_CHECKS: MandatoryPolicyCheck[] = [
 export const PRESENTATION_COPY = {
   en: {
     moduleTitle: 'Required Parent Slides & Sign-Off',
-    moduleBadge: 'Mandatory Clearance · 17 Slides',
+    moduleBadge: 'Mandatory Orientation · 17 Slides',
     moduleSubtitle:
-      'Missed the live Winter Sports Parent Meeting or completing clearance from home? View all 17 required slides below and submit your 1-minute digital acknowledgment directly to Coach Green.',
+      'Required for all Winter Sports families: View all 17 Creighton School District orientation slides from home and submit your 1-minute digital acknowledgment directly to Coach Green & Coach Nair.',
     homeCtaTitle: 'Required Parent Slides & Sign-Off',
     homeCtaButton: 'Open 17-Slide Orientation & Sign-Off →',
-    homeCtaCompletedBadge: 'Completed on this device',
+    homeCtaCompletedBadge: 'Signed on this device',
     slideOf: (current: number, total: number) => `Slide ${current} of ${total}`,
-    viewedCounter: (count: number, total: number) => `Viewed ${count} of ${total}`,
+    viewedCounter: (count: number, total: number) => `Slide ${count} of ${total} Viewed`,
     prevSlide: 'Previous',
     nextSlide: 'Next Slide',
-    scrollModeOn: 'View All Slides Scroll Mode',
+    scrollModeOn: 'Read All 17 Slides on One Page',
     scrollModeOff: 'Back to Slide-by-Slide View',
     markViewedBtn: 'Mark Slide Viewed',
+    markAllReadBtn: 'Mark All 17 Slides Read',
     viewedTag: 'Viewed',
     lockedBanner: (count: number) =>
-      `Please view all 17 slides above to unlock the Parent Acknowledgment Form (Viewed: ${count} of 17)`,
+      `Please view all 17 required slides above to unlock the Parent Acknowledgment Form (Viewed: ${count} of 17)`,
     missingSlidesLabel: 'Still needed — tap to jump:',
-    unlockedBanner: 'All 17 Required Slides Viewed — Ready for Parent Sign-Off Below!',
-    jumpToFormBtn: 'Jump to Parent Sign-Off Form ↓',
-    formHeading: 'Parent Obligation Acknowledgment & Digital Sign-Off',
+    unlockedBanner: 'All 17 Required Slides Viewed — Complete Your Digital Sign-Off Below!',
+    jumpToFormBtn: 'Jump to Digital Sign-Off Form ↓',
+    formHeading: 'Parent Acknowledgment & Digital Signature Form',
     formSub:
-      'Complete once per student-athlete. Instantly emails Co-Coaches Cameron Green & Dhruv Nair and generates your official confirmation receipt.',
+      'Complete once per student-athlete. Logs directly to the Monte Vista Parent Sign-Off Sheet and notifies Co-Coaches Cameron Green & Dhruv Nair.',
     studentLabel: 'Student-Athlete Name',
-    studentPlaceholder: 'Select student-athlete from 2026–27 Boys Roster...',
-    writeInOption: 'Other / Write-In Student Name',
+    studentPlaceholder: 'Select student-athlete from 2026–27 Boys Roster (29 students)...',
+    writeInOption: 'Other / Write-In Student',
     writeInLabel: 'Enter Student Full Name',
     writeInPlaceholder: 'e.g., Jordan Ramirez (7th Grade)',
     parentNameLabel: 'Parent / Legal Guardian Full Name',
@@ -684,56 +726,57 @@ export const PRESENTATION_COPY = {
     emailPlaceholder: 'parent@example.com',
     phoneLabel: 'Parent Cell Phone',
     phonePlaceholder: '(602) 555-0199',
-    aktivateLabel: 'Aktivate & 2026–2027 Sports Physical Quick-Check',
-    policiesHeading: 'Required Policy Acknowledgments (All 5 Must Be Checked)',
-    sigHeading: 'Typed Digital Signature & Timestamp',
-    sigLabel: 'Type Your Full Name as Electronic Signature',
-    sigPlaceholder: 'Must match Parent / Legal Guardian Name above',
-    sigMismatch: 'Typed signature must match the Parent / Legal Guardian Full Name entered above.',
+    aktivateLabel: 'Aktivate & 2026–27 Sports Physical Status',
+    policiesHeading: '5 Mandatory Policy Checkboxes (All 5 Required)',
+    sigHeading: 'Typed Electronic Signature & Timestamp',
+    sigLabel: 'Type Your Full Legal Name to Sign Digitally',
+    sigPlaceholder: 'Type full name matching Parent / Legal Guardian above',
+    sigMismatch: 'Typed signature should match the Parent / Legal Guardian Full Name entered above.',
     timestampLabel: 'Phoenix Time (MST) Stamp',
     submitBtn: 'Submit Required Parent Acknowledgment',
-    submittingBtn: 'Submitting & Notifying Co-Coaches...',
-    validationIncomplete: 'Please complete all required fields, check all 5 policies, and match your typed signature.',
-    receiptTitle: 'Official Parent Orientation Completion Receipt',
+    submittingBtn: 'Submitting to Google Sheet & Co-Coaches...',
+    validationIncomplete:
+      'Please complete all required fields, check all 5 policy boxes, and enter your typed electronic signature.',
+    receiptTitle: 'Blue Devils Parent Orientation Completion Certificate',
     receiptSubtitle: 'Monte Vista Blue Devils Boys Basketball · 2026–2027 Season',
-    receiptVerifiedBadge: '17 of 17 Slides Verified & Digitally Signed',
+    receiptVerifiedBadge: '17 of 17 Slides Verified & Logged with Co-Coaches Green & Nair',
     receiptDeliveryOk:
-      'Confirmation sent directly to Co-Coach Cameron Green (cjgreen@creightonschools.org) & Co-Coach Dhruv Nair (dnair@creightonschools.org) and saved to this device.',
+      'Signed and logged directly to our Monte Vista Google Sheet! Co-Coaches Cameron Green (cjgreen@creightonschools.org) & Dhruv Nair (dnair@creightonschools.org) have been notified automatically.',
     receiptDeliveryFallback:
-      'Saved on this device with your official Verification Code. If your network firewall blocked the instant email, tap “Send Backup Email Copy to Coach Green” below.',
-    printReceiptBtn: 'Print / Save PDF Receipt',
+      'Saved on this device with your official Verification Code. A network firewall interrupted automatic cloud delivery — tap “Send Backup Email Copy to Coach Green” below so we have your record right away.',
+    printReceiptBtn: 'Print / Save Receipt',
     backupEmailBtn: 'Send Backup Email Copy to Coach Green',
     anotherStudentBtn: 'Sign Off for Another Student / Sibling',
-    reviewSlidesAgainBtn: 'Review Slides Again',
   },
   es: {
     moduleTitle: 'Presentación Obligatoria (Firma de Padres)',
-    moduleBadge: 'Requisito Obligatorio · 17 Diapositivas',
+    moduleBadge: 'Orientación Obligatoria · 17 Diapositivas',
     moduleSubtitle:
-      '¿No pudiste asistir a la junta de padres de Deportes de Invierno o estás completando el registro desde casa? Revisa las 17 diapositivas obligatorias y envía tu firma digital de 1 minuto directamente al Entrenador Green.',
+      'Obligatorio para todas las familias de Deportes de Invierno: Revise las 17 diapositivas del Distrito Escolar de Creighton desde casa y envíe su firma digital en 1 minuto a los entrenadores Green y Nair.',
     homeCtaTitle: 'Presentación Obligatoria (Firma de Padres)',
     homeCtaButton: 'Abrir Presentación de 17 Diapositivas y Firmar →',
-    homeCtaCompletedBadge: 'Completada en este dispositivo',
+    homeCtaCompletedBadge: 'Firmado en este dispositivo',
     slideOf: (current: number, total: number) => `Diapositiva ${current} de ${total}`,
     viewedCounter: (count: number, total: number) => `Vistas: ${count} de ${total}`,
     prevSlide: 'Anterior',
     nextSlide: 'Siguiente',
-    scrollModeOn: 'Ver Todas en Modo Desplazamiento',
+    scrollModeOn: 'Leer las 17 Diapositivas en Una Página',
     scrollModeOff: 'Volver a Vista por Diapositiva',
     markViewedBtn: 'Marcar como Vista',
+    markAllReadBtn: 'Marcar las 17 Diapositivas como Leídas',
     viewedTag: 'Vista',
     lockedBanner: (count: number) =>
-      `Por favor revisa las 17 diapositivas arriba para desbloquear el Formulario de Firma de Padres (Vistas: ${count} de 17)`,
+      `Por favor revise las 17 diapositivas obligatorias arriba para desbloquear el formulario de firma (Vistas: ${count} de 17)`,
     missingSlidesLabel: 'Faltan por revisar — toca para ir:',
-    unlockedBanner: '¡Las 17 Diapositivas Obligatorias Fueron Vistas — Listo para Firmar Abajo!',
-    jumpToFormBtn: 'Ir al Formulario de Firma ↓',
-    formHeading: 'Confirmación Obligatoria y Firma Digital de Padres',
+    unlockedBanner: '¡Las 17 diapositivas fueron revisadas — Complete su firma digital abajo!',
+    jumpToFormBtn: 'Ir al Formulario de Firma Digital ↓',
+    formHeading: 'Formulario de Confirmación y Firma Digital de Padres',
     formSub:
-      'Complétalo una vez por estudiante-atleta. Notifica al instante a los Co-Entrenadores Cameron Green y Dhruv Nair y genera tu comprobante oficial.',
+      'Complete una vez por estudiante-atleta. Se registra directamente en la hoja oficial de Monte Vista y notifica a los Co-Entrenadores Cameron Green y Dhruv Nair.',
     studentLabel: 'Nombre del Estudiante-Atleta',
-    studentPlaceholder: 'Selecciona al estudiante del plantel varonil 2026–27...',
+    studentPlaceholder: 'Seleccione al estudiante del plantel varonil 2026–27 (29 alumnos)...',
     writeInOption: 'Otro / Escribir Nombre del Estudiante',
-    writeInLabel: 'Escribe el Nombre Completo del Estudiante',
+    writeInLabel: 'Escriba el Nombre Completo del Estudiante',
     writeInPlaceholder: 'ej. Jordan Ramirez (7.° Grado)',
     parentNameLabel: 'Nombre Completo del Padre / Madre / Tutor Legal',
     parentNamePlaceholder: 'Nombre y Apellido',
@@ -742,37 +785,40 @@ export const PRESENTATION_COPY = {
     emailPlaceholder: 'familia@ejemplo.com',
     phoneLabel: 'Teléfono Celular del Padre / Tutor',
     phonePlaceholder: '(602) 555-0199',
-    aktivateLabel: 'Estado Rápido de Aktivate y Examen Físico 2026–2027',
-    policiesHeading: 'Confirmaciones Obligatorias (Debe Marcar las 5 Casillas)',
-    sigHeading: 'Firma Digital Escrita y Fecha/Hora',
-    sigLabel: 'Escribe tu Nombre Completo como Firma Electrónica',
-    sigPlaceholder: 'Debe coincidir con el Nombre del Padre / Tutor arriba',
+    aktivateLabel: 'Estado de Aktivate y Examen Físico Deportivo 2026–27',
+    policiesHeading: '5 Casillas Obligatorias (Todas Requeridas)',
+    sigHeading: 'Firma Electrónica Escrita y Fecha/Hora',
+    sigLabel: 'Escriba su Nombre Legal Completo para Firmar Digitalmente',
+    sigPlaceholder: 'Escriba su nombre completo igual que arriba',
     sigMismatch: 'La firma escrita debe coincidir con el Nombre Completo del Padre / Tutor ingresado arriba.',
     timestampLabel: 'Registro de Hora de Phoenix (MST)',
     submitBtn: 'Enviar Confirmación Obligatoria de Padres',
-    submittingBtn: 'Enviando y Notificando a los Co-Entrenadores...',
+    submittingBtn: 'Enviando a Google Sheets y Co-Entrenadores...',
     validationIncomplete:
-      'Por favor completa todos los campos obligatorios, marca las 5 casillas y verifica que tu firma coincida.',
-    receiptTitle: 'Comprobante Oficial de Orientación para Padres',
+      'Por favor complete todos los campos obligatorios, marque las 5 casillas e ingrese su firma electrónica.',
+    receiptTitle: 'Certificado de Orientación para Padres Blue Devils',
     receiptSubtitle: 'Monte Vista Blue Devils Básquetbol Varonil · Temporada 2026–2027',
-    receiptVerifiedBadge: '17 de 17 Diapositivas Verificadas y Firmado Digitalmente',
+    receiptVerifiedBadge: '17 de 17 Diapositivas Verificadas y Registradas con Green y Nair',
     receiptDeliveryOk:
-      'Confirmación enviada directamente a los Co-Entrenadores Cameron Green (cjgreen@creightonschools.org) y Dhruv Nair (dnair@creightonschools.org) y guardada en este dispositivo.',
+      '¡Firmado y registrado directamente en nuestra hoja oficial de Google Sheets! Los Co-Entrenadores Cameron Green (cjgreen@creightonschools.org) y Dhruv Nair (dnair@creightonschools.org) fueron notificados automáticamente.',
     receiptDeliveryFallback:
-      'Guardado en este dispositivo con tu Código de Verificación oficial. Si la red bloqueó el envío automático, toca “Enviar Copia de Respaldo por Correo al Coach Green” abajo.',
-    printReceiptBtn: 'Imprimir / Guardar Recibo PDF',
+      'Guardado en este dispositivo con su Código de Verificación oficial. La red interrumpió el envío automático — toque “Enviar Copia de Respaldo por Correo al Coach Green” abajo para asegurar el registro.',
+    printReceiptBtn: 'Imprimir / Guardar Recibo',
     backupEmailBtn: 'Enviar Copia de Respaldo por Correo al Coach Green',
     anotherStudentBtn: 'Firmar para Otro Estudiante / Hermano',
-    reviewSlidesAgainBtn: 'Revisar Diapositivas de Nuevo',
   },
 } as const;
 
-export function getTierDisplayLabel(
-  tier: 'roster' | 'reserve' | 'ops' | string,
-  lang: ParentLang
-): string {
-  if (tier === 'roster') return lang === 'es' ? 'Jugador del Plantel Oficial' : 'Roster Player';
-  if (tier === 'reserve') return lang === 'es' ? 'Reserva Activa' : 'Active Reserve';
-  if (tier === 'ops') return lang === 'es' ? 'Equipo de Operaciones Blue Devils' : 'Blue Devils Ops Crew';
-  return lang === 'es' ? 'Programa Varonil' : 'Boys Program';
+export function getDivisionDisplayLabel(division: string, lang: ParentLang): string {
+  const lower = division.toLowerCase();
+  if (lower.includes('roster')) {
+    return lang === 'es' ? 'Plantel Oficial' : 'Official Team Roster';
+  }
+  if (lower.includes('reserve')) {
+    return lang === 'es' ? 'Reserva Activa' : 'Active Reserve';
+  }
+  if (lower.includes('ops')) {
+    return lang === 'es' ? 'Equipo de Operaciones Blue Devils' : 'Blue Devils Ops Crew';
+  }
+  return division || (lang === 'es' ? 'Programa Varonil' : 'Boys Program');
 }

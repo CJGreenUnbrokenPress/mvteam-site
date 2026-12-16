@@ -50,7 +50,9 @@ interface TodayScheduleTabProps {
   publicState: PublicProgramState;
   resolvedBoysSchedule: ScheduleGame[];
   resolvedGirlsSchedule: ScheduleGame[];
-  onJumpToTab: (tab: 'cards' | 'tools' | 'parents' | 'players' | 'coach-tools' | 'coach') => void;
+  onJumpToTab: (
+    tab: 'slides' | 'cards' | 'tools' | 'parents' | 'players' | 'coach-tools' | 'coach'
+  ) => void;
   onJumpToParentSlides?: () => void;
 }
 
