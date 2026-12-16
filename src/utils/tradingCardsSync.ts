@@ -14,6 +14,16 @@ import {
   TradingCardsRosterState,
   TradingCardSlot,
 } from '../data/tradingCardsData';
+import {
+  COMMITTED_CARD_CODE_SET,
+  isCommittedMember,
+  isPurgedStudent,
+  loadCommittedCardMetaOverrides,
+  loadJerseyOverrides,
+  normalizeCardCode,
+  saveCommittedCardMetaOverrides,
+  saveJerseyOverrides,
+} from '../data/masterRoster21';
 import { getAppsScriptUrl } from './appsScript';
 import { safeGetStorage, safeSetStorage } from './helpers';
 
@@ -22,25 +32,10 @@ export const TRADING_CARDS_ROSTER_KEY_GIRLS = 'tradingCardsGirlsRoster_v2';
 export const TRADING_CARDS_IMG_CHUNK_PREFIX_BOYS = 'tradingCardsImgs_v2_part';
 export const TRADING_CARDS_IMG_CHUNK_PREFIX_GIRLS = 'tradingCardsGirlsImgs_part';
 
-const LOCAL_ROSTER_KEY_BOYS = 'mv_trading_cards_roster_v7';
 const LOCAL_ROSTER_KEY_GIRLS = 'mv_trading_cards_girls_roster_v2';
-const LOCAL_IMGS_KEY_BOYS = 'mv_trading_cards_imgs_v2';
+const LOCAL_IMGS_KEY_BOYS = 'mv_trading_cards_imgs_v21';
 const LOCAL_IMGS_KEY_GIRLS = 'mv_trading_cards_girls_imgs_v1';
 const MAX_SHEET_CELL_CHARS = 44000;
-
-// Permanently purged duplicate cards (#28, #31) and 8 streamlined former Ops Crew card codes
-const PURGED_BOYS_CARD_CODES = new Set([
-  '04',
-  '05',
-  '08',
-  '09',
-  '14',
-  '21',
-  '24',
-  '26',
-  '28',
-  '31',
-]);
 
 export interface CompressedCardImage {
   dataUrl: string;
@@ -62,7 +57,7 @@ function getKeysForTeam(team: ScheduleTeam) {
   return {
     cloudRosterKey: TRADING_CARDS_ROSTER_KEY_BOYS,
     cloudImgPrefix: TRADING_CARDS_IMG_CHUNK_PREFIX_BOYS,
-    localRosterKey: LOCAL_ROSTER_KEY_BOYS,
+    localRosterKey: '',
     localImgsKey: LOCAL_IMGS_KEY_BOYS,
   };
 }
@@ -112,44 +107,62 @@ export function normalizeTradingCardsState(
   for (const item of rawCards) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
-    const code =
+    const rawCode =
       typeof obj.cardCode === 'string' && obj.cardCode.trim()
         ? obj.cardCode.trim().toUpperCase()
         : typeof obj.cardNumber === 'number'
           ? (team === 'girls' ? 'G' : '') + String(obj.cardNumber).padStart(2, '0')
           : '';
+    const code = team === 'boys' ? normalizeCardCode(rawCode) : rawCode;
     if (!code) continue;
-    // Skip deleted duplicate Boys cards (#28, #31) and 8 purged former Ops Crew cards
-    if (team === 'boys' && PURGED_BOYS_CARD_CODES.has(code)) continue;
+    const rawName = typeof obj.displayName === 'string' ? obj.displayName : '';
+    // Boys roster is strictly allowlisted to the 21 committed members in MASTER_PROGRAM_21
+    if (team === 'boys') {
+      if (isPurgedStudent(rawName, code) || !COMMITTED_CARD_CODE_SET.has(code)) {
+        continue;
+      }
+      if (rawName && !isCommittedMember(rawName, code)) {
+        continue;
+      }
+    }
     savedByCode.set(code, obj);
-    if (!defaultByCode.has(code)) {
+    if (team === 'girls' && !defaultByCode.has(code)) {
       extraSavedCodes.push(code);
     }
   }
 
+  const localJerseys = team === 'boys' ? loadJerseyOverrides() : {};
+
   const mergedCards: TradingCardSlot[] = defaults.map((def) => {
     const saved = savedByCode.get(def.cardCode);
-    if (!saved) return def;
+    const localJersey = team === 'boys' ? localJerseys[def.displayName] : undefined;
+    if (!saved) {
+      return localJersey ? { ...def, jerseyNumber: sanitizeJerseyNumber(localJersey) } : def;
+    }
+
+    if (team === 'boys') {
+      // Boys roster tier, role, grade, and displayName are ALWAYS authoritative from MASTER_PROGRAM_21.
+      // Only jersey numbers, coach shout-outs, and visibility flags merge from cloud/local overrides.
+      const savedJersey =
+        typeof saved.jerseyNumber === 'string' ? sanitizeJerseyNumber(saved.jerseyNumber) : 'TBD';
+      const resolvedJersey =
+        savedJersey !== 'TBD' ? savedJersey : localJersey ? sanitizeJerseyNumber(localJersey) : 'TBD';
+      return {
+        ...def,
+        jerseyNumber: resolvedJersey,
+        shoutOut:
+          typeof saved.shoutOut === 'string'
+            ? sanitizeFerpaShoutOut(saved.shoutOut)
+            : def.shoutOut,
+        visible: typeof saved.visible === 'boolean' ? saved.visible : true,
+        isTemplatePlaceholder: false,
+      };
+    }
+
     const tier = normalizeTier(saved.tier, def.tier);
     const role = tier === 'ops' ? 'OPS' : normalizeRole(saved.role, def.role);
     const savedNameRaw =
       typeof saved.displayName === 'string' ? sanitizeCardDisplayName(saved.displayName) : '';
-    // Upgrade legacy partial names saved in older cloud snapshots to full official 2026-27 names
-    let resolvedName = savedNameRaw || def.displayName;
-    if (team === 'boys') {
-      const lower = resolvedName.toLowerCase();
-      if (def.cardCode === '20' && (lower === 'ervin' || lower === 'irvin')) {
-        resolvedName = 'Irvin Cruz Bastidas';
-      } else if (def.cardCode === '15' && lower === 'martin') {
-        resolvedName = 'Martin Barraza';
-      } else if (def.cardCode === '19' && lower === 'jorge') {
-        resolvedName = 'Jorge Barraza';
-      } else if (def.cardCode === '30' && (lower === 'troy krumm' || lower === 'troy krum')) {
-        resolvedName = 'Troy Crum';
-      } else if (def.cardCode === '03' && (lower === 'kaden williams' || lower === 'kaden')) {
-        resolvedName = 'Kaiden Williams';
-      }
-    }
     return {
       ...def,
       tier,
@@ -158,48 +171,50 @@ export function normalizeTradingCardsState(
         typeof saved.jerseyNumber === 'string'
           ? sanitizeJerseyNumber(saved.jerseyNumber)
           : def.jerseyNumber,
-      displayName: resolvedName,
+      displayName: savedNameRaw || def.displayName,
       grade: normalizeGrade(saved.grade) || def.grade,
       shoutOut:
         typeof saved.shoutOut === 'string'
           ? sanitizeFerpaShoutOut(saved.shoutOut)
           : def.shoutOut,
       visible: typeof saved.visible === 'boolean' ? saved.visible : true,
-      isTemplatePlaceholder: team === 'girls' ? !savedNameRaw : false,
+      isTemplatePlaceholder: !savedNameRaw,
     };
   });
 
-  // Restore any Coach-added extra slots
-  for (const code of Array.from(new Set(extraSavedCodes))) {
-    const saved = savedByCode.get(code);
-    if (!saved) continue;
-    const num =
-      typeof saved.cardNumber === 'number'
-        ? saved.cardNumber
-        : Number.parseInt(code.replace(/[^0-9]/g, ''), 10) || 32;
-    const tier = normalizeTier(saved.tier, 'roster');
-    const role = tier === 'ops' ? 'OPS' : normalizeRole(saved.role, 'SG');
-    mergedCards.push({
-      cardNumber: num,
-      cardCode: code,
-      team,
-      tier,
-      role,
-      jerseyNumber:
-        typeof saved.jerseyNumber === 'string' ? sanitizeJerseyNumber(saved.jerseyNumber) : 'TBD',
-      filename:
-        typeof saved.filename === 'string' && saved.filename.trim()
-          ? saved.filename.trim()
-          : `mv_${team}_card_${code}.png`,
-      assetPath: '',
-      bundledDataUrl: '',
-      displayName:
-        typeof saved.displayName === 'string' ? sanitizeCardDisplayName(saved.displayName) : '',
-      grade: normalizeGrade(saved.grade),
-      shoutOut: typeof saved.shoutOut === 'string' ? sanitizeFerpaShoutOut(saved.shoutOut) : '',
-      visible: typeof saved.visible === 'boolean' ? saved.visible : true,
-      isExtra: true,
-    });
+  // Only Girls template supports coach-added extra slots; Boys is locked to MASTER_PROGRAM_21
+  if (team === 'girls') {
+    for (const code of Array.from(new Set(extraSavedCodes))) {
+      const saved = savedByCode.get(code);
+      if (!saved) continue;
+      const num =
+        typeof saved.cardNumber === 'number'
+          ? saved.cardNumber
+          : Number.parseInt(code.replace(/[^0-9]/g, ''), 10) || 32;
+      const tier = normalizeTier(saved.tier, 'roster');
+      const role = tier === 'ops' ? 'OPS' : normalizeRole(saved.role, 'SG');
+      mergedCards.push({
+        cardNumber: num,
+        cardCode: code,
+        team,
+        tier,
+        role,
+        jerseyNumber:
+          typeof saved.jerseyNumber === 'string' ? sanitizeJerseyNumber(saved.jerseyNumber) : 'TBD',
+        filename:
+          typeof saved.filename === 'string' && saved.filename.trim()
+            ? saved.filename.trim()
+            : `mv_${team}_card_${code}.png`,
+        assetPath: '',
+        bundledDataUrl: '',
+        displayName:
+          typeof saved.displayName === 'string' ? sanitizeCardDisplayName(saved.displayName) : '',
+        grade: normalizeGrade(saved.grade),
+        shoutOut: typeof saved.shoutOut === 'string' ? sanitizeFerpaShoutOut(saved.shoutOut) : '',
+        visible: typeof saved.visible === 'boolean' ? saved.visible : true,
+        isExtra: true,
+      });
+    }
   }
 
   return {
@@ -211,26 +226,52 @@ export function normalizeTradingCardsState(
   };
 }
 
+/**
+ * ALWAYS derives the Boys roster directly from MASTER_PROGRAM_21 merged with
+ * jersey number overrides (`{ [studentName]: jerseyNumber }`) — NEVER loads a
+ * cached roster array from localStorage.
+ */
 export function loadCachedTradingCardsRoster(team: ScheduleTeam = 'boys'): TradingCardsRosterState {
+  if (team === 'boys') {
+    const jerseyOverrides = loadJerseyOverrides();
+    const meta = loadCommittedCardMetaOverrides();
+    const hiddenSet = new Set(meta.hiddenCardCodes || []);
+    const cards = createDefaultTradingCardSlots().map((slot) => ({
+      ...slot,
+      jerseyNumber: jerseyOverrides[slot.displayName]
+        ? sanitizeJerseyNumber(jerseyOverrides[slot.displayName])
+        : slot.jerseyNumber,
+      shoutOut: meta.shoutOuts?.[slot.cardCode] || slot.shoutOut,
+      visible: !hiddenSet.has(slot.cardCode),
+    }));
+    return {
+      ...DEFAULT_TRADING_CARDS_STATE,
+      requireFamilyPinForFaces: Boolean(meta.requireFamilyPinForFaces),
+      cards,
+    };
+  }
+
   const { localRosterKey } = getKeysForTeam(team);
   const raw = safeGetStorage(localRosterKey, '');
   if (!raw) {
-    return team === 'girls' ? DEFAULT_GIRLS_TRADING_CARDS_STATE : DEFAULT_TRADING_CARDS_STATE;
+    return DEFAULT_GIRLS_TRADING_CARDS_STATE;
   }
   try {
     return normalizeTradingCardsState(JSON.parse(raw), team);
   } catch {
-    return team === 'girls' ? DEFAULT_GIRLS_TRADING_CARDS_STATE : DEFAULT_TRADING_CARDS_STATE;
+    return DEFAULT_GIRLS_TRADING_CARDS_STATE;
   }
 }
 
 function serializeRosterForStorage(state: TradingCardsRosterState): string {
+  const safeCards =
+    state.cards.filter((c) => c.team !== 'boys' || COMMITTED_CARD_CODE_SET.has(c.cardCode));
   const compact = {
     version: 2,
     requireFamilyPinForFaces: state.requireFamilyPinForFaces,
     imageChunkCount: state.imageChunkCount,
     updatedAt: state.updatedAt,
-    cards: state.cards.map((c) => ({
+    cards: safeCards.map((c) => ({
       cardNumber: c.cardNumber,
       cardCode: c.cardCode,
       team: c.team,
@@ -248,10 +289,41 @@ function serializeRosterForStorage(state: TradingCardsRosterState): string {
   return JSON.stringify(compact);
 }
 
+/**
+ * For Boys, NEVER persists a roster array in localStorage — only saves the
+ * lightweight `{ [studentName]: jerseyNumber }` override map & card display metadata.
+ */
 export function saveCachedTradingCardsRoster(
   state: TradingCardsRosterState,
   team: ScheduleTeam = 'boys'
 ): void {
+  if (team === 'boys') {
+    const jerseyMap: Record<string, string> = {};
+    const shoutOuts: Record<string, string> = {};
+    const hiddenCardCodes: string[] = [];
+    for (const card of state.cards) {
+      if (!COMMITTED_CARD_CODE_SET.has(card.cardCode)) continue;
+      const cleanJersey = sanitizeJerseyNumber(card.jerseyNumber);
+      if (cleanJersey !== 'TBD') {
+        jerseyMap[card.displayName] = cleanJersey;
+      }
+      const cleanNote = sanitizeFerpaShoutOut(card.shoutOut);
+      if (cleanNote) {
+        shoutOuts[card.cardCode] = cleanNote;
+      }
+      if (!card.visible) {
+        hiddenCardCodes.push(card.cardCode);
+      }
+    }
+    saveJerseyOverrides(jerseyMap);
+    saveCommittedCardMetaOverrides({
+      requireFamilyPinForFaces: state.requireFamilyPinForFaces,
+      shoutOuts,
+      hiddenCardCodes,
+    });
+    return;
+  }
+
   const { localRosterKey } = getKeysForTeam(team);
   safeSetStorage(localRosterKey, serializeRosterForStorage(state));
 }
@@ -265,6 +337,7 @@ export function loadCachedTradingCardImages(team: ScheduleTeam = 'boys'): Tradin
     if (!parsed || typeof parsed !== 'object') return {};
     const clean: TradingCardImageMap = {};
     for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (team === 'boys' && !COMMITTED_CARD_CODE_SET.has(normalizeCardCode(k))) continue;
       if (typeof v === 'string' && v.startsWith('data:image/')) {
         clean[k] = v;
       }
@@ -280,7 +353,12 @@ export function saveCachedTradingCardImages(
   team: ScheduleTeam = 'boys'
 ): void {
   const { localImgsKey } = getKeysForTeam(team);
-  safeSetStorage(localImgsKey, JSON.stringify(images));
+  const filtered: TradingCardImageMap = {};
+  for (const [k, v] of Object.entries(images)) {
+    if (team === 'boys' && !COMMITTED_CARD_CODE_SET.has(normalizeCardCode(k))) continue;
+    filtered[k] = v;
+  }
+  safeSetStorage(localImgsKey, JSON.stringify(filtered));
 }
 
 /**

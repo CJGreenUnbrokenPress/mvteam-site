@@ -22,6 +22,7 @@ import {
   SHELL_COPY,
   TeamPhoto,
 } from '../data/programData';
+import { isPurgedStudent } from '../data/masterRoster21';
 import { fetchFamilyPhotos, sortPhotosByOrder } from '../utils/appsScript';
 import { DrivePhotoImg } from './DrivePhotoImg';
 
@@ -94,14 +95,16 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
     }
   };
 
-  // Merge public + unlocked family photos in exact sortOrder
+  // Merge public + unlocked family photos in exact sortOrder, filtering out any purged students
   const visiblePhotos = useMemo(() => {
     const map = new Map<string, TeamPhoto>();
     for (const p of teamPublicPhotos) {
+      if (isPurgedStudent(p.caption) || isPurgedStudent(p.captionEs)) continue;
       map.set(p.id, p);
     }
     if (familyUnlocked) {
       for (const p of familyPhotos) {
+        if (isPurgedStudent(p.caption) || isPurgedStudent(p.captionEs)) continue;
         map.set(p.id, p);
       }
     }

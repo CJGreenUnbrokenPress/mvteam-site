@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Eye, Lock, RotateCw, Shield } from 'lucide-react';
+import { Award, BookOpen, Eye, Lock, RotateCw, Shield } from 'lucide-react';
 import { ParentLang, PROGRAM_INFO } from '../data/programData';
 import {
   formatGradeLabel,
@@ -92,8 +92,9 @@ export const TradingCardItem: React.FC<TradingCardItemProps> = ({
                 className="absolute top-0 inset-x-0 z-20 px-2 py-1.5 flex items-center justify-between gap-1 bg-gradient-to-b from-slate-950/90 via-slate-950/65 to-transparent"
               >
                 <span
-                  className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wide leading-none ${tierMeta.badgeClass}`}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wide leading-none ${tierMeta.badgeClass}`}
                 >
+                  {isOps && <Award className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />}
                   {tierBadgeLabel}
                 </span>
                 <span className="inline-flex items-center gap-1 shrink-0">

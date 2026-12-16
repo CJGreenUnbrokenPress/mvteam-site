@@ -21,6 +21,7 @@ import {
   TradingCardsRosterState,
   TradingCardSlot,
 } from '../data/tradingCardsData';
+import { isCommittedMember } from '../data/masterRoster21';
 import {
   fetchTradingCardsFromCloud,
   loadCachedTradingCardImages,
@@ -89,8 +90,13 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
   }, [activeTeam]);
 
   const visibleCards = useMemo(
-    () => rosterState.cards.filter((c) => c.visible !== false),
-    [rosterState.cards]
+    () =>
+      rosterState.cards.filter(
+        (c) =>
+          c.visible !== false &&
+          (activeTeam !== 'boys' || isCommittedMember(c.displayName, c.cardCode))
+      ),
+    [rosterState.cards, activeTeam]
   );
 
   const tierCounts = useMemo(() => {

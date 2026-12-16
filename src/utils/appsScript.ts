@@ -20,6 +20,7 @@ import {
   TeamPhoto,
   TeamProgramSlice,
 } from '../data/programData';
+import { isPurgedStudent } from '../data/masterRoster21';
 import { getPhoenixNow, safeGetStorage, safeSetStorage } from './helpers';
 
 const PUBLIC_STATE_CACHE_KEY = 'mv_public_state_v4';
@@ -102,13 +103,21 @@ export function normalizePhoto(item: unknown, fallbackIndex = 0): TeamPhoto | nu
         ? Number(p.sortOrder)
         : fallbackIndex;
 
+  const caption = String(p.caption || 'Practice Highlight');
+  const captionEs =
+    typeof p.captionEs === 'string' && p.captionEs.trim() ? p.captionEs.trim() : undefined;
+
+  // Exclude individual polaroids of the 8 former Ops students who left the program
+  if (isPurgedStudent(caption) || (captionEs && isPurgedStudent(captionEs))) {
+    return null;
+  }
+
   return {
     id,
     fileId: rawFileId,
     driveFileId: rawFileId,
-    caption: String(p.caption || 'Practice Highlight'),
-    captionEs:
-      typeof p.captionEs === 'string' && p.captionEs.trim() ? p.captionEs.trim() : undefined,
+    caption,
+    captionEs,
     date,
     dateIso: date,
     chapter:

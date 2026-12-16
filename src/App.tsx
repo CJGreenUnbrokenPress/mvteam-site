@@ -20,6 +20,14 @@ import {
 } from './data/programData';
 import { PlayerRoleKey, TradingCardSlot } from './data/tradingCardsData';
 import {
+  bustStaleRosterLocalStorage,
+  ROSTER_BUILD_STAMP_EN,
+  ROSTER_BUILD_STAMP_ES,
+} from './data/masterRoster21';
+
+// Immediately bust stale pre-v21 roster caches before any component hydrates state
+bustStaleRosterLocalStorage();
+import {
   getPhoenixNow,
   safeGetStorage,
   safeSetStorage,
@@ -655,6 +663,9 @@ export function App() {
                   {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}) &amp;{' '}
                   {PROGRAM_INFO.coCoach} ({PROGRAM_INFO.coCoachEmail}) ·{' '}
                   {lang === 'es' ? 'Femenil:' : 'Girls:'} {PROGRAM_INFO.girlsCoach}
+                </p>
+                <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-extrabold text-slate-600">
+                  {lang === 'es' ? ROSTER_BUILD_STAMP_ES : ROSTER_BUILD_STAMP_EN}
                 </p>
               </div>
             </div>

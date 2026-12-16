@@ -1,4 +1,5 @@
-import { PlayerRoleKey, TradingCardImageMap, TradingCardSlot } from './tradingCardsData';
+import { getRoleMeta, PlayerRoleKey, TradingCardImageMap, TradingCardSlot } from './tradingCardsData';
+import { MASTER_ON_COURT_17 } from './masterRoster21';
 
 export interface CohesionPlayer {
   /** Exact canonical key sent to the Google Apps Script cohesion workbook */
@@ -25,130 +26,22 @@ export const SURVEY_ROUND_OPTIONS = [
 export type SurveyRoundOption = (typeof SURVEY_ROUND_OPTIONS)[number];
 
 /**
- * Exact 17 On-Court Squad players evaluated equally.
+ * Exact 17 On-Court Squad players derived directly from MASTER_ON_COURT_17 (12 Roster + 5 Reserves).
  * Notice: ZERO 01–17 numbering and ZERO Roster vs. Reserve tier labels are exposed in the survey.
  */
-export const COHESION_SQUAD_17: readonly CohesionPlayer[] = [
-  {
-    name: 'Abdiel Mendoza',
-    displayName: 'Abdiel Mendoza',
-    position: 'Center (C)',
-    positionEs: 'Pívot (C)',
-    roleKey: 'C',
-  },
-  {
-    name: 'Angel Frias',
-    displayName: 'Angel Frias',
-    position: 'Center (C)',
-    positionEs: 'Pívot (C)',
-    roleKey: 'C',
-  },
-  {
-    name: 'Ariel Valdez Cardenas',
-    displayName: 'Ariel Valdez Cardenas',
-    position: 'Small Forward (SF)',
-    positionEs: 'Alero (SF)',
-    roleKey: 'SF',
-  },
-  {
-    name: 'Bailey Larson',
-    displayName: 'Bailey Larson',
-    position: 'Small Forward (SF)',
-    positionEs: 'Alero (SF)',
-    roleKey: 'SF',
-  },
-  {
-    name: 'Darren Nesbitt',
-    displayName: 'Darren Nesbitt',
-    position: 'Power Forward (PF)',
-    positionEs: 'Ala-Pívot (PF)',
-    roleKey: 'PF',
-  },
-  {
-    name: 'Dominic Carrasco',
-    displayName: 'Dominic Carrasco',
-    position: 'Power Forward (PF)',
-    positionEs: 'Ala-Pívot (PF)',
-    roleKey: 'PF',
-  },
-  {
-    name: 'Eddie Hernandez',
-    displayName: 'Eddie Hernandez',
-    position: 'Power Forward (PF)',
-    positionEs: 'Ala-Pívot (PF)',
-    roleKey: 'PF',
-  },
-  {
-    name: 'Iker Dominguez',
-    displayName: 'Iker Dominguez',
-    position: 'Small Forward (SF)',
-    positionEs: 'Alero (SF)',
-    roleKey: 'SF',
-  },
-  {
-    name: 'Irvin Cruz Bastidas',
-    displayName: 'Irvin Cruz Bastidas',
-    position: 'Power Forward (PF)',
-    positionEs: 'Ala-Pívot (PF)',
-    roleKey: 'PF',
-  },
-  {
-    name: 'Jorge Barraza',
-    displayName: 'Jorge Barraza',
-    position: 'Point Guard (PG)',
-    positionEs: 'Base (PG)',
-    roleKey: 'PG',
-  },
-  {
-    name: 'Kaden Williams',
-    displayName: 'Kaiden Williams',
-    position: 'Point Guard (PG)',
-    positionEs: 'Base (PG)',
-    roleKey: 'PG',
-  },
-  {
-    name: 'Martin Barraza',
-    displayName: 'Martin Barraza',
-    position: 'Shooting Guard (SG)',
-    positionEs: 'Escolta (SG)',
-    roleKey: 'SG',
-  },
-  {
-    name: 'Martin Tony Zepeda',
-    displayName: 'Martin Tony Zepeda',
-    position: 'Small Forward (SF)',
-    positionEs: 'Alero (SF)',
-    roleKey: 'SF',
-  },
-  {
-    name: 'Michael Lowry',
-    displayName: 'Michael Lowry',
-    position: 'Point Guard (PG)',
-    positionEs: 'Base (PG)',
-    roleKey: 'PG',
-  },
-  {
-    name: 'Roman Banda Sosa',
-    displayName: 'Roman Banda Sosa',
-    position: 'Shooting Guard (SG)',
-    positionEs: 'Escolta (SG)',
-    roleKey: 'SG',
-  },
-  {
-    name: 'Troy Krumm',
-    displayName: 'Troy Crum',
-    position: 'Center (C)',
-    positionEs: 'Pívot (C)',
-    roleKey: 'C',
-  },
-  {
-    name: 'Uriel Perez',
-    displayName: 'Uriel Perez',
-    position: 'Shooting Guard (SG)',
-    positionEs: 'Escolta (SG)',
-    roleKey: 'SG',
-  },
-] as const;
+export const COHESION_SQUAD_17: readonly CohesionPlayer[] = [...MASTER_ON_COURT_17]
+  .map((member) => {
+    const roleKey = member.role as Exclude<PlayerRoleKey, 'OPS'>;
+    const roleMeta = getRoleMeta(roleKey);
+    return {
+      name: member.sheetName,
+      displayName: member.name,
+      position: roleMeta.badgeLabelEn,
+      positionEs: roleMeta.badgeLabelEs,
+      roleKey,
+    };
+  })
+  .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
 export interface CultureAffirmation {
   id: string;

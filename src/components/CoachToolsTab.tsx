@@ -22,6 +22,7 @@ import {
   TradingCardsRosterState,
   TradingCardSlot,
 } from '../data/tradingCardsData';
+import { isCommittedMember } from '../data/masterRoster21';
 import {
   fetchTradingCardsFromCloud,
   loadCachedTradingCardsRoster,
@@ -626,7 +627,12 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
   // All 21 authoritative Boys students, strictly sorted alphabetically by First Name
   const allStudentsSorted = useMemo(() => {
     return rosterState.cards
-      .filter((c) => c.visible !== false && c.displayName.trim().length > 0)
+      .filter(
+        (c) =>
+          c.visible !== false &&
+          c.displayName.trim().length > 0 &&
+          isCommittedMember(c.displayName, c.cardCode)
+      )
       .slice()
       .sort((a, b) => a.displayName.localeCompare(b.displayName, 'en', { sensitivity: 'base' }));
   }, [rosterState.cards]);
@@ -673,7 +679,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     const slips: SlipRenderData[] = studentsToPrint.map((s) => {
       const roleMeta = getRoleMeta(s.role);
       const tierLabel =
-        s.tier === 'roster' ? 'ROSTER' : s.tier === 'reserve' ? 'RESERVE' : 'OPS CREW';
+        s.tier === 'roster' ? 'ROSTER' : s.tier === 'reserve' ? 'RESERVE' : 'TEAM MANAGER';
       return {
         key: s.cardCode,
         isBlankSpare: false,

@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Expand, Filter, Images, X } from 'lucide-react';
+import { Award, ChevronLeft, ChevronRight, Expand, Filter, Images, X } from 'lucide-react';
 import { ParentLang } from '../data/programData';
 import {
+  BUNDLED_CARD_ASSET_PATHS,
   DivisionTierKey,
   OFFICIAL_ROSTER_POSTERS,
   OfficialRosterPoster,
 } from '../data/tradingCardsData';
+import { BUNDLED_CARD_DATA_URLS } from '../data/bundledCardDataUrls';
+import { MASTER_PROGRAM_21, MASTER_TEAM_MANAGERS_4 } from '../data/masterRoster21';
 
 interface PosterImageProps {
   poster: OfficialRosterPoster;
@@ -27,6 +30,64 @@ const PosterImage: React.FC<PosterImageProps> = ({
   useEffect(() => {
     setSrc(preferHighRes ? poster.fullAssetPath : poster.bundledDataUrl || poster.fullAssetPath);
   }, [poster.id, poster.fullAssetPath, poster.bundledDataUrl, preferHighRes]);
+
+  // Live 4-Manager Poster (replaces the retired 12-student Ops poster with ONLY our 4 committed Team Managers)
+  if (poster.id === 'ops' || (!poster.fullAssetPath && !poster.bundledDataUrl)) {
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className={`bg-gradient-to-br from-[#042F2E] via-[#0F766E] to-[#172554] p-3 sm:p-4 flex flex-col justify-between text-white ${
+          preferHighRes ? 'w-[min(90vw,540px)] aspect-[3/4]' : ''
+        } ${className}`}
+      >
+        <div className="text-center pt-5 pb-2 space-y-1">
+          <div className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/60 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-200">
+            <Award className="w-3 h-3 shrink-0" aria-hidden="true" />
+            Official Team Managers · Blue Devils Ops
+          </div>
+          <p className="font-athletic text-sm sm:text-base font-black text-white leading-tight">
+            2026–27 Committed Ops Leadership ({MASTER_TEAM_MANAGERS_4.length})
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 flex-1 min-h-0 my-1">
+          {MASTER_TEAM_MANAGERS_4.map((mgr) => {
+            const portrait =
+              BUNDLED_CARD_DATA_URLS[mgr.cardCode] || BUNDLED_CARD_ASSET_PATHS[mgr.cardCode] || '';
+            return (
+              <div
+                key={mgr.cardCode}
+                className="relative rounded-xl overflow-hidden border-2 border-amber-400/80 bg-slate-950 flex flex-col"
+              >
+                {portrait && (
+                  <img
+                    src={portrait}
+                    alt={`${mgr.name} — Official Team Manager`}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover object-top"
+                  />
+                )}
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent px-2 pt-4 pb-1.5 text-left">
+                  <p className="font-athletic text-[11px] sm:text-xs font-black text-white leading-tight truncate">
+                    {mgr.name}
+                  </p>
+                  <p className="text-[9px] font-extrabold text-amber-300 leading-tight">
+                    #{mgr.cardCode} · {mgr.grade}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="text-center text-[10px] font-extrabold uppercase tracking-wider text-teal-100/90 pt-1">
+          Stats · Scorebook · Clock · Video · Bench Ops
+        </p>
+      </div>
+    );
+  }
 
   return (
     <img
@@ -172,14 +233,14 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
               <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-300">
                 <Images className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {isEs
-                  ? 'Pósteres Oficiales 2026–27 · 21 Estudiantes'
-                  : 'Official 2026–27 Boys Roster Posters · 21 Students'}
+                  ? `Pósteres Oficiales 2026–27 · ${MASTER_PROGRAM_21.length} Estudiantes`
+                  : `Official 2026–27 Boys Roster Posters · ${MASTER_PROGRAM_21.length} Students`}
               </div>
               {!compactHeader && (
                 <h2 className="font-athletic text-xl sm:text-2xl font-black text-white mt-0.5">
                   {isEs
-                    ? 'Plantel Oficial, Reservas Activas y Equipo de Operaciones'
-                    : 'Roster Players, Active Reserves & Blue Devils Ops Crew'}
+                    ? 'Plantel Oficial, Reservas Activas y Managers / Ops'
+                    : 'Official Roster, Active Reserves & Team Managers / Ops'}
                 </h2>
               )}
               <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
@@ -195,7 +256,9 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
                 onClick={onOpenPlayerCards}
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs sm:text-sm shrink-0 transition-colors"
               >
-                {isEs ? 'Ver las 21 Tarjetas Interactivas' : 'Open 21 Interactive Cards'}
+                {isEs
+                  ? `Ver las ${MASTER_PROGRAM_21.length} Tarjetas Interactivas`
+                  : `Open ${MASTER_PROGRAM_21.length} Interactive Cards`}
               </button>
             )}
           </div>

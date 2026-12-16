@@ -127,9 +127,9 @@ export const JERSEY_SIZES: ('YL' | 'AS' | 'AM' | 'AL' | 'AXL')[] = ['YL', 'AS', 
 const SUBMISSIONS_STORAGE_KEY = 'mv_parent_intake_submissions_v1';
 
 export const SQUAD_TIER_OPTIONS: { id: SquadTierOption; en: string; es: string }[] = [
-  { id: 'roster', en: 'Roster Player', es: 'Jugador del Plantel' },
+  { id: 'roster', en: 'Official Roster', es: 'Plantel Oficial' },
   { id: 'reserve', en: 'Active Reserve', es: 'Reserva Activa' },
-  { id: 'ops', en: 'Ops Crew', es: 'Operaciones (Ops)' },
+  { id: 'ops', en: 'Official Team Manager / Ops', es: 'Manager Oficial / Ops' },
 ];
 
 export function formatSquadTierLabel(tier: SquadTierOption | '', lang: ParentLang): string {

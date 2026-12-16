@@ -1,4 +1,5 @@
 import { ParentLang } from './programData';
+import { MASTER_PROGRAM_21 } from './masterRoster21';
 
 export type PresentationSlideKind =
   | 'cover'
@@ -53,42 +54,31 @@ export interface PresentationSlide {
   contacts?: ContactPerson[];
 }
 
-export type SignOffDivision = 'Official Team Roster' | 'Active Reserve' | 'Blue Devils Ops Crew';
+export type SignOffDivision = 'Official Team Roster' | 'Active Reserve' | 'Team Manager / Ops';
 
 export interface SignOffRosterStudent {
-  name: string; // Exact character-for-character match with Google Sheet RosterChecklist
+  /** Exact canonical sheet key (matches Google Sheet RosterChecklist formulas) */
+  name: string;
+  /** Official display spelling shown to parents and coaches */
+  displayName: string;
   grade: string;
   division: SignOffDivision;
   tierKey: 'roster' | 'reserve' | 'ops';
 }
 
 /**
- * Exact 21 active Boys program students sorted alphabetically (12 Roster + 5 Active Reserves + 4 Team Managers / Ops).
- * Matches the deployed Google Sheet RosterChecklist tab character-for-character so submissions auto-flip to SIGNED.
+ * Derived directly from MASTER_PROGRAM_21 (12 Official Roster + 5 Active Reserves + 4 Team Managers / Ops),
+ * sorted alphabetically A–Z. Matches Google Sheet RosterChecklist keys while displaying official spellings.
  */
-export const SIGNOFF_ROSTER_21: SignOffRosterStudent[] = [
-  { name: 'Abdiel Mendoza', grade: '8th Grade', division: 'Active Reserve', tierKey: 'reserve' },
-  { name: 'Angel Frias', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Ariel Valdez Cardenas', grade: '7th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Bailey Larson', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Carlos Ramirez', grade: '8th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
-  { name: 'Darren Nesbitt', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
-  { name: 'Dominic Carrasco', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Dylan Hernandez', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
-  { name: 'Eddie Hernandez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Iker Dominguez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Irvin Cruz Bastidas', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Jorge Barraza', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
-  { name: 'Kaden Williams', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Martin Barraza', grade: '6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
-  { name: 'Martin Tony Zepeda', grade: '7th/6th Grade', division: 'Active Reserve', tierKey: 'reserve' },
-  { name: 'Michael Lowry', grade: '6th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Richard Yazzi', grade: '6th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
-  { name: 'Roman Banda Sosa', grade: '7th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Troy Krumm', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Uriel Perez', grade: '8th Grade', division: 'Official Team Roster', tierKey: 'roster' },
-  { name: 'Victor Castillo', grade: '7th Grade', division: 'Blue Devils Ops Crew', tierKey: 'ops' },
-];
+export const SIGNOFF_ROSTER_21: SignOffRosterStudent[] = [...MASTER_PROGRAM_21]
+  .map((member) => ({
+    name: member.sheetName,
+    displayName: member.name,
+    grade: `${member.grade} Grade`,
+    division: member.divisionLabel,
+    tierKey: member.tier,
+  }))
+  .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
 /** Backward-compatible export alias pointing to the authoritative 21-student roster */
 export const SIGNOFF_ROSTER_29: SignOffRosterStudent[] = SIGNOFF_ROSTER_21;
@@ -812,8 +802,8 @@ export function getDivisionDisplayLabel(division: string, lang: ParentLang): str
   if (lower.includes('reserve')) {
     return lang === 'es' ? 'Reserva Activa' : 'Active Reserve';
   }
-  if (lower.includes('ops')) {
-    return lang === 'es' ? 'Equipo de Operaciones Blue Devils' : 'Blue Devils Ops Crew';
+  if (lower.includes('ops') || lower.includes('manager')) {
+    return lang === 'es' ? 'Manager Oficial / Ops' : 'Team Manager / Ops';
   }
   return division || (lang === 'es' ? 'Programa Varonil' : 'Boys Program');
 }

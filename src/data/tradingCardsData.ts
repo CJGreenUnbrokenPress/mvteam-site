@@ -1,5 +1,11 @@
 import { ParentLang, ScheduleTeam } from './programData';
 import { BUNDLED_CARD_DATA_URLS, BUNDLED_POSTER_DATA_URLS } from './bundledCardDataUrls';
+import {
+  MASTER_PROGRAM_21,
+  MASTER_RESERVES_5,
+  MASTER_ROSTER_12,
+  MASTER_TEAM_MANAGERS_4,
+} from './masterRoster21';
 
 export type PlayerRoleKey = 'PG' | 'SG' | 'SF' | 'PF' | 'C' | 'OPS';
 export type DivisionTierKey = 'roster' | 'reserve' | 'ops';
@@ -157,20 +163,20 @@ export function getRoleMeta(role: PlayerRoleKey): RoleVisualMeta {
     case 'OPS':
       return {
         key: 'OPS',
-        shortEn: 'Ops',
-        shortEs: 'Ops',
-        fullEn: 'Ops',
-        fullEs: 'Operaciones',
-        badgeLabelEn: 'Ops',
-        badgeLabelEs: 'Operaciones',
-        accentHex: '#0D9488',
+        shortEn: 'MGR',
+        shortEs: 'MGR',
+        fullEn: 'Official Team Manager · Blue Devils Ops',
+        fullEs: 'Manager Oficial · Blue Devils Ops',
+        badgeLabelEn: 'Official Team Manager · Ops',
+        badgeLabelEs: 'Manager Oficial · Ops',
+        accentHex: '#0F766E',
         accentBrightHex: '#14B8A6',
-        accentDarkHex: '#134E4A',
-        activeBtnClass: 'bg-[#0D9488] text-white border-[#0F766E] shadow-xs',
-        badgeClass: 'bg-[#0D9488] text-white border border-[#14B8A6]',
+        accentDarkHex: '#042F2E',
+        activeBtnClass: 'bg-[#0F766E] text-white border-[#115E59] shadow-xs',
+        badgeClass: 'bg-[#0F766E] text-amber-200 border border-amber-400/70',
         softBadgeClass: 'bg-teal-100 text-teal-950 border border-teal-400',
-        rimClass: 'border-[#14B8A6]',
-        glowStyle: '0 0 0 2px rgba(20, 184, 166, 0.32)',
+        rimClass: 'border-[#F59E0B]',
+        glowStyle: '0 0 0 2px rgba(20, 184, 166, 0.42)',
       };
   }
 }
@@ -190,10 +196,10 @@ export function getTierMeta(tier: DivisionTierKey): TierVisualMeta {
     case 'roster':
       return {
         key: 'roster',
-        labelEn: 'Roster Player',
-        labelEs: 'Jugador del Plantel',
-        pluralEn: 'Roster Players',
-        pluralEs: 'Jugadores del Plantel',
+        labelEn: 'Official Roster',
+        labelEs: 'Plantel Oficial',
+        pluralEn: 'Official Roster',
+        pluralEs: 'Plantel Oficial',
         badgeClass: 'bg-[#172554] text-amber-300 border border-amber-400/70',
         activeBtnClass: 'bg-[#172554] text-amber-300 border-[#172554] shadow-xs',
       };
@@ -210,12 +216,12 @@ export function getTierMeta(tier: DivisionTierKey): TierVisualMeta {
     case 'ops':
       return {
         key: 'ops',
-        labelEn: 'Team Manager / Ops',
-        labelEs: 'Manager / Ops',
+        labelEn: 'Official Team Manager',
+        labelEs: 'Manager Oficial',
         pluralEn: 'Team Managers / Ops',
         pluralEs: 'Managers / Ops',
-        badgeClass: 'bg-teal-950 text-teal-200 border border-teal-400/70',
-        activeBtnClass: 'bg-teal-700 text-white border-teal-800 shadow-xs',
+        badgeClass: 'bg-gradient-to-r from-[#0F766E] to-[#115E59] text-amber-300 border border-amber-400/80 shadow-xs',
+        activeBtnClass: 'bg-[#0F766E] text-amber-200 border-[#115E59] shadow-xs',
       };
   }
 }
@@ -232,40 +238,12 @@ export function formatGradeLabel(grade: PlayerGrade, lang: ParentLang): string {
 }
 
 /**
- * Exact photo asset map preserved by original Card Number (01–30, excluding deleted duplicates #28 & #31).
- * Upgraded to the official 2026–27 Monte Vista Blue Devils jersey & Ops polo portraits extracted from the official team posters.
+ * Exact photo asset map strictly limited to the 21 committed program members.
+ * Zero purged student assets exist in this map or in /public/cards/.
  */
-export const BUNDLED_CARD_ASSET_PATHS: Record<string, string> = {
-  '01': './cards/mv_card_01_official.webp',
-  '02': './cards/mv_card_02_official.webp',
-  '03': './cards/mv_card_03_official.webp',
-  '04': './cards/mv_card_04_official.webp',
-  '05': './cards/mv_card_05_official.webp',
-  '06': './cards/mv_card_06_official.webp',
-  '07': './cards/mv_card_07_official.webp',
-  '08': './cards/mv_card_08_official.webp',
-  '09': './cards/mv_card_09_official.webp',
-  '10': './cards/mv_card_10_official.webp',
-  '11': './cards/mv_card_11_official.webp',
-  '12': './cards/mv_card_12_official.webp',
-  '13': './cards/mv_card_13_official.webp',
-  '14': './cards/mv_card_14_official.webp',
-  '15': './cards/mv_card_15_official.webp',
-  '16': './cards/mv_card_16_official.webp',
-  '17': './cards/mv_card_17_official.webp',
-  '18': './cards/mv_card_18_official.webp',
-  '19': './cards/mv_card_19_official.webp',
-  '20': './cards/mv_card_20_official.webp',
-  '21': './cards/mv_card_21_official.webp',
-  '22': './cards/mv_card_22_official.webp',
-  '23': './cards/mv_card_23_official.webp',
-  '24': './cards/mv_card_24_official.webp',
-  '25': './cards/mv_card_25_official.webp',
-  '26': './cards/mv_card_26_official.webp',
-  '27': './cards/mv_card_27_official.webp',
-  '29': './cards/mv_card_29_official.webp',
-  '30': './cards/mv_card_30_official.webp',
-};
+export const BUNDLED_CARD_ASSET_PATHS: Record<string, string> = Object.fromEntries(
+  MASTER_PROGRAM_21.map((m) => [m.cardCode, `./cards/mv_card_${m.cardCode}_official.webp`])
+);
 
 export interface OfficialRosterPoster {
   id: DivisionTierKey;
@@ -283,11 +261,11 @@ export interface OfficialRosterPoster {
 export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
   {
     id: 'roster',
-    titleEn: 'Roster Players (12)',
-    titleEs: 'Jugadores del Plantel (12)',
-    subtitleEn: '12 Active Team Players · Positions Locked (PG · SG · SF · PF · C)',
-    subtitleEs: '12 Jugadores Activos · Posiciones Definidas (PG · SG · SF · PF · C)',
-    count: 12,
+    titleEn: `Official Roster (${MASTER_ROSTER_12.length})`,
+    titleEs: `Plantel Oficial (${MASTER_ROSTER_12.length})`,
+    subtitleEn: `${MASTER_ROSTER_12.length} Active Team Players · Positions Locked (PG · SG · SF · PF · C)`,
+    subtitleEs: `${MASTER_ROSTER_12.length} Jugadores Activos · Posiciones Definidas (PG · SG · SF · PF · C)`,
+    count: MASTER_ROSTER_12.length,
     badgeClass: 'bg-amber-400 text-slate-950',
     borderClass: 'border-amber-400',
     fullAssetPath: './posters/mv_boys_roster_players_2026_27.webp',
@@ -295,11 +273,11 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
   },
   {
     id: 'reserve',
-    titleEn: 'Active Reserves (5)',
-    titleEs: 'Reservas Activas (5)',
+    titleEn: `Active Reserves (${MASTER_RESERVES_5.length})`,
+    titleEs: `Reservas Activas (${MASTER_RESERVES_5.length})`,
     subtitleEn: 'Complete 5-Position Practice & Call-Up Unit',
     subtitleEs: 'Unidad Completa de 5 Posiciones de Práctica y Refuerzo',
-    count: 5,
+    count: MASTER_RESERVES_5.length,
     badgeClass: 'bg-sky-400 text-slate-950',
     borderClass: 'border-sky-400',
     fullAssetPath: './posters/mv_boys_active_reserves_2026_27.webp',
@@ -307,251 +285,38 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
   },
   {
     id: 'ops',
-    titleEn: 'Team Managers / Ops Crew (4)',
-    titleEs: 'Managers / Operaciones (4)',
-    subtitleEn: 'Game-Day & Program Leadership · Stats, Scorebook, Clock, Video & Equipment',
-    subtitleEs: 'Liderazgo de Partido y Programa · Estadísticas, Mesa, Reloj, Video y Equipo',
-    count: 4,
+    titleEn: `Team Managers / Ops (${MASTER_TEAM_MANAGERS_4.length})`,
+    titleEs: `Managers / Ops (${MASTER_TEAM_MANAGERS_4.length})`,
+    subtitleEn:
+      '4 Committed Official Team Managers · Stats, Scorebook, Clock, Video & Bench Leadership',
+    subtitleEs:
+      '4 Managers Oficiales Comprometidos · Estadísticas, Mesa, Reloj, Video y Liderazgo',
+    count: MASTER_TEAM_MANAGERS_4.length,
     badgeClass: 'bg-teal-400 text-slate-950',
     borderClass: 'border-teal-400',
-    fullAssetPath: './posters/mv_boys_ops_crew_2026_27.webp',
-    bundledDataUrl: BUNDLED_POSTER_DATA_URLS.ops,
-  },
-];
-
-interface OfficialBoysSeed {
-  cardNumber: number;
-  displayName: string;
-  grade: PlayerGrade;
-  tier: DivisionTierKey;
-  role: PlayerRoleKey;
-  unitRoleEn: string;
-  unitRoleEs: string;
-}
-
-/**
- * Official 21-Student Streamlined Boys Roster
- * 12 Official Team Roster + 5 Active Reserves + 4 Team Managers / Ops Crew.
- * Every student retains their verified Card Number photo (01–30).
- */
-const OFFICIAL_BOYS_ROSTER_SEED: OfficialBoysSeed[] = [
-  // ROSTER PLAYERS (12)
-  {
-    cardNumber: 30,
-    displayName: 'Troy Crum',
-    grade: '8th',
-    tier: 'roster',
-    role: 'C',
-    unitRoleEn: 'Unit 1 Center (#5)',
-    unitRoleEs: 'Unidad 1 Pívot (#5)',
-  },
-  {
-    cardNumber: 2,
-    displayName: 'Angel Frias',
-    grade: '8th',
-    tier: 'roster',
-    role: 'C',
-    unitRoleEn: 'Unit 2 Center (#5)',
-    unitRoleEs: 'Unidad 2 Pívot (#5)',
-  },
-  {
-    cardNumber: 29,
-    displayName: 'Dominic Carrasco',
-    grade: '8th',
-    tier: 'roster',
-    role: 'PF',
-    unitRoleEn: 'Unit 1 Power Forward (#4)',
-    unitRoleEs: 'Unidad 1 Ala-Pívot (#4)',
-  },
-  {
-    cardNumber: 12,
-    displayName: 'Eddie Hernandez',
-    grade: '8th',
-    tier: 'roster',
-    role: 'PF',
-    unitRoleEn: 'Unit 2 Power Forward (#4)',
-    unitRoleEs: 'Unidad 2 Ala-Pívot (#4)',
-  },
-  {
-    cardNumber: 20,
-    displayName: 'Irvin Cruz Bastidas',
-    grade: '8th',
-    tier: 'roster',
-    role: 'PF',
-    unitRoleEn: 'Flex Frontcourt (#4 / #5)',
-    unitRoleEs: 'Delantero Versátil (#4 / #5)',
-  },
-  {
-    cardNumber: 11,
-    displayName: 'Bailey Larson',
-    grade: '8th',
-    tier: 'roster',
-    role: 'SF',
-    unitRoleEn: 'Unit 1 Small Forward (#3)',
-    unitRoleEs: 'Unidad 1 Alero (#3)',
-  },
-  {
-    cardNumber: 10,
-    displayName: 'Iker Dominguez',
-    grade: '8th',
-    tier: 'roster',
-    role: 'SF',
-    unitRoleEn: 'Unit 2 Small Forward (#3)',
-    unitRoleEs: 'Unidad 2 Alero (#3)',
-  },
-  {
-    cardNumber: 17,
-    displayName: 'Ariel Valdez Cardenas',
-    grade: '7th',
-    tier: 'roster',
-    role: 'SF',
-    unitRoleEn: 'Flex Perimeter Wing (#3 / #2)',
-    unitRoleEs: 'Alero Versátil (#3 / #2)',
-  },
-  {
-    cardNumber: 6,
-    displayName: 'Uriel Perez',
-    grade: '8th',
-    tier: 'roster',
-    role: 'SG',
-    unitRoleEn: 'Unit 1 Shooting Guard (#2)',
-    unitRoleEs: 'Unidad 1 Escolta (#2)',
-  },
-  {
-    cardNumber: 7,
-    displayName: 'Roman Banda Sosa',
-    grade: '7th',
-    tier: 'roster',
-    role: 'SG',
-    unitRoleEn: 'Unit 2 Shooting Guard (#2)',
-    unitRoleEs: 'Unidad 2 Escolta (#2)',
-  },
-  {
-    cardNumber: 3,
-    displayName: 'Kaiden Williams',
-    grade: '8th',
-    tier: 'roster',
-    role: 'PG',
-    unitRoleEn: 'Unit 1 Point Guard (#1)',
-    unitRoleEs: 'Unidad 1 Base (#1)',
-  },
-  {
-    cardNumber: 25,
-    displayName: 'Michael Lowry',
-    grade: '6th',
-    tier: 'roster',
-    role: 'PG',
-    unitRoleEn: 'Unit 2 Point Guard (#1)',
-    unitRoleEs: 'Unidad 2 Base (#1)',
-  },
-
-  // ACTIVE RESERVES (5)
-  {
-    cardNumber: 1,
-    displayName: 'Abdiel Mendoza',
-    grade: '8th',
-    tier: 'reserve',
-    role: 'C',
-    unitRoleEn: '#5 Interior Call-Up',
-    unitRoleEs: 'Refuerzo Interior (#5)',
-  },
-  {
-    cardNumber: 18,
-    displayName: 'Darren Nesbitt',
-    grade: '6th',
-    tier: 'reserve',
-    role: 'PF',
-    unitRoleEn: '#4 Forward Call-Up',
-    unitRoleEs: 'Refuerzo Ala-Pívot (#4)',
-  },
-  {
-    cardNumber: 27,
-    displayName: 'Martin Tony Zepeda',
-    grade: '7th/6th',
-    tier: 'reserve',
-    role: 'SF',
-    unitRoleEn: '#3 Wing Call-Up',
-    unitRoleEs: 'Refuerzo Alero (#3)',
-  },
-  {
-    cardNumber: 15,
-    displayName: 'Martin Barraza',
-    grade: '6th',
-    tier: 'reserve',
-    role: 'SG',
-    unitRoleEn: '#2 Wing Call-Up',
-    unitRoleEs: 'Refuerzo Escolta (#2)',
-  },
-  {
-    cardNumber: 19,
-    displayName: 'Jorge Barraza',
-    grade: '6th',
-    tier: 'reserve',
-    role: 'PG',
-    unitRoleEn: '#1 Guard Call-Up',
-    unitRoleEs: 'Refuerzo Base (#1)',
-  },
-
-  // TEAM MANAGERS / BLUE DEVILS OPS CREW (4)
-  {
-    cardNumber: 22,
-    displayName: 'Carlos Ramirez',
-    grade: '8th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Team Manager / Ops Crew',
-    unitRoleEs: 'Manager del Equipo / Operaciones',
-  },
-  {
-    cardNumber: 23,
-    displayName: 'Dylan Hernandez',
-    grade: '7th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Team Manager / Ops Crew',
-    unitRoleEs: 'Manager del Equipo / Operaciones',
-  },
-  {
-    cardNumber: 16,
-    displayName: 'Richard Yazzi',
-    grade: '6th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Team Manager / Ops Crew',
-    unitRoleEs: 'Manager del Equipo / Operaciones',
-  },
-  {
-    cardNumber: 13,
-    displayName: 'Victor Castillo',
-    grade: '7th',
-    tier: 'ops',
-    role: 'OPS',
-    unitRoleEn: 'Team Manager / Ops Crew',
-    unitRoleEs: 'Manager del Equipo / Operaciones',
+    fullAssetPath: '',
+    bundledDataUrl: '',
   },
 ];
 
 export function createDefaultTradingCardSlots(): TradingCardSlot[] {
-  return OFFICIAL_BOYS_ROSTER_SEED.map((seed) => {
-    const cardCode = String(seed.cardNumber).padStart(2, '0');
-    return {
-      cardNumber: seed.cardNumber,
-      cardCode,
-      team: 'boys',
-      tier: seed.tier,
-      role: seed.role,
-      jerseyNumber: 'TBD',
-      filename: `mv_card_${cardCode}.png`,
-      assetPath: BUNDLED_CARD_ASSET_PATHS[cardCode] || '',
-      bundledDataUrl: BUNDLED_CARD_DATA_URLS[cardCode] || '',
-      displayName: seed.displayName,
-      grade: seed.grade,
-      unitRoleEn: seed.unitRoleEn,
-      unitRoleEs: seed.unitRoleEs,
-      shoutOut: '',
-      visible: true,
-    };
-  });
+  return MASTER_PROGRAM_21.map((member) => ({
+    cardNumber: member.cardNumber,
+    cardCode: member.cardCode,
+    team: 'boys',
+    tier: member.tier,
+    role: member.role,
+    jerseyNumber: 'TBD',
+    filename: `mv_card_${member.cardCode}.png`,
+    assetPath: BUNDLED_CARD_ASSET_PATHS[member.cardCode] || '',
+    bundledDataUrl: BUNDLED_CARD_DATA_URLS[member.cardCode] || '',
+    displayName: member.name,
+    grade: member.grade,
+    unitRoleEn: member.unitRoleEn,
+    unitRoleEs: member.unitRoleEs,
+    shoutOut: '',
+    visible: true,
+  }));
 }
 
 /**

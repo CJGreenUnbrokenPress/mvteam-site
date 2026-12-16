@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Apple,
+  Award,
   BookOpen,
   CheckCircle2,
   Circle,
@@ -266,8 +267,8 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
                 },
                 {
                   label: isEs
-                    ? `Managers / Operaciones (${opsCrew.length})`
-                    : `Team Managers / Ops (${opsCrew.length})`,
+                    ? `Managers Oficiales · Blue Devils Ops (${opsCrew.length})`
+                    : `Official Team Managers · Blue Devils Ops (${opsCrew.length})`,
                   items: opsCrew,
                 },
               ].map((group) => (
@@ -279,15 +280,18 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
                     {group.items.map((student) => {
                       const rm = getRoleMeta(student.role);
                       const selected = student.cardCode === selectedBoysCode;
+                      const isManager = student.tier === 'ops';
                       return (
                         <button
                           key={student.cardCode}
                           type="button"
                           onClick={() => setSelectedBoysCode(student.cardCode)}
-                          className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all inline-flex items-center gap-1.5 ${
+                          className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
                             selected
                               ? 'shadow-sm ring-2 ring-white'
-                              : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
+                              : isManager
+                                ? 'bg-teal-900/75 hover:bg-teal-800/85 text-amber-200 border-amber-400/60'
+                                : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
                           }`}
                           style={
                             selected
@@ -299,13 +303,22 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
                               : undefined
                           }
                         >
-                          <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: selected ? '#0f172a' : rm.accentBrightHex }}
-                            aria-hidden="true"
-                          />
+                          {isManager ? (
+                            <Award
+                              className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-slate-950' : 'text-amber-300'}`}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: selected ? '#0f172a' : rm.accentBrightHex }}
+                              aria-hidden="true"
+                            />
+                          )}
                           <span>{student.displayName}</span>
-                          <span className="text-[10px] opacity-80">{student.role}</span>
+                          <span className="text-[10px] opacity-85">
+                            {isManager ? 'MGR' : student.role}
+                          </span>
                         </button>
                       );
                     })}
@@ -341,7 +354,12 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
 
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className={`px-2.5 py-0.5 rounded-md text-xs font-black uppercase ${tierMeta.badgeClass}`}>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-black uppercase ${tierMeta.badgeClass}`}
+              >
+                {activeRole === 'OPS' && (
+                  <Award className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                )}
                 {isEs ? tierMeta.labelEs : tierMeta.labelEn}
               </span>
               <span

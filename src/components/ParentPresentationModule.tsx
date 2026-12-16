@@ -741,7 +741,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                     <option value="">{t.studentPlaceholder}</option>
                     {SIGNOFF_ROSTER_29.map((student) => (
                       <option key={student.name} value={student.name}>
-                        {student.name} ({student.grade} · {getDivisionDisplayLabel(student.division, lang)})
+                        {student.displayName} ({student.grade} · {getDivisionDisplayLabel(student.division, lang)})
                       </option>
                     ))}
                     <option value="__OTHER__">{t.writeInOption}</option>
@@ -750,7 +750,7 @@ export const ParentPresentationModule: React.FC<ParentPresentationModuleProps> =
                   {selectedRosterEntry && (
                     <p className="text-xs font-semibold text-slate-600 pt-1">
                       <span className="font-extrabold text-[#0B2351]">
-                        {selectedRosterEntry.name}
+                        {selectedRosterEntry.displayName}
                       </span>{' '}
                       · {selectedRosterEntry.grade} ·{' '}
                       {getDivisionDisplayLabel(selectedRosterEntry.division, lang)}

@@ -1,4 +1,5 @@
 import { ParentLang } from '../data/programData';
+import { isPurgedStudent } from '../data/masterRoster21';
 import {
   SIGNOFF_ROSTER_21,
   SignOffDivision,
@@ -139,7 +140,12 @@ export function loadLocalParentAckRecords(): ParentAckRecord[] {
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
       (item): item is ParentAckRecord =>
-        Boolean(item && typeof item === 'object' && typeof item.studentName === 'string')
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            typeof item.studentName === 'string' &&
+            !isPurgedStudent(item.studentName)
+        )
     );
   } catch {
     return [];
@@ -313,12 +319,12 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
     localByNormName.set(normalizeStudentKey(rec.studentName), rec);
   }
 
-  // Fallback baseline from authoritative 21 active students merged with local submissions
+  // Fallback baseline from authoritative 21 committed students merged with local submissions
   const buildLocalFallback = (): LiveChecklistStudentRow[] =>
     SIGNOFF_ROSTER_21.map((s) => {
       const local = localByNormName.get(normalizeStudentKey(s.name));
       return {
-        studentName: s.name,
+        studentName: s.displayName,
         grade: s.grade,
         programDivision: s.division,
         tierKey: s.tierKey,
@@ -366,14 +372,13 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
 
     const rawChecklist = Array.isArray(data.checklist) ? data.checklist : [];
 
-    // Index Google Sheet checklist rows by normalized name, then project strictly onto the 21 active students
-    // so any legacy rows for the 8 purged former Ops students are permanently excluded.
+    // Filter out purged former Ops students first, then project strictly onto MASTER_PROGRAM_21
     if (rawChecklist.length > 1) {
       const sheetByNormName = new Map<string, unknown[]>();
       for (const rawRow of rawChecklist.slice(1)) {
         if (!Array.isArray(rawRow)) continue;
         const studentName = String(rawRow[0] ?? '').trim();
-        if (!studentName) continue;
+        if (!studentName || isPurgedStudent(studentName)) continue;
         sheetByNormName.set(normalizeStudentKey(studentName), rawRow);
       }
 
@@ -391,7 +396,7 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
         const cloudSigned = isSignedStatusString(rawStatus) || Boolean(verificationCode);
 
         return {
-          studentName: s.name,
+          studentName: s.displayName,
           grade: s.grade,
           programDivision: s.division,
           tierKey: s.tierKey,
@@ -419,7 +424,9 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
       if (!item || typeof item !== 'object') continue;
       const obj = item as Record<string, unknown>;
       const name = String(obj.Student_Athlete ?? obj.studentName ?? '').trim();
-      if (name) cloudByNormName.set(normalizeStudentKey(name), obj);
+      if (name && !isPurgedStudent(name)) {
+        cloudByNormName.set(normalizeStudentKey(name), obj);
+      }
     }
 
     const merged = SIGNOFF_ROSTER_21.map((s) => {
@@ -428,7 +435,7 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
       const local = localByNormName.get(key);
       const isSigned = Boolean(cloud || local);
       return {
-        studentName: s.name,
+        studentName: s.displayName,
         grade: s.grade,
         programDivision: s.division,
         tierKey: s.tierKey,
