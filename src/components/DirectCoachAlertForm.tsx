@@ -2,7 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   Calendar,
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Flag,
   Lock,
   Mail,
@@ -10,14 +13,21 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { ParentLang, PROGRAM_INFO } from '../data/programData';
-import { MASTER_PROGRAM_21 } from '../data/masterRoster21';
+import { MASTER_PROGRAM_17 } from '../data/masterRoster21';
 import {
   DirectCoachAlertPayload,
   generateAlertTrackingId,
   submitDirectCoachAlert,
 } from '../utils/directCoachAlerts';
 import { formatPhoenixMstTimestamp } from '../utils/parentAckSync';
-import { getPhoenixNow } from '../utils/helpers';
+import { copyTextSafely, getPhoenixNow } from '../utils/helpers';
+import {
+  buildDirectAlertEmailOptions,
+  buildGmailWebHref,
+  buildMailtoHref,
+  PreparedEmailOptions,
+  triggerDeviceEmail,
+} from '../utils/emailLauncher';
 
 interface DirectCoachAlertFormProps {
   lang: ParentLang;
@@ -77,7 +87,7 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
   const isEs = lang === 'es';
 
   const rosterAlphabetical = useMemo(
-    () => [...MASTER_PROGRAM_21].sort((a, b) => a.name.localeCompare(b.name)),
+    () => [...MASTER_PROGRAM_17].sort((a, b) => a.name.localeCompare(b.name)),
     []
   );
 
@@ -92,6 +102,7 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [copiedEmailText, setCopiedEmailText] = useState<boolean>(false);
   const [confirmation, setConfirmation] = useState<{
     trackingId: string;
     delivered: boolean;
@@ -100,6 +111,7 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
     parentEmail: string;
     timestampMst: string;
     privateOnly: boolean;
+    emailOpts: PreparedEmailOptions;
   } | null>(null);
 
   const activeOption = useMemo(
@@ -178,6 +190,9 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
         ? 'General / Program'
         : selectedStudent?.divisionLabel || 'Program Member';
 
+    const affectedDateLabel =
+      activeOption.needsDate && affectedDate ? affectedDate : 'Immediate / General';
+
     const payload: DirectCoachAlertPayload = {
       Tracking_ID: trackingId,
       Submission_Type: activeOption.submissionType,
@@ -189,15 +204,32 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
       Parent_Guardian: parentName.trim(),
       Parent_Phone: parentPhone.trim(),
       Parent_Email: parentEmail.trim(),
-      Affected_Date:
-        activeOption.needsDate && affectedDate ? affectedDate : 'Immediate / General',
+      Affected_Date: affectedDateLabel,
       Message: messageText.trim(),
       Signed_Timestamp_MST: mstTimestamp,
       Language_Used: isEs ? 'ES' : 'EN',
     };
 
+    const emailOpts = buildDirectAlertEmailOptions({
+      categoryLabel: activeOption.categoryLabelEn,
+      studentName,
+      studentTier,
+      affectedDate: affectedDateLabel,
+      parentName: parentName.trim(),
+      parentPhone: parentPhone.trim(),
+      parentEmail: parentEmail.trim(),
+      messageText: messageText.trim(),
+      trackingId,
+      isPrivateToGreen,
+      timestampMst: mstTimestamp,
+    });
+
     try {
-      const res = await submitDirectCoachAlert(payload);
+      // Fire background Google Sheet log AND trigger device-native email inside user gesture
+      const submitPromise = submitDirectCoachAlert(payload);
+      triggerDeviceEmail(emailOpts);
+      const res = await submitPromise;
+
       setConfirmation({
         trackingId: res.trackingId || trackingId,
         delivered: res.ok,
@@ -206,6 +238,7 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
         parentEmail: parentEmail.trim(),
         timestampMst: mstTimestamp,
         privateOnly: isPrivateToGreen,
+        emailOpts,
       });
       if (res.ok) {
         onAlertSubmitted?.();
@@ -215,11 +248,32 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
     }
   };
 
+  const handleCopyEmailText = async () => {
+    if (!confirmation) return;
+    const formatted = [
+      `To: ${Array.isArray(confirmation.emailOpts.to) ? confirmation.emailOpts.to.join(', ') : confirmation.emailOpts.to}`,
+      ...(confirmation.emailOpts.cc
+        ? [
+            `CC: ${Array.isArray(confirmation.emailOpts.cc) ? confirmation.emailOpts.cc.join(', ') : confirmation.emailOpts.cc}`,
+          ]
+        : []),
+      `Subject: ${confirmation.emailOpts.subject}`,
+      '',
+      ...confirmation.emailOpts.bodyLines,
+    ].join('\n');
+    const ok = await copyTextSafely(formatted);
+    if (ok) {
+      setCopiedEmailText(true);
+      window.setTimeout(() => setCopiedEmailText(false), 2400);
+    }
+  };
+
   const handleSendAnother = () => {
     setConfirmation(null);
     setSelectedOptionId('');
     setMessageText('');
     setValidationError(null);
+    setCopiedEmailText(false);
   };
 
   return (
@@ -313,22 +367,51 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <a
+                href={buildMailtoHref(confirmation.emailOpts)}
+                target="_top"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white font-black text-xs inline-flex items-center gap-1.5 shadow-xs transition-colors"
+              >
+                <Mail className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+                <span>
+                  {isEs
+                    ? '📨 Reabrir Borrador en Mi App de Correo'
+                    : '📨 Re-Open Email Draft in My Mail App'}
+                </span>
+              </a>
+              <a
+                href={buildGmailWebHref(confirmation.emailOpts)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 shadow-xs transition-colors"
+              >
+                <span>{isEs ? '🌐 Abrir en Gmail Web' : '🌐 Open in Gmail Web'}</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                onClick={handleCopyEmailText}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-[#172554] font-black text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {copiedEmailText ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                    <span>{isEs ? '¡Texto Copiado!' : 'Email Text Copied!'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{isEs ? '📋 Copiar Texto del Correo' : '📋 Copy Email Text'}</span>
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={handleSendAnother}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white font-black text-xs transition-colors cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-xs transition-colors cursor-pointer"
               >
                 {isEs ? 'Enviar Otro Mensaje / Alerta' : 'Send Another Notice / Message'}
               </button>
-              <a
-                href={`mailto:${PROGRAM_INFO.coachEmail}?subject=${encodeURIComponent(
-                  `[MV Alert ${confirmation.trackingId}] ${confirmation.studentName}`
-                )}`}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-[#172554] font-black text-xs inline-flex items-center gap-1.5 transition-colors"
-              >
-                <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isEs ? 'Correo de Respaldo a Coach Green' : 'Backup Email Coach Green'}</span>
-              </a>
             </div>
           </div>
         </div>
@@ -387,8 +470,8 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
               >
                 <option value="">
                   {isEs
-                    ? '— Selecciona de los 21 miembros del programa —'
-                    : '— Select from 21 Active Program Members —'}
+                    ? `— Selecciona de los ${rosterAlphabetical.length} miembros del programa —`
+                    : `— Select from ${rosterAlphabetical.length} Active Program Members —`}
                 </option>
                 {rosterAlphabetical.map((m) => (
                   <option key={m.cardCode} value={m.name}>
@@ -541,17 +624,17 @@ export const DirectCoachAlertForm: React.FC<DirectCoachAlertFormProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-red-700 hover:bg-red-800 disabled:bg-slate-400 text-white font-black text-sm shadow-sm transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl bg-red-700 hover:bg-red-800 disabled:bg-slate-400 text-white font-black text-xs sm:text-sm shadow-sm transition-colors cursor-pointer shrink-0"
             >
               <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
                 {submitting
                   ? isEs
-                    ? 'Enviando a Coach Green...'
-                    : 'Sending Directly to Coach Green...'
+                    ? 'Enviando y Abriendo Correo...'
+                    : 'Submitting & Opening Email...'
                   : isEs
-                    ? 'Enviar Alerta Directa a Coach Green'
-                    : 'Send Direct Alert to Coach Green'}
+                    ? '📧 Enviar y Abrir Correo Pre-Llenado a Coach Green'
+                    : '📧 Submit & Open Pre-Filled Email to Coach Green'}
               </span>
             </button>
           </div>

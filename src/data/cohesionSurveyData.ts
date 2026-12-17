@@ -1,12 +1,12 @@
 import { getRoleMeta, PlayerRoleKey, TradingCardImageMap, TradingCardSlot } from './tradingCardsData';
-import { MASTER_ON_COURT_17 } from './masterRoster21';
+import { isPurgedStudent, MASTER_ON_COURT_13 } from './masterRoster21';
 
 export interface CohesionPlayer {
   /** Exact canonical key sent to the Google Apps Script cohesion workbook */
   name: string;
   /** Official display spelling shown on screen to students & coaches */
   displayName: string;
-  /** Position label sent in payload & shown on screen (no Roster/Reserve tier labels) */
+  /** Position label sent in payload & shown on screen */
   position: string;
   /** Spanish position label for bilingual parity */
   positionEs: string;
@@ -26,10 +26,10 @@ export const SURVEY_ROUND_OPTIONS = [
 export type SurveyRoundOption = (typeof SURVEY_ROUND_OPTIONS)[number];
 
 /**
- * Exact 17 On-Court Squad players derived directly from MASTER_ON_COURT_17 (12 Roster + 5 Reserves).
- * Notice: ZERO 01–17 numbering and ZERO Roster vs. Reserve tier labels are exposed in the survey.
+ * Exact 13 active Official Roster players derived directly from MASTER_ON_COURT_13.
+ * Notice: ZERO 01–13 numbering is exposed in the survey, and order is freshly shuffled per session.
  */
-export const COHESION_SQUAD_17: readonly CohesionPlayer[] = [...MASTER_ON_COURT_17]
+export const COHESION_SQUAD_13: readonly CohesionPlayer[] = [...MASTER_ON_COURT_13]
   .map((member) => {
     const roleKey = member.role as Exclude<PlayerRoleKey, 'OPS'>;
     const roleMeta = getRoleMeta(roleKey);
@@ -42,6 +42,9 @@ export const COHESION_SQUAD_17: readonly CohesionPlayer[] = [...MASTER_ON_COURT_
     };
   })
   .sort((a, b) => a.displayName.localeCompare(b.displayName));
+
+/** Backwards-compatible alias pointing to the 13 active Official Roster players */
+export const COHESION_SQUAD_17: readonly CohesionPlayer[] = COHESION_SQUAD_13;
 
 export interface CultureAffirmation {
   id: string;
@@ -73,9 +76,9 @@ export const CULTURE_AFFIRMATIONS: readonly CultureAffirmation[] = [
     titleEn: 'Iron Sharpens Iron',
     titleEs: 'El Hierro Afila al Hierro',
     bodyEn:
-      'Rate all 17 teammates (including yourself!) honestly. Remember: 3 = Solid Blue Devil Standard.',
+      'Rate all 13 teammates (including yourself!) honestly. Remember: 3 = Solid Blue Devil Standard.',
     bodyEs:
-      'Evalúa a los 17 compañeros (¡incluyéndote a ti!) con honestidad. Recuerda: 3 = Estándar Sólido Blue Devil.',
+      'Evalúa a los 13 compañeros (¡incluyéndote a ti!) con honestidad. Recuerda: 3 = Estándar Sólido Blue Devil.',
   },
   {
     id: 'anonymous',
@@ -196,7 +199,7 @@ export const FEEDFORWARD_QUICK_CHIPS: readonly FeedforwardQuickChip[] = [
 
 /**
  * Unbiased Fisher–Yates shuffle using crypto.getRandomValues when available.
- * Guarantees every teammate has an equal 1/17 chance of appearing in any slot,
+ * Guarantees every teammate has an equal 1/13 chance of appearing in any slot,
  * eliminating alphabetical or end-of-list survey fatigue.
  */
 export function fisherYatesShuffle<T>(items: readonly T[]): T[] {
@@ -224,28 +227,27 @@ export function fisherYatesShuffle<T>(items: readonly T[]): T[] {
 
 /**
  * Normalizes player names and bridges official spelling aliases
- * (Kaden <-> Kaiden, Troy Krumm <-> Troy Crum) so photos and Google Sheet records always align.
+ * (Troy Krumm <-> Troy Crum) so photos and Google Sheet records always align.
+ * Returns "" for any removed/purged student so they never surface in analytics.
  */
 export function canonicalizeCohesionPlayerName(rawName: string): string {
   const cleaned = rawName.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!cleaned) return '';
-  if (cleaned === 'kaiden williams' || cleaned === 'kaden williams') {
-    return 'Kaden Williams';
-  }
+  if (!cleaned || isPurgedStudent(cleaned)) return '';
   if (cleaned === 'troy crum' || cleaned === 'troy krumm' || cleaned === 'troy krum') {
     return 'Troy Krumm';
   }
-  const found = COHESION_SQUAD_17.find(
+  const found = COHESION_SQUAD_13.find(
     (p) =>
       p.name.toLowerCase() === cleaned ||
       p.displayName.toLowerCase() === cleaned
   );
-  return found ? found.name : rawName.trim();
+  return found ? found.name : '';
 }
 
 export function getCohesionPlayerByName(rawName: string): CohesionPlayer | undefined {
   const canonical = canonicalizeCohesionPlayerName(rawName);
-  return COHESION_SQUAD_17.find((p) => p.name.toLowerCase() === canonical.toLowerCase());
+  if (!canonical) return undefined;
+  return COHESION_SQUAD_13.find((p) => p.name.toLowerCase() === canonical.toLowerCase());
 }
 
 /**

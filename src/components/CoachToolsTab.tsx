@@ -1078,15 +1078,15 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
       id: 'all',
       labelEn: `All Program (${filterCounts.all})`,
       labelEs: `Todo el Programa (${filterCounts.all})`,
-      subEn: `${filterCounts.rosterOnly} Roster + ${filterCounts.reservesOnly} Res + ${filterCounts.managers} Ops · 11 Pages`,
-      subEs: `${filterCounts.rosterOnly} Plantel + ${filterCounts.reservesOnly} Res + ${filterCounts.managers} Ops · 11 Hojas`,
+      subEn: `${filterCounts.rosterOnly} Roster + ${filterCounts.managers} Ops · ${Math.ceil(filterCounts.all / 2)} Sheets`,
+      subEs: `${filterCounts.rosterOnly} Plantel + ${filterCounts.managers} Ops · ${Math.ceil(filterCounts.all / 2)} Hojas`,
     },
     {
       id: 'active',
-      labelEn: `On-Court Squad (${filterCounts.active})`,
-      labelEs: `Jugadores (${filterCounts.active})`,
-      subEn: `${filterCounts.rosterOnly} Roster + ${filterCounts.reservesOnly} Reserves`,
-      subEs: `${filterCounts.rosterOnly} Plantel + ${filterCounts.reservesOnly} Reservas`,
+      labelEn: `Official Roster (${filterCounts.active})`,
+      labelEs: `Plantel Oficial (${filterCounts.active})`,
+      subEn: `${filterCounts.rosterOnly} Official Roster Players`,
+      subEs: `${filterCounts.rosterOnly} Jugadores del Plantel Oficial`,
     },
     {
       id: 'managers',
@@ -1143,7 +1143,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               <ClipboardCheck className="w-4 h-4" />
               <span>
                 {isEs
-                  ? 'Herramientas del Entrenador · Impresora Semanal CSD (21 Miembros)'
+                  ? `Herramientas del Entrenador · Impresora Semanal CSD (${filterCounts.all} Miembros)`
                   : 'Coach Hub · Weekly Academic & Citizenship Half-Page Slip Generator'}
               </span>
             </div>
@@ -1154,8 +1154,8 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
             </h2>
             <p className="text-xs sm:text-sm text-blue-100 max-w-2xl">
               {isEs
-                ? 'Pre-llenadas alfabéticamente para los 21 miembros (17 jugadores + 4 Managers Ops) con sus maestros de 6.°, 7.° y 8.°, 6 filas exactas sin salón base y recordatorio de entrega el jueves a las 3:00 PM.'
-                : 'Auto-filled alphabetically for all 21 program members (17 players + 4 Ops Managers) with grade-level teachers, exact 6-row schedule (no Homeroom), and Thursday 3:00 PM return reminder.'}
+                ? `Pre-llenadas alfabéticamente para los ${filterCounts.all} miembros (${filterCounts.rosterOnly} Plantel Oficial + ${filterCounts.managers} Managers Ops) con sus maestros de 6.°, 7.° y 8.°, 6 filas exactas sin salón base y recordatorio de entrega el jueves a las 3:00 PM.`
+                : `Auto-filled alphabetically for all ${filterCounts.all} program members (${filterCounts.rosterOnly} Official Roster + ${filterCounts.managers} Ops Managers) with grade-level teachers, exact 6-row schedule (no Homeroom), and Thursday 3:00 PM return reminder.`}
             </p>
           </div>
 
@@ -1290,15 +1290,15 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
             </div>
           </div>
 
-          {/* Row 2: Quick Filter Pills (Default: All 21 Program Members — 11 Pages) */}
+          {/* Row 2: Quick Filter Pills (Default: All 17 Program Members — 9 Sheets) */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#0B2351]">
                 <Users className="w-3.5 h-3.5 text-blue-700" />
                 <span>
                   {isEs
-                    ? 'Filtro Rápido de Impresión (Por Defecto: 21 Miembros · 11 Hojas)'
-                    : 'Batch Print Filter (Default: All 21 Program Members — 11 Pages)'}
+                    ? `Filtro Rápido de Impresión (Por Defecto: ${filterCounts.all} Miembros · ${Math.ceil(filterCounts.all / 2)} Hojas)`
+                    : `Batch Print Filter (Default: All ${filterCounts.all} Program Members — ${Math.ceil(filterCounts.all / 2)} Sheets)`}
                 </span>
               </span>
               <span className="text-xs font-bold text-slate-700">
@@ -1528,8 +1528,8 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                           ? 'Solo Pendientes'
                           : 'Show Dual/Unknown Only'
                         : isEs
-                          ? 'Editar Grado de Cualquier Alumno (21)'
-                          : 'Override Any Student Grade (21)'}
+                          ? `Editar Grado de Cualquier Alumno (${filterCounts.all})`
+                          : `Override Any Student Grade (${filterCounts.all})`}
                     </button>
                   </div>
 

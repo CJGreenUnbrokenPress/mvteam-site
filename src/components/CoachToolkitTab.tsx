@@ -123,7 +123,7 @@ function buildDepthByPosition(cards: TradingCardSlot[]): Record<CourtPositionKey
 
 const GIRLS_ROTATION_SETS = [
   { id: 'unit-a', label: 'Unit 1 (Starters)', note: 'Primary 5-Position Half-Court Alignment' },
-  { id: 'unit-b', label: 'Unit 2 (Rotation)', note: 'Fresh Legs · Active Reserves Mix' },
+  { id: 'unit-b', label: 'Unit 2 (Rotation)', note: 'Fresh Legs · Bench Rotation Mix' },
   { id: 'press-break', label: 'Press Break 2-1-2', note: 'Ball-Handlers + Middle Flash' },
   { id: 'zone-23', label: '2-3 Zone Lock', note: 'Protect Paint · Tiebreaker #2 Defense' },
 ];
@@ -928,7 +928,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
             ) : (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-slate-600">
-                  Synced live with Player Cards · Tap any position (1–5) to cycle through Roster Players &amp; Active Reserves:
+                  Synced live with Player Cards · Tap any position (1–5) to cycle through Official Roster Players:
                 </p>
                 <div className="space-y-1.5">
                   {COURT_POSITIONS.map((pos, idx) => {

@@ -46,22 +46,17 @@ export const LOCKED_GRADE_TEACHERS: GradeTeacherDirectory = {
 export const DEFAULT_GRADE_TEACHERS: GradeTeacherDirectory = LOCKED_GRADE_TEACHERS;
 
 /**
- * Authoritative name-first confirmed grade map for all 21 committed Blue Devils members
- * (12 Official Roster + 5 Active Reserves + 4 Committed Team Managers / Ops Crew).
- * Includes both display and legacy sheet spellings (Kaiden/Kaden Williams, Troy Crum/Troy Krumm).
+ * Authoritative name-first confirmed grade map for all 17 active Blue Devils members
+ * (13 Official Roster + 4 Committed Team Managers / Ops Crew).
+ * Includes both display and legacy sheet spellings (Troy Krumm / Troy Crum).
  */
 export const STUDENT_CONFIRMED_GRADE_BY_NAME: Readonly<Record<string, ResolvedGrade>> = {
-  // 8th Grade (11 students: 9 Roster + 1 Reserve + 1 Ops Manager)
+  // 8th Grade (7 students: 6 Roster + 1 Ops Manager)
   'abdiel mendoza': '8th',
   'angel frias': '8th',
-  'bailey larson': '8th',
   'carlos ramirez': '8th',
-  'dominic carrasco': '8th',
-  'eddie hernandez': '8th',
   'iker dominguez': '8th',
   'irvin cruz bastidas': '8th',
-  'kaden williams': '8th',
-  'kaiden williams': '8th',
   'troy krumm': '8th',
   'troy crum': '8th',
   'uriel perez': '8th',
@@ -72,7 +67,7 @@ export const STUDENT_CONFIRMED_GRADE_BY_NAME: Readonly<Record<string, ResolvedGr
   'roman banda sosa': '7th',
   'victor castillo': '7th',
 
-  // 6th Grade (5 students: 1 Roster + 3 Reserves + 1 Ops Manager)
+  // 6th Grade (5 students: 4 Roster + 1 Ops Manager)
   'darren nesbitt': '6th',
   'jorge barraza': '6th',
   'martin barraza': '6th',

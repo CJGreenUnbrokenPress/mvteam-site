@@ -38,6 +38,13 @@ import {
   ParentAckRecord,
   printOrientationReceipt,
 } from '../utils/parentAckSync';
+import {
+  buildGmailWebHref,
+  buildMailtoHref,
+  buildMrsArroyoFeeWaiverEmailOptions,
+  buildParentSignOffReceiptEmailOptions,
+  buildStaffContactEmailOptions,
+} from '../utils/emailLauncher';
 import { QrCodeSvg } from './QrCodeSvg';
 import { ParentIntakeForm, ParentIntakePrintPayload } from './ParentIntakeForm';
 import { ParentPresentationModule } from './ParentPresentationModule';
@@ -88,8 +95,8 @@ const FANATIC_ROWS = [
   },
   {
     letter: 'T',
-    en: 'Team First — Celebrate every Blue Devil on the Roster, Active Reserves, and Ops Crew.',
-    es: 'Todo por el equipo — Celebra a cada Blue Devil del Plantel, Reservas y Operaciones.',
+    en: 'Team First — Celebrate every Blue Devil on the Official Roster and Team Managers / Ops Crew.',
+    es: 'Todo por el equipo — Celebra a cada Blue Devil del Plantel Oficial y Equipo de Operaciones.',
   },
   {
     letter: 'I',
@@ -514,6 +521,23 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={buildMailtoHref(buildParentSignOffReceiptEmailOptions(savedAck))}
+                  target="_top"
+                  className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{isEs ? 'Enviar Comprobante por Correo' : 'Email Signed Receipt'}</span>
+                </a>
+                <a
+                  href={buildGmailWebHref(buildParentSignOffReceiptEmailOptions(savedAck))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-400 text-emerald-950 font-black text-xs inline-flex items-center gap-1 transition-colors"
+                >
+                  <span>Gmail Web</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </a>
                 <button
                   type="button"
                   onClick={() => printOrientationReceipt(savedAck, lang)}
@@ -618,13 +642,29 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
                 ? 'Ningún estudiante se queda fuera por motivos económicos. Contacta de forma confidencial a la Subdirectora Sra. Arroyo:'
                 : 'No Blue Devil is ever turned away for financial need. Contact Assistant Principal Mrs. Arroyo confidentially:'}
             </p>
-            <a
-              href="mailto:karroyo@creightonschools.org?subject=Monte%20Vista%20Basketball%20Activity%20Fee%20Support"
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>karroyo@creightonschools.org</span>
-            </a>
+            <div className="flex flex-col gap-2">
+              <a
+                href={buildMailtoHref(buildMrsArroyoFeeWaiverEmailOptions(lang))}
+                target="_top"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {isEs ? 'Enviar Correo a Sra. Arroyo' : 'Email Mrs. Arroyo (Fee Waiver)'}
+                </span>
+              </a>
+              <a
+                href={buildGmailWebHref(buildMrsArroyoFeeWaiverEmailOptions(lang))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100 border border-blue-300 text-[#172554] font-bold text-[11px] inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span>
+                  {isEs ? 'Abrir en Gmail Web (karroyo@creightonschools.org)' : 'Open in Gmail Web (karroyo@creightonschools.org)'}
+                </span>
+                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </div>
       </section>
@@ -881,22 +921,42 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
                     : 'Assistant Principal · Confidential Fee Waivers',
                   email: 'karroyo@creightonschools.org',
                 },
-              ].map((person) => (
-                <a
-                  key={person.email}
-                  href={`mailto:${person.email}`}
-                  className="rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 flex items-center justify-between gap-3 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p className="font-extrabold text-sm text-white truncate">{person.name}</p>
-                    <p className="text-[11px] font-semibold text-amber-200 truncate">
-                      {person.role}
-                    </p>
-                    <p className="text-xs text-blue-100 truncate mt-0.5">{person.email}</p>
+              ].map((person) => {
+                const emailOpts = buildStaffContactEmailOptions(person.email, lang);
+                return (
+                  <div
+                    key={person.email}
+                    className="rounded-xl bg-white/10 border border-white/15 p-3.5 flex flex-col justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-sm text-white truncate">{person.name}</p>
+                      <p className="text-[11px] font-semibold text-amber-200 truncate">
+                        {person.role}
+                      </p>
+                      <p className="text-xs text-blue-100 truncate mt-0.5">{person.email}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={buildMailtoHref(emailOpts)}
+                        target="_top"
+                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{isEs ? 'Enviar Correo' : 'Email App'}</span>
+                      </a>
+                      <a
+                        href={buildGmailWebHref(emailOpts)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[38px] px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold text-xs inline-flex items-center justify-center gap-1 transition-colors"
+                      >
+                        <span>Gmail Web</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
-                  <Mail className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-                </a>
-              ))}
+                );
+              })}
             </div>
           </div>
 

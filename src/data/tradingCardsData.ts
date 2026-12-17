@@ -1,9 +1,8 @@
 import { ParentLang, ScheduleTeam } from './programData';
-import { BUNDLED_CARD_DATA_URLS, BUNDLED_POSTER_DATA_URLS } from './bundledCardDataUrls';
+import { BUNDLED_CARD_DATA_URLS } from './bundledCardDataUrls';
 import {
-  MASTER_PROGRAM_21,
-  MASTER_RESERVES_5,
-  MASTER_ROSTER_12,
+  MASTER_PROGRAM_17,
+  MASTER_ROSTER_13,
   MASTER_TEAM_MANAGERS_4,
   OPS_MANAGERS_POSTER_CAPTION_EN,
   OPS_MANAGERS_POSTER_CAPTION_ES,
@@ -241,11 +240,11 @@ export function formatGradeLabel(grade: PlayerGrade, lang: ParentLang): string {
 }
 
 /**
- * Exact photo asset map strictly limited to the 21 committed program members.
+ * Exact photo asset map strictly limited to the 17 active program members.
  * Zero purged student assets exist in this map or in /public/cards/.
  */
 export const BUNDLED_CARD_ASSET_PATHS: Record<string, string> = Object.fromEntries(
-  MASTER_PROGRAM_21.map((m) => [m.cardCode, `./cards/mv_card_${m.cardCode}_official.webp`])
+  MASTER_PROGRAM_17.map((m) => [m.cardCode, `./cards/mv_card_${m.cardCode}_official.webp`])
 );
 
 export interface OfficialRosterPoster {
@@ -259,32 +258,23 @@ export interface OfficialRosterPoster {
   borderClass: string;
   fullAssetPath: string;
   bundledDataUrl: string;
+  /** When true, rendered live from the 13 active MASTER_ROSTER_13 player portraits */
+  isLiveRosterComposite?: boolean;
 }
 
 export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
   {
     id: 'roster',
-    titleEn: `Official Roster (${MASTER_ROSTER_12.length})`,
-    titleEs: `Plantel Oficial (${MASTER_ROSTER_12.length})`,
-    subtitleEn: `${MASTER_ROSTER_12.length} Active Team Players · Positions Locked (PG · SG · SF · PF · C)`,
-    subtitleEs: `${MASTER_ROSTER_12.length} Jugadores Activos · Posiciones Definidas (PG · SG · SF · PF · C)`,
-    count: MASTER_ROSTER_12.length,
+    titleEn: `Official Team Roster (${MASTER_ROSTER_13.length})`,
+    titleEs: `Plantel Oficial (${MASTER_ROSTER_13.length})`,
+    subtitleEn: `${MASTER_ROSTER_13.length} Active Official Roster Players · Unit 1, Unit 2 & Flex Rotation (PG · SG · SF · PF · C)`,
+    subtitleEs: `${MASTER_ROSTER_13.length} Jugadores del Plantel Oficial · Unidad 1, Unidad 2 y Rotación (PG · SG · SF · PF · C)`,
+    count: MASTER_ROSTER_13.length,
     badgeClass: 'bg-amber-400 text-slate-950',
     borderClass: 'border-amber-400',
-    fullAssetPath: './posters/mv_boys_roster_players_2026_27.webp',
-    bundledDataUrl: BUNDLED_POSTER_DATA_URLS.roster,
-  },
-  {
-    id: 'reserve',
-    titleEn: `Active Reserves (${MASTER_RESERVES_5.length})`,
-    titleEs: `Reservas Activas (${MASTER_RESERVES_5.length})`,
-    subtitleEn: 'Complete 5-Position Practice & Call-Up Unit',
-    subtitleEs: 'Unidad Completa de 5 Posiciones de Práctica y Refuerzo',
-    count: MASTER_RESERVES_5.length,
-    badgeClass: 'bg-sky-400 text-slate-950',
-    borderClass: 'border-sky-400',
-    fullAssetPath: './posters/mv_boys_active_reserves_2026_27.webp',
-    bundledDataUrl: BUNDLED_POSTER_DATA_URLS.reserve,
+    fullAssetPath: '',
+    bundledDataUrl: '',
+    isLiveRosterComposite: true,
   },
   {
     id: 'ops',
@@ -303,7 +293,7 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
 ];
 
 export function createDefaultTradingCardSlots(): TradingCardSlot[] {
-  return MASTER_PROGRAM_21.map((member) => ({
+  return MASTER_PROGRAM_17.map((member) => ({
     cardNumber: member.cardNumber,
     cardCode: member.cardCode,
     team: 'boys',
@@ -410,7 +400,7 @@ export const DEFAULT_GIRLS_TRADING_CARDS_STATE: TradingCardsRosterState = {
 };
 
 /**
- * Matches uploaded image filenames such as `mv_card_01...png` or `03_kaiden.png` to a card number.
+ * Matches uploaded image filenames such as `mv_card_01...png` or `25_michael.png` to a card number.
  */
 export function matchFilenameToCardNumber(filename: string, maxCardNumber = 99): number | null {
   const clean = filename.trim();
@@ -485,9 +475,9 @@ export const TRADING_CARDS_COPY = {
     pageTitle: '2026–27 Boys Roster & Player Cards',
     girlsPageTitle: '2026–27 Girls Roster & Player Cards',
     pageSubtitle:
-      'Traditional 5-Position Basketball · Roster Players, Active Reserves & Blue Devils Ops Crew · Role-colored cards.',
+      'Traditional 5-Position Basketball · 13 Official Roster Players & 4 Blue Devils Team Managers / Ops · Role-colored cards.',
     girlsPageSubtitle:
-      '2026–27 Girls Basketball · Roster Players, Active Reserves & Ops Crew · Role-colored templates ready for tip-off.',
+      '2026–27 Girls Basketball · Official Roster & Ops Crew · Role-colored templates ready for tip-off.',
     girlsComingSoonTitle: '2026–27 Girls Roster & Jersey Numbers Coming Soon',
     girlsComingSoonBody:
       'Coach Savana Hoover can add student names, grades, jersey numbers, and portraits anytime from Coach Card Setup (PIN: MVG27). Tap any role card below to open its Position Playbook, Nutrition Sheet, and Break Workout!',
@@ -539,9 +529,9 @@ export const TRADING_CARDS_COPY = {
     pageTitle: 'Plantel y Tarjetas Varonil 2026–27',
     girlsPageTitle: 'Plantel y Tarjetas Femenil 2026–27',
     pageSubtitle:
-      'Básquetbol Tradicional de 5 Posiciones · Plantel, Reservas Activas y Equipo de Operaciones · Tarjetas por posición.',
+      'Básquetbol Tradicional de 5 Posiciones · 13 Jugadores del Plantel Oficial y 4 Managers / Ops · Tarjetas por posición.',
     girlsPageSubtitle:
-      'Básquetbol Femenil 2026–27 · Plantel, Reservas Activas y Operaciones · Plantillas por posición listas para la temporada.',
+      'Básquetbol Femenil 2026–27 · Plantel Oficial y Operaciones · Plantillas por posición listas para la temporada.',
     girlsComingSoonTitle: 'Plantel Femenil y Números de Camiseta 2026–27 Próximamente',
     girlsComingSoonBody:
       'La Entrenadora Savana Hoover puede agregar nombres, grados, números y fotos en cualquier momento desde Configurar Tarjetas (PIN: MVG27). ¡Toca cualquier tarjeta para abrir su Guía de Posición, Nutrición y Entrenamiento!',

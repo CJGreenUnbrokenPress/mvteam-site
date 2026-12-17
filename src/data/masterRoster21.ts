@@ -1,12 +1,12 @@
 import type { PlayerGrade, PlayerRoleKey, DivisionTierKey } from './tradingCardsData';
 
-export const ROSTER_SCHEMA_VERSION = 'mv-2026-12-16-v21-ops4';
+export const ROSTER_SCHEMA_VERSION = 'mv-2026-12-17-v17-promoted';
 export const ROSTER_SCHEMA_STORAGE_KEY = 'mv_roster_schema_version';
 export const JERSEY_OVERRIDES_STORAGE_KEY = 'mv_jersey_overrides_v21';
 export const CARD_META_OVERRIDES_STORAGE_KEY = 'mv_card_meta_overrides_v21';
 
-export const ROSTER_BUILD_STAMP_EN = 'Build v21.4 · 12 Roster · 5 Reserves · 4 Team Managers';
-export const ROSTER_BUILD_STAMP_ES = 'Versión v21.4 · 12 Plantel · 5 Reservas · 4 Managers';
+export const ROSTER_BUILD_STAMP_EN = 'Build v17.0 · 13 Official Roster · 4 Team Managers';
+export const ROSTER_BUILD_STAMP_ES = 'Versión v17.0 · 13 Plantel Oficial · 4 Managers';
 
 export const OPS_MANAGERS_POSTER_PATH = '/ops-managers-poster.jpg';
 export const OPS_MANAGERS_POSTER_SRC = '/ops-managers-poster.jpg?v=ops4';
@@ -16,6 +16,12 @@ export const OPS_MANAGERS_POSTER_CAPTION_ES =
 
 const LEGACY_OPS_POSTER_PATTERN =
   /ops\s*crew|operations|operaciones|team\s*managers?|gerentes\s*oficiales/i;
+
+const LEGACY_RESERVES_POSTER_PATTERN =
+  /active\s*reserves?|reservas\s*activas|mv_boys_active_reserves/i;
+
+const LEGACY_OLD_ROSTER_POSTER_PATTERN =
+  /12\s*active\s*players?|mv_boys_roster_players/i;
 
 /**
  * Detects any legacy Google Sheet Photos poster row representing the Ops Crew / Team Managers
@@ -52,6 +58,24 @@ export function isLegacyOpsPosterRow(photo: {
   return false;
 }
 
+/**
+ * Detects any legacy Active Reserves group poster or stale 12-player static roster poster
+ * from Google Sheets so it is cleanly excluded from the live photo book.
+ */
+export function isLegacyReservesOrOldRosterPosterRow(photo: {
+  caption?: string;
+  captionEs?: string;
+  chapter?: string;
+  url?: string;
+  thumbnailUrl?: string;
+}): boolean {
+  const combined = `${photo.caption || ''} ${photo.captionEs || ''} ${photo.chapter || ''} ${photo.url || ''} ${photo.thumbnailUrl || ''}`;
+  return (
+    LEGACY_RESERVES_POSTER_PATTERN.test(combined) ||
+    LEGACY_OLD_ROSTER_POSTER_PATTERN.test(combined)
+  );
+}
+
 export function isOfficialOpsManagersPoster(photo: {
   url?: string;
   thumbnailUrl?: string;
@@ -62,10 +86,24 @@ export function isOfficialOpsManagersPoster(photo: {
 }
 
 /**
- * Defensive runtime blocklist of the 8 former Ops Crew students who quit the program,
- * including all known name spellings and Google Sheet photo album caption variants.
+ * Defensive runtime blocklist of removed former program members (including photo caption variants)
+ * so they can never resurface from Google Sheets, Drive captions, or cached browser state.
  */
-export const PURGED_QUITTERS_PATTERNS: readonly string[] = [
+export const PURGED_STUDENT_PATTERNS: readonly string[] = [
+  // Removed players (4) + photo album caption variants
+  'bailey larson',
+  'baily 8th',
+  'bailey 8th',
+  'kaden williams',
+  'kaiden williams',
+  'kaiden 8th',
+  'kaden 8th',
+  'dominic carrasco',
+  'dominic 8th',
+  'eddie hernandez',
+  'eddy 8th',
+  'eddie 8th',
+  // Former Ops students (8) + photo album caption variants
   'kevin brito',
   'kevin 6th',
   'ryan marshall',
@@ -86,7 +124,21 @@ export const PURGED_QUITTERS_PATTERNS: readonly string[] = [
   'brandon 6th',
 ];
 
+/** Backwards-compatible export alias */
+export const PURGED_QUITTERS_PATTERNS: readonly string[] = PURGED_STUDENT_PATTERNS;
+
 export const PURGED_CARD_IDS = new Set<string>([
+  // Removed players (#03, #11, #12, #29)
+  '3',
+  '03',
+  '#03',
+  '11',
+  '#11',
+  '12',
+  '#12',
+  '29',
+  '#29',
+  // Former Ops cards
   '4',
   '04',
   '#04',
@@ -132,7 +184,7 @@ export function isPurgedStudent(nameOrCaption?: string, cardId?: string | number
   }
   const norm = String(nameOrCaption || '').trim().toLowerCase().replace(/\s+/g, ' ');
   if (!norm) return false;
-  return PURGED_QUITTERS_PATTERNS.some((pattern) => norm.includes(pattern));
+  return PURGED_STUDENT_PATTERNS.some((pattern) => norm.includes(pattern));
 }
 
 export interface MasterProgramMember {
@@ -140,7 +192,7 @@ export interface MasterProgramMember {
   cardCode: string;
   /** Primary display name shown across UI, trading cards, and eligibility slips */
   name: string;
-  /** Canonical name used by legacy Google Sheet formulas (matches Kaden/Troy Krumm) */
+  /** Canonical name used by legacy Google Sheet formulas */
   sheetName: string;
   grade: PlayerGrade;
   tier: DivisionTierKey;
@@ -151,19 +203,18 @@ export interface MasterProgramMember {
 }
 
 /**
- * SINGLE SOURCE OF TRUTH — EXACTLY 21 COMMITTED PROGRAM MEMBERS (2026–2027)
- *  - 12 Official Team Roster Players
- *  - 5 Active Reserves Players
+ * SINGLE SOURCE OF TRUTH — EXACTLY 17 ACTIVE PROGRAM MEMBERS (2026–2027)
+ *  - 13 Official Team Roster Players (all former reserves promoted to Official Roster)
  *  - 4 Committed Team Managers / Blue Devils Ops Crew
  */
-export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
+export const MASTER_PROGRAM_17: readonly MasterProgramMember[] = [
   // ==========================================================================
-  // 12 OFFICIAL TEAM ROSTER PLAYERS
+  // 13 OFFICIAL TEAM ROSTER PLAYERS
   // ==========================================================================
   {
     cardNumber: 30,
     cardCode: '30',
-    name: 'Troy Crum',
+    name: 'Troy Krumm',
     sheetName: 'Troy Krumm',
     grade: '8th',
     tier: 'roster',
@@ -185,28 +236,16 @@ export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
     unitRoleEs: 'Unidad 2 Pívot (#5)',
   },
   {
-    cardNumber: 29,
-    cardCode: '29',
-    name: 'Dominic Carrasco',
-    sheetName: 'Dominic Carrasco',
+    cardNumber: 1,
+    cardCode: '01',
+    name: 'Abdiel Mendoza',
+    sheetName: 'Abdiel Mendoza',
     grade: '8th',
     tier: 'roster',
-    role: 'PF',
+    role: 'C',
     divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Unit 1 Power Forward (#4)',
-    unitRoleEs: 'Unidad 1 Ala-Pívot (#4)',
-  },
-  {
-    cardNumber: 12,
-    cardCode: '12',
-    name: 'Eddie Hernandez',
-    sheetName: 'Eddie Hernandez',
-    grade: '8th',
-    tier: 'roster',
-    role: 'PF',
-    divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Unit 2 Power Forward (#4)',
-    unitRoleEs: 'Unidad 2 Ala-Pívot (#4)',
+    unitRoleEn: 'Flex Rotation · Center (#5)',
+    unitRoleEs: 'Rotación Versátil · Pívot (#5)',
   },
   {
     cardNumber: 20,
@@ -217,20 +256,20 @@ export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
     tier: 'roster',
     role: 'PF',
     divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Flex Frontcourt (#4 / #5)',
-    unitRoleEs: 'Delantero Versátil (#4 / #5)',
+    unitRoleEn: 'Unit 1 Power Forward (#4)',
+    unitRoleEs: 'Unidad 1 Ala-Pívot (#4)',
   },
   {
-    cardNumber: 11,
-    cardCode: '11',
-    name: 'Bailey Larson',
-    sheetName: 'Bailey Larson',
-    grade: '8th',
+    cardNumber: 18,
+    cardCode: '18',
+    name: 'Darren Nesbitt',
+    sheetName: 'Darren Nesbitt',
+    grade: '6th',
     tier: 'roster',
-    role: 'SF',
+    role: 'PF',
     divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Unit 1 Small Forward (#3)',
-    unitRoleEs: 'Unidad 1 Alero (#3)',
+    unitRoleEn: 'Unit 2 Power Forward (#4)',
+    unitRoleEs: 'Unidad 2 Ala-Pívot (#4)',
   },
   {
     cardNumber: 10,
@@ -241,8 +280,8 @@ export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
     tier: 'roster',
     role: 'SF',
     divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Unit 2 Small Forward (#3)',
-    unitRoleEs: 'Unidad 2 Alero (#3)',
+    unitRoleEn: 'Unit 1 Small Forward (#3)',
+    unitRoleEs: 'Unidad 1 Alero (#3)',
   },
   {
     cardNumber: 17,
@@ -253,8 +292,20 @@ export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
     tier: 'roster',
     role: 'SF',
     divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Flex Perimeter Wing (#3 / #2)',
-    unitRoleEs: 'Alero Versátil (#3 / #2)',
+    unitRoleEn: 'Unit 2 Small Forward (#3)',
+    unitRoleEs: 'Unidad 2 Alero (#3)',
+  },
+  {
+    cardNumber: 27,
+    cardCode: '27',
+    name: 'Martin Tony Zepeda',
+    sheetName: 'Martin Tony Zepeda',
+    grade: '7th/6th',
+    tier: 'roster',
+    role: 'SF',
+    divisionLabel: 'Official Team Roster',
+    unitRoleEn: 'Flex Rotation · Small Forward (#3)',
+    unitRoleEs: 'Rotación Versátil · Alero (#3)',
   },
   {
     cardNumber: 6,
@@ -281,16 +332,16 @@ export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
     unitRoleEs: 'Unidad 2 Escolta (#2)',
   },
   {
-    cardNumber: 3,
-    cardCode: '03',
-    name: 'Kaiden Williams',
-    sheetName: 'Kaden Williams',
-    grade: '8th',
+    cardNumber: 15,
+    cardCode: '15',
+    name: 'Martin Barraza',
+    sheetName: 'Martin Barraza',
+    grade: '6th',
     tier: 'roster',
-    role: 'PG',
+    role: 'SG',
     divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Unit 1 Point Guard (#1)',
-    unitRoleEs: 'Unidad 1 Base (#1)',
+    unitRoleEn: 'Flex Rotation · Shooting Guard (#2)',
+    unitRoleEs: 'Rotación Versátil · Escolta (#2)',
   },
   {
     cardNumber: 25,
@@ -301,60 +352,8 @@ export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
     tier: 'roster',
     role: 'PG',
     divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Unit 2 Point Guard (#1)',
-    unitRoleEs: 'Unidad 2 Base (#1)',
-  },
-
-  // ==========================================================================
-  // 5 ACTIVE RESERVES PLAYERS
-  // ==========================================================================
-  {
-    cardNumber: 1,
-    cardCode: '01',
-    name: 'Abdiel Mendoza',
-    sheetName: 'Abdiel Mendoza',
-    grade: '8th',
-    tier: 'reserve',
-    role: 'C',
-    divisionLabel: 'Active Reserve',
-    unitRoleEn: 'Active Reserve · Center (#5)',
-    unitRoleEs: 'Reserva Activa · Pívot (#5)',
-  },
-  {
-    cardNumber: 18,
-    cardCode: '18',
-    name: 'Darren Nesbitt',
-    sheetName: 'Darren Nesbitt',
-    grade: '6th',
-    tier: 'reserve',
-    role: 'PF',
-    divisionLabel: 'Active Reserve',
-    unitRoleEn: 'Active Reserve · Power Forward (#4)',
-    unitRoleEs: 'Reserva Activa · Ala-Pívot (#4)',
-  },
-  {
-    cardNumber: 27,
-    cardCode: '27',
-    name: 'Martin Tony Zepeda',
-    sheetName: 'Martin Tony Zepeda',
-    grade: '7th/6th',
-    tier: 'reserve',
-    role: 'SF',
-    divisionLabel: 'Active Reserve',
-    unitRoleEn: 'Active Reserve · Small Forward (#3)',
-    unitRoleEs: 'Reserva Activa · Alero (#3)',
-  },
-  {
-    cardNumber: 15,
-    cardCode: '15',
-    name: 'Martin Barraza',
-    sheetName: 'Martin Barraza',
-    grade: '6th',
-    tier: 'reserve',
-    role: 'SG',
-    divisionLabel: 'Active Reserve',
-    unitRoleEn: 'Active Reserve · Shooting Guard (#2)',
-    unitRoleEs: 'Reserva Activa · Escolta (#2)',
+    unitRoleEn: 'Unit 1 Point Guard (#1)',
+    unitRoleEs: 'Unidad 1 Base (#1)',
   },
   {
     cardNumber: 19,
@@ -362,11 +361,11 @@ export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
     name: 'Jorge Barraza',
     sheetName: 'Jorge Barraza',
     grade: '6th',
-    tier: 'reserve',
+    tier: 'roster',
     role: 'PG',
-    divisionLabel: 'Active Reserve',
-    unitRoleEn: 'Active Reserve · Point Guard (#1)',
-    unitRoleEs: 'Reserva Activa · Base (#1)',
+    divisionLabel: 'Official Team Roster',
+    unitRoleEn: 'Unit 2 Point Guard (#1)',
+    unitRoleEs: 'Unidad 2 Base (#1)',
   },
 
   // ==========================================================================
@@ -422,37 +421,42 @@ export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = [
   },
 ];
 
-export const MASTER_ROSTER_12: readonly MasterProgramMember[] = MASTER_PROGRAM_21.filter(
+/** Backwards-compatible export alias pointing to the 17 active members */
+export const MASTER_PROGRAM_21: readonly MasterProgramMember[] = MASTER_PROGRAM_17;
+
+export const MASTER_ROSTER_13: readonly MasterProgramMember[] = MASTER_PROGRAM_17.filter(
   (m) => m.tier === 'roster'
 );
-export const MASTER_RESERVES_5: readonly MasterProgramMember[] = MASTER_PROGRAM_21.filter(
-  (m) => m.tier === 'reserve'
-);
-export const MASTER_ON_COURT_17: readonly MasterProgramMember[] = MASTER_PROGRAM_21.filter(
-  (m) => m.tier === 'roster' || m.tier === 'reserve'
-);
-export const MASTER_TEAM_MANAGERS_4: readonly MasterProgramMember[] = MASTER_PROGRAM_21.filter(
+/** Backwards-compatible alias pointing to the 13 active Official Roster players */
+export const MASTER_ROSTER_12: readonly MasterProgramMember[] = MASTER_ROSTER_13;
+
+export const MASTER_RESERVES_5: readonly MasterProgramMember[] = [];
+
+export const MASTER_ON_COURT_13: readonly MasterProgramMember[] = MASTER_ROSTER_13;
+/** Backwards-compatible alias pointing to the 13 active on-court players */
+export const MASTER_ON_COURT_17: readonly MasterProgramMember[] = MASTER_ROSTER_13;
+
+export const MASTER_TEAM_MANAGERS_4: readonly MasterProgramMember[] = MASTER_PROGRAM_17.filter(
   (m) => m.tier === 'ops'
 );
 
-export const COMMITTED_CARD_CODE_SET = new Set<string>(MASTER_PROGRAM_21.map((m) => m.cardCode));
+export const COMMITTED_CARD_CODE_SET = new Set<string>(MASTER_PROGRAM_17.map((m) => m.cardCode));
 
 function canonicalizeNameForLookup(name: string): string {
   const clean = name.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (clean === 'kaden williams' || clean === 'kaiden williams') return 'kaiden williams';
-  if (clean === 'troy krumm' || clean === 'troy krum' || clean === 'troy crum') return 'troy crum';
+  if (clean === 'troy krumm' || clean === 'troy krum' || clean === 'troy crum') return 'troy krumm';
   return clean;
 }
 
 const COMMITTED_NAME_MAP = new Map<string, MasterProgramMember>();
-for (const member of MASTER_PROGRAM_21) {
+for (const member of MASTER_PROGRAM_17) {
   COMMITTED_NAME_MAP.set(canonicalizeNameForLookup(member.name), member);
   COMMITTED_NAME_MAP.set(canonicalizeNameForLookup(member.sheetName), member);
 }
 
 /**
  * Defensive runtime allowlist + blocklist check.
- * Returns true ONLY if the student is NOT purged AND matches one of the 21 committed members.
+ * Returns true ONLY if the student is NOT purged AND matches one of the 17 active members.
  */
 export function isCommittedMember(nameOrCaption?: string, cardId?: string | number): boolean {
   if (isPurgedStudent(nameOrCaption, cardId)) return false;
@@ -477,7 +481,7 @@ export function findCommittedMember(
   if (isPurgedStudent(nameOrCaption, cardId)) return undefined;
   const normCode = normalizeCardCode(cardId);
   if (normCode) {
-    const byCode = MASTER_PROGRAM_21.find((m) => m.cardCode === normCode);
+    const byCode = MASTER_PROGRAM_17.find((m) => m.cardCode === normCode);
     if (byCode) return byCode;
   }
   const rawName = String(nameOrCaption || '').trim();
@@ -593,7 +597,7 @@ export function bustStaleRosterLocalStorage(): void {
     const keys = Object.keys(window.localStorage);
     const harvestedJerseys: Record<string, string> = { ...loadJerseyOverrides() };
 
-    // 1. Harvest valid jersey number overrides for the 21 committed students before wiping
+    // 1. Harvest valid jersey number overrides for the 17 active students before wiping
     for (const key of keys) {
       const lowerKey = key.toLowerCase();
       if (
@@ -620,7 +624,8 @@ export function bustStaleRosterLocalStorage(): void {
                 : typeof rec.cardNumber === 'number'
                   ? String(rec.cardNumber)
                   : '';
-            const jersey = typeof rec.jerseyNumber === 'string' ? rec.jerseyNumber.trim().toUpperCase() : '';
+            const jersey =
+              typeof rec.jerseyNumber === 'string' ? rec.jerseyNumber.trim().toUpperCase() : '';
             if (!jersey || jersey === 'TBD') continue;
             const member = findCommittedMember(name, code);
             if (member && !harvestedJerseys[member.name]) {
@@ -654,7 +659,11 @@ export function bustStaleRosterLocalStorage(): void {
         lowerKey.includes('player_card') ||
         lowerKey.includes('mv_cards') ||
         lowerKey.includes('mv_public_state') ||
-        lowerKey.includes('mv_family_photos');
+        lowerKey.includes('mv_family_photos') ||
+        lowerKey.includes('mv_break_workout_boys_03') ||
+        lowerKey.includes('mv_break_workout_boys_11') ||
+        lowerKey.includes('mv_break_workout_boys_12') ||
+        lowerKey.includes('mv_break_workout_boys_29');
 
       if (shouldPurge) {
         window.localStorage.removeItem(key);
@@ -668,7 +677,10 @@ export function bustStaleRosterLocalStorage(): void {
         const parsedAcks = JSON.parse(rawAcks);
         if (Array.isArray(parsedAcks)) {
           const cleanAcks = parsedAcks.filter(
-            (r) => r && typeof r === 'object' && !isPurgedStudent(String((r as { studentName?: unknown }).studentName || ''))
+            (r) =>
+              r &&
+              typeof r === 'object' &&
+              !isPurgedStudent(String((r as { studentName?: unknown }).studentName || ''))
           );
           window.localStorage.setItem('mv_parent_slide_acks_v2', JSON.stringify(cleanAcks));
         }

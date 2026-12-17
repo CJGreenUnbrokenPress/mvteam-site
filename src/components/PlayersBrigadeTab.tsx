@@ -40,33 +40,26 @@ interface PlayersBrigadeTabProps {
   onJumpToPlayerTools?: (role: PlayerRoleKey) => void;
 }
 
-type CourtMode = 'unit1' | 'unit2' | 'reserves' | 'man' | 'zone23';
+type CourtMode = 'unit1' | 'unit2' | 'man' | 'zone23';
 
 const UNIT_1_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
-  PG: '03',
-  SG: '06',
-  SF: '11',
-  PF: '29',
-  C: '30',
+  PG: '25', // Michael Lowry
+  SG: '06', // Uriel Perez
+  SF: '10', // Iker Dominguez
+  PF: '20', // Irvin Cruz Bastidas
+  C: '30',  // Troy Krumm
 };
 
 const UNIT_2_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
-  PG: '25',
-  SG: '07',
-  SF: '10',
-  PF: '12',
-  C: '02',
+  PG: '19', // Jorge Barraza
+  SG: '07', // Roman Banda Sosa
+  SF: '17', // Ariel Valdez Cardenas
+  PF: '18', // Darren Nesbitt
+  C: '02',  // Angel Frias
 };
 
-const FLEX_SUB_CODES: string[] = ['17', '20'];
-
-const RESERVE_UNIT_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
-  PG: '19',
-  SG: '15',
-  SF: '27',
-  PF: '18',
-  C: '01',
-};
+// Flex Rotation Subs: #01 Abdiel Mendoza (C), #27 Martin Tony Zepeda (SF), #15 Martin Barraza (SG)
+const FLEX_SUB_CODES: string[] = ['01', '27', '15'];
 
 const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ id }) => {
   return (
@@ -209,7 +202,6 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
   const getCourtPlayerForPos = (roleKey: Exclude<PlayerRoleKey, 'OPS'>): TradingCardSlot | undefined => {
     if (courtMode === 'unit1') return cardByCode[UNIT_1_CODES[roleKey]];
     if (courtMode === 'unit2') return cardByCode[UNIT_2_CODES[roleKey]];
-    if (courtMode === 'reserves') return cardByCode[RESERVE_UNIT_CODES[roleKey]];
     return cardByCode[UNIT_1_CODES[roleKey]];
   };
 
@@ -242,18 +234,13 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
       const list: TradingCardSlot[] = [];
       const u2 = cardByCode[UNIT_2_CODES[role]];
       if (u2) list.push(u2);
-      if (role === 'SF' || role === 'SG') {
-        const flexWing = cardByCode['17'];
-        if (flexWing) list.push(flexWing);
-      }
-      if (role === 'PF' || role === 'C') {
-        const flexBig = cardByCode['20'];
-        if (flexBig) list.push(flexBig);
+      for (const flexCode of FLEX_SUB_CODES) {
+        const sub = cardByCode[flexCode];
+        if (sub && sub.role === role) {
+          list.push(sub);
+        }
       }
       return list;
-    }
-    if (courtMode === 'reserves') {
-      return playersByRoleAndTier[role].reserve;
     }
     return playersByRoleAndTier[role].roster;
   }, [courtMode, selectedPos.roleKey, cardByCode, playersByRoleAndTier]);
@@ -263,13 +250,11 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
       case 'unit1':
         return isEs ? 'Unidad 1 en Esta Posición' : 'Unit 1 Starter at This Position';
       case 'unit2':
-        return isEs ? 'Unidad 2 y Versátiles en Esta Posición' : 'Unit 2 & Flex Subs at This Position';
-      case 'reserves':
-        return isEs ? 'Unidad de 5 Reservas Activas (Llamado Directo)' : 'Active Reserves 5-Man Call-Up Unit';
+        return isEs ? 'Unidad 2 y Rotación Versátil en Esta Posición' : 'Unit 2 & Flex Rotation Subs at This Position';
       case 'man':
-        return isEs ? 'Plantel Varonil en Defensa Personal' : 'Boys Roster — Man-to-Man Depth';
+        return isEs ? 'Plantel Oficial (13) en Defensa Personal' : 'Official Roster (13) — Man-to-Man Depth';
       case 'zone23':
-        return isEs ? 'Plantel Varonil en Zona 2-3' : 'Boys Roster — 2-3 Zone Depth';
+        return isEs ? 'Plantel Oficial (13) en Zona 2-3' : 'Official Roster (13) — 2-3 Zone Depth';
     }
   }, [courtMode, isEs]);
 
@@ -291,8 +276,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </h1>
             <p className="text-xs sm:text-sm text-blue-100 mt-1 max-w-2xl">
               {isEs
-                ? 'Alineación de 5 posiciones (Unidad 1, Unidad 2 + Versátiles, Reservas Activas), sistemas ofensivos y defensivos, reglas CSD 29.5" y hoja semanal del Salón C105.'
-                : '5-position court alignment (Unit 1, Unit 2 + Flex Subs, Active Reserves), core middle school systems, CSD 29.5" rules, and Room C105 weekly eligibility.'}
+                ? 'Alineación de 5 posiciones (Unidad 1, Unidad 2 y Rotación Versátil de 13 jugadores), sistemas ofensivos y defensivos, reglas CSD 29.5" y hoja semanal del Salón C105.'
+                : '5-position court alignment (Unit 1, Unit 2 + Flex Rotation Subs — 13 Official Roster), core middle school systems, CSD 29.5" rules, and Room C105 weekly eligibility.'}
             </p>
           </div>
           {onJumpToPlayerTools && (
@@ -323,12 +308,12 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               {isEs
-                ? 'Cambia entre Unidad 1, Unidad 2 + Versátiles, Reservas Activas o esquemas defensivos y toca cualquier posición (1–5) en la cancha.'
-                : 'Toggle between Unit 1, Unit 2 + Flex Subs, Active Reserves, or defensive alignments, and tap any position (1–5) on the court.'}
+                ? 'Cambia entre Unidad 1, Unidad 2 + Rotación Versátil o esquemas defensivos y toca cualquier posición (1–5) en la cancha.'
+                : 'Toggle between Unit 1, Unit 2 + Flex Rotation Subs, or defensive alignments, and tap any position (1–5) on the court.'}
             </p>
           </div>
 
-          {/* 5 Explicit Mode Toggle Pills */}
+          {/* 4 Explicit Mode Toggle Pills */}
           <div className="flex flex-wrap gap-1.5" role="tablist">
             {(
               [
@@ -339,13 +324,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                 },
                 {
                   id: 'unit2' as const,
-                  labelEn: 'Unit 2 + Flex Subs',
-                  labelEs: 'Unidad 2 + Versátiles',
-                },
-                {
-                  id: 'reserves' as const,
-                  labelEn: 'Active Reserves (5-Man)',
-                  labelEs: 'Reservas Activas (5)',
+                  labelEn: 'Unit 2 + Flex Subs (8)',
+                  labelEs: 'Unidad 2 + Rotación (8)',
                 },
                 {
                   id: 'man' as const,
@@ -407,8 +387,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                   const active = idx === selectedPosIdx;
                   const unitPlayer = getCourtPlayerForPos(pos.roleKey);
                   const shortName = unitPlayer ? unitPlayer.displayName.split(' ')[0] : '';
-                  const showNameTag =
-                    courtMode === 'unit1' || courtMode === 'unit2' || courtMode === 'reserves';
+                  const showNameTag = courtMode === 'unit1' || courtMode === 'unit2';
 
                   return (
                     <g
@@ -520,7 +499,9 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             {courtMode === 'unit2' && flexSubs.length > 0 && (
               <div className="rounded-xl bg-amber-50 border border-amber-300 p-3 space-y-1.5">
                 <p className="text-[11px] font-black uppercase tracking-wider text-amber-900">
-                  {isEs ? 'Suplentes Versátiles (Flex Subs — 12 Jugadores Activos)' : 'Flex Rotation Subs (12-Man Game Roster)'}
+                  {isEs
+                    ? 'Rotación Versátil (Plantel Oficial de 13 Jugadores)'
+                    : 'Flex Rotation Subs (13-Man Official Roster)'}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {flexSubs.map((sub) => (
@@ -650,11 +631,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
         </div>
 
         <div className="pt-2">
-          <OfficialRosterPosters
-            lang={lang}
-            variant="single"
-            posterId={courtMode === 'reserves' ? 'reserve' : 'roster'}
-          />
+          <OfficialRosterPosters lang={lang} variant="single" posterId="roster" />
         </div>
       </section>
 

@@ -5,6 +5,10 @@ import {
   SignOffDivision,
 } from '../data/parentPresentationData';
 import { safeGetStorage, safeSetStorage } from './helpers';
+import {
+  buildMailtoHref,
+  buildParentSignOffReceiptEmailOptions,
+} from './emailLauncher';
 
 // ============================================================================
 // DEDICATED PARENT PRESENTATION SIGN-OFF GOOGLE APPS SCRIPT WEB APP URL
@@ -110,6 +114,7 @@ export interface LiveChecklistStudentRow {
   lastSignedTimestamp: string;
   parentGuardian: string;
   parentPhone: string;
+  parentEmail: string;
   aktivateStatus: string;
   verificationCode: string;
 }
@@ -140,9 +145,8 @@ export function generateVerificationCode(studentName: string, prefix = 'MV27'): 
 
 export function normalizeStudentKey(name: string): string {
   const clean = name.trim().toLowerCase().replace(/\s+/g, ' ');
-  // Ensure cross-spelling resilience between Kaden/Kaiden and Troy Krumm/Troy Crum
-  if (clean === 'kaiden williams') return 'kaden williams';
-  if (clean === 'troy crum') return 'troy krumm';
+  // Ensure cross-spelling resilience between Troy Krumm / Troy Crum
+  if (clean === 'troy crum' || clean === 'troy krum') return 'troy krumm';
   return clean;
 }
 
@@ -353,6 +357,7 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
         lastSignedTimestamp: local?.signedTimestampMst || '',
         parentGuardian: local?.parentGuardian || '',
         parentPhone: local?.parentPhone || '',
+        parentEmail: local?.parentEmail || '',
         aktivateStatus: local?.aktivateStatus || '',
         verificationCode: local?.verificationCode || '',
       };
@@ -391,6 +396,22 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
     }
 
     const rawChecklist = Array.isArray(data.checklist) ? data.checklist : [];
+    const rawRows = Array.isArray(data.rows) ? data.rows : [];
+    const cloudEmailByNormName = new Map<string, string>();
+    const cloudByNormName = new Map<string, Record<string, unknown>>();
+    for (const item of rawRows) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const name = String(obj.Student_Athlete ?? obj.studentName ?? '').trim();
+      if (name && !isPurgedStudent(name)) {
+        const key = normalizeStudentKey(name);
+        cloudByNormName.set(key, obj);
+        const em = String(obj.Parent_Email ?? obj.parentEmail ?? obj.Email ?? '').trim();
+        if (em.includes('@')) {
+          cloudEmailByNormName.set(key, em);
+        }
+      }
+    }
 
     // Filter out purged former Ops students first, then project strictly onto MASTER_PROGRAM_21
     if (rawChecklist.length > 1) {
@@ -413,6 +434,12 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
         const parentPhone = rawRow ? String(rawRow[6] ?? '').trim() : '';
         const aktivateStatus = rawRow ? String(rawRow[7] ?? '').trim() : '';
         const verificationCode = rawRow ? String(rawRow[8] ?? '').trim() : '';
+        const rowEmailCandidate = rawRow ? String(rawRow[9] ?? '').trim() : '';
+        const parentEmail =
+          (rowEmailCandidate.includes('@') ? rowEmailCandidate : '') ||
+          cloudEmailByNormName.get(key) ||
+          local?.parentEmail ||
+          '';
         const cloudSigned = isSignedStatusString(rawStatus) || Boolean(verificationCode);
 
         return {
@@ -429,6 +456,7 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
           lastSignedTimestamp: lastSignedTimestamp || local?.signedTimestampMst || '',
           parentGuardian: parentGuardian || local?.parentGuardian || '',
           parentPhone: parentPhone || local?.parentPhone || '',
+          parentEmail,
           aktivateStatus: aktivateStatus || local?.aktivateStatus || '',
           verificationCode: verificationCode || local?.verificationCode || '',
         };
@@ -438,17 +466,6 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
     }
 
     // Fallback if checklist array wasn't populated yet, inspect `rows`
-    const rawRows = Array.isArray(data.rows) ? data.rows : [];
-    const cloudByNormName = new Map<string, Record<string, unknown>>();
-    for (const item of rawRows) {
-      if (!item || typeof item !== 'object') continue;
-      const obj = item as Record<string, unknown>;
-      const name = String(obj.Student_Athlete ?? obj.studentName ?? '').trim();
-      if (name && !isPurgedStudent(name)) {
-        cloudByNormName.set(normalizeStudentKey(name), obj);
-      }
-    }
-
     const merged = SIGNOFF_ROSTER_21.map((s) => {
       const key = normalizeStudentKey(s.name);
       const cloud = cloudByNormName.get(key);
@@ -465,6 +482,8 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
           String(cloud?.Signed_Timestamp_MST ?? '') || local?.signedTimestampMst || '',
         parentGuardian: String(cloud?.Parent_Guardian ?? '') || local?.parentGuardian || '',
         parentPhone: String(cloud?.Parent_Phone ?? '') || local?.parentPhone || '',
+        parentEmail:
+          String(cloud?.Parent_Email ?? cloud?.parentEmail ?? '') || local?.parentEmail || '',
         aktivateStatus:
           String(cloud?.Aktivate_Physical_Status ?? '') || local?.aktivateStatus || '',
         verificationCode:
@@ -484,26 +503,7 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
 }
 
 export function buildBackupMailtoHref(record: ParentAckRecord): string {
-  const subject = `[MV Winter Sports] Parent Slide Sign-Off: ${record.studentName} (${record.verificationCode})`;
-  const bodyLines = [
-    'Monte Vista Blue Devils Boys Basketball — Required Parent Presentation Sign-Off (Backup Copy)',
-    '----------------------------------------------------------------',
-    `Verification Code: ${record.verificationCode}`,
-    `Student-Athlete: ${record.studentName}${record.grade ? ` (${record.grade})` : ''}`,
-    `Program Tier: ${record.programTier}`,
-    `Parent / Guardian: ${record.parentGuardian}`,
-    `Parent Phone: ${record.parentPhone}`,
-    `Parent Email: ${record.parentEmail}`,
-    `Aktivate & Physical Status: ${record.aktivateStatus}`,
-    `Slides Viewed: ${record.slidesViewed}`,
-    `All 5 Required Policies Accepted: ${record.allPoliciesAccepted}`,
-    `Typed Electronic Signature: ${record.digitalSignature}`,
-    `Timestamp (Phoenix MST): ${record.signedTimestampMst}`,
-    `Language Used: ${record.languageUsed}`,
-  ];
-  return `mailto:cjgreen@creightonschools.org?cc=dnair@creightonschools.org&subject=${encodeURIComponent(
-    subject
-  )}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+  return buildMailtoHref(buildParentSignOffReceiptEmailOptions(record));
 }
 
 export function escapeHtml(value: string): string {

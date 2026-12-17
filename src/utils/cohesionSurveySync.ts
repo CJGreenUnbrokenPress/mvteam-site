@@ -1,14 +1,15 @@
 import {
   canonicalizeCohesionPlayerName,
-  COHESION_SQUAD_17,
+  COHESION_SQUAD_13,
   CohesionPlayer,
   getCohesionPlayerByName,
   SURVEY_ROUND_OPTIONS,
 } from '../data/cohesionSurveyData';
+import { isPurgedStudent } from '../data/masterRoster21';
 import { safeGetStorage, safeSetStorage } from './helpers';
 
 /**
- * Dedicated Google Apps Script Web App URL for the Anonymous 17-Player Team Cohesion Survey Vault.
+ * Dedicated Google Apps Script Web App URL for the Anonymous 13-Player Team Cohesion Survey Vault.
  * Kept strictly separate from BOTH the Photo Gallery / SiteState URL and the Parent Sign-Off URL.
  */
 export const DEFAULT_COHESION_SURVEY_WEBHOOK_URL =
@@ -360,7 +361,10 @@ export async function fetchCohesionVaultAnalytics(pin: string): Promise<Cohesion
       const captainRaw = toTrimmedString(
         pickField(rec, ['captainPick', 'Captain_Pick', 'captain', 'captainVote'])
       );
-      const captainPick = captainRaw ? canonicalizeCohesionPlayerName(captainRaw) : '';
+      const captainPick =
+        captainRaw && !isPurgedStudent(captainRaw)
+          ? canonicalizeCohesionPlayerName(captainRaw)
+          : '';
       const teamPulse = toTrimmedString(
         pickField(rec, ['teamPulse', 'Team_Pulse', 'pulse', 'response', 'feedback'])
       );
@@ -385,6 +389,7 @@ export async function fetchCohesionVaultAnalytics(pin: string): Promise<Cohesion
         const playerRaw = toTrimmedString(
           pickField(rObj, ['name', 'playerName', 'Player_Name', 'player', 'teammate'])
         );
+        if (!playerRaw || isPurgedStudent(playerRaw)) return;
         const canonicalName = canonicalizeCohesionPlayerName(playerRaw);
         if (!canonicalName) return;
         ratings.push({
@@ -418,6 +423,7 @@ export async function fetchCohesionVaultAnalytics(pin: string): Promise<Cohesion
       const playerRaw = toTrimmedString(
         pickField(rec, ['name', 'playerName', 'Player_Name', 'player', 'teammate', 'Player'])
       );
+      if (!playerRaw || isPurgedStudent(playerRaw)) return;
       const canonicalName = canonicalizeCohesionPlayerName(playerRaw);
       if (!canonicalName) return;
 
@@ -473,6 +479,7 @@ export async function fetchCohesionVaultAnalytics(pin: string): Promise<Cohesion
       const rawName = toTrimmedString(
         pickField(rec, ['name', 'playerName', 'Player_Name', 'player', 'Player'])
       );
+      if (!rawName || isPurgedStudent(rawName)) return;
       const canonicalName = canonicalizeCohesionPlayerName(rawName);
       if (!canonicalName) return;
 
@@ -539,9 +546,9 @@ export async function fetchCohesionVaultAnalytics(pin: string): Promise<Cohesion
       rawCap.forEach((item) => {
         if (!item || typeof item !== 'object') return;
         const rec = item as Record<string, unknown>;
-        const name = canonicalizeCohesionPlayerName(
-          toTrimmedString(pickField(rec, ['name', 'player', 'captainPick']))
-        );
+        const rawCapName = toTrimmedString(pickField(rec, ['name', 'player', 'captainPick']));
+        if (!rawCapName || isPurgedStudent(rawCapName)) return;
+        const name = canonicalizeCohesionPlayerName(rawCapName);
         const votes = toFiniteNumber(pickField(rec, ['votes', 'count', 'total'])) ?? 0;
         if (name && votes > 0) {
           preAggregatedCaptainVotes.set(name, (preAggregatedCaptainVotes.get(name) || 0) + votes);
@@ -549,6 +556,7 @@ export async function fetchCohesionVaultAnalytics(pin: string): Promise<Cohesion
       });
     } else if (rawCap && typeof rawCap === 'object') {
       for (const [k, v] of Object.entries(rawCap as Record<string, unknown>)) {
+        if (isPurgedStudent(k)) continue;
         const name = canonicalizeCohesionPlayerName(k);
         const votes = toFiniteNumber(v) ?? 0;
         if (name && votes > 0) {
@@ -682,8 +690,8 @@ export function buildCohesionVaultViewModel(
     });
   }
 
-  // Player metrics across all 17 On-Court Squad members
-  const playerMetrics: PlayerCohesionMetrics[] = COHESION_SQUAD_17.map((player) => {
+  // Player metrics across all 13 Official Roster members
+  const playerMetrics: PlayerCohesionMetrics[] = COHESION_SQUAD_13.map((player) => {
     if (hasRawRatings) {
       const mine = filteredRatings.filter((r) => r.canonicalName === player.name);
       let attSum = 0;
@@ -793,10 +801,13 @@ export function buildCohesionVaultViewModel(
       ? raw.preAggregatedTotalBallots
       : inferredBallotsFromRatings;
 
-  // Captain leaderboard sorted desc
-  const totalCaptainVotes = Array.from(captainCountMap.values()).reduce((a, b) => a + b, 0);
-  const captainLeaderboard: CaptainVoteEntry[] = Array.from(captainCountMap.entries())
-    .filter(([, votes]) => votes > 0)
+  // Captain leaderboard sorted desc (active 13 Official Roster only)
+  const activeCaptainEntries = Array.from(captainCountMap.entries()).filter(
+    ([canonicalName, votes]) =>
+      votes > 0 && !isPurgedStudent(canonicalName) && Boolean(getCohesionPlayerByName(canonicalName))
+  );
+  const totalCaptainVotes = activeCaptainEntries.reduce((sum, [, votes]) => sum + votes, 0);
+  const captainLeaderboard: CaptainVoteEntry[] = activeCaptainEntries
     .map(([canonicalName, votes]) => {
       const p = getCohesionPlayerByName(canonicalName);
       return {

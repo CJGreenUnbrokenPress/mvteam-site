@@ -24,6 +24,7 @@ import {
 } from '../data/programData';
 import {
   isLegacyOpsPosterRow,
+  isLegacyReservesOrOldRosterPosterRow,
   isOfficialOpsManagersPoster,
   isPurgedStudent,
   OPS_MANAGERS_POSTER_CAPTION_EN,
@@ -112,6 +113,7 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
 
     const addSafePhoto = (p: TeamPhoto) => {
       if (isPurgedStudent(p.caption) || isPurgedStudent(p.captionEs)) return;
+      if (activeTeam === 'boys' && isLegacyReservesOrOldRosterPosterRow(p)) return;
 
       if (activeTeam === 'boys' && (isOfficialOpsManagersPoster(p) || isLegacyOpsPosterRow(p))) {
         if (hasOpsPoster) return;

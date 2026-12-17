@@ -21,7 +21,7 @@ import {
 } from '../utils/tradingCardsSync';
 import {
   COHESION_DIMENSIONS,
-  COHESION_SQUAD_17,
+  COHESION_SQUAD_13,
   CohesionDimensionKey,
   CohesionPlayer,
   CULTURE_AFFIRMATIONS,
@@ -85,7 +85,7 @@ export const AnonymousCohesionSurvey: React.FC<AnonymousCohesionSurveyProps> = (
     const roster = loadCachedTradingCardsRoster('boys');
     const customImgs = loadCachedTradingCardImages('boys');
     const map = new Map<string, string>();
-    COHESION_SQUAD_17.forEach((player) => {
+    COHESION_SQUAD_13.forEach((player) => {
       const src = resolveSurveyPlayerPhoto(player, roster.cards, customImgs);
       if (src) map.set(player.name, src);
     });
@@ -153,8 +153,8 @@ export const AnonymousCohesionSurvey: React.FC<AnonymousCohesionSurveyProps> = (
     }
     setPasscodeError('');
     setActiveRoundLabel(getActiveSurveyRound());
-    setShuffledPlayers(fisherYatesShuffle(COHESION_SQUAD_17));
-    setShuffledCaptainList(fisherYatesShuffle(COHESION_SQUAD_17));
+    setShuffledPlayers(fisherYatesShuffle(COHESION_SQUAD_13));
+    setShuffledCaptainList(fisherYatesShuffle(COHESION_SQUAD_13));
     setAnswers({});
     setCaptainPick('');
     setTeamPulse('');
@@ -274,14 +274,17 @@ export const AnonymousCohesionSurvey: React.FC<AnonymousCohesionSurveyProps> = (
     setPhase('done');
   };
 
-  const totalSteps = 19; // 17 teammates + 1 captain + 1 team pulse
+  const squadCount = shuffledPlayers.length || COHESION_SQUAD_13.length;
+  const captainStepNumber = squadCount + 1; // Step 14
+  const pulseStepNumber = squadCount + 2; // Step 15
+  const totalSteps = squadCount + 2; // 13 teammates + 1 captain + 1 team pulse
   const currentStepNumber =
     phase === 'rating'
       ? currentIdx + 1
       : phase === 'captain'
-        ? 18
+        ? captainStepNumber
         : phase === 'pulse'
-          ? 19
+          ? pulseStepNumber
           : 0;
   const progressPct =
     phase === 'done'
@@ -300,8 +303,8 @@ export const AnonymousCohesionSurvey: React.FC<AnonymousCohesionSurveyProps> = (
               <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
                 {isEs
-                  ? '100% Anónimo · Orden Aleatorio · 17 Jugadores en Cancha'
-                  : '100% Anonymous · Randomized Order · 17 On-Court Teammates'}
+                  ? `100% Anónimo · Orden Aleatorio · ${COHESION_SQUAD_13.length} Jugadores del Plantel Oficial`
+                  : `100% Anonymous · Randomized Order · ${COHESION_SQUAD_13.length} Official Roster Teammates`}
               </span>
             </div>
             <h2 className="font-athletic text-xl sm:text-2xl font-black text-white leading-tight">
@@ -311,8 +314,8 @@ export const AnonymousCohesionSurvey: React.FC<AnonymousCohesionSurveyProps> = (
             </h2>
             <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
               {isEs
-                ? 'La claridad es bondad. Evalúa a los 17 compañeros en orden aleatorio (sin guardar tu nombre), emite 1 voto para Capitán y comparte cómo podemos mejorar como equipo.'
-                : 'Clarity is kindness. Rate all 17 teammates in a fresh random order (your name is never asked), cast 1 Captain ballot, and share one way our whole squad can level up together.'}
+                ? `La claridad es bondad. Evalúa a los ${COHESION_SQUAD_13.length} compañeros en orden aleatorio (sin guardar tu nombre), emite 1 voto para Capitán y comparte cómo podemos mejorar como equipo.`
+                : `Clarity is kindness. Rate all ${COHESION_SQUAD_13.length} teammates in a fresh random order (your name is never asked), cast 1 Captain ballot, and share one way our whole squad can level up together.`}
             </p>
           </div>
 
@@ -373,23 +376,23 @@ export const AnonymousCohesionSurvey: React.FC<AnonymousCohesionSurveyProps> = (
                 </button>
               </div>
 
-              {/* PROGRESS BAR (Steps 1–19) */}
+              {/* PROGRESS BAR (Steps 1–15) */}
               {phase !== 'gate' && (
                 <div className="mt-3 space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-extrabold">
                     <span className="text-amber-300 tabular-nums">
                       {phase === 'rating' &&
                         (isEs
-                          ? `Compañero ${currentIdx + 1} de ${shuffledPlayers.length}`
-                          : `Teammate ${currentIdx + 1} of ${shuffledPlayers.length}`)}
+                          ? `Tarjeta ${currentIdx + 1} de ${shuffledPlayers.length}`
+                          : `Card ${currentIdx + 1} of ${shuffledPlayers.length}`)}
                       {phase === 'captain' &&
                         (isEs
-                          ? 'Paso 18 de 19 · Voto para Capitán'
-                          : 'Step 18 of 19 · Captain Ballot')}
+                          ? `Paso ${captainStepNumber} de ${totalSteps} · Voto para Capitán`
+                          : `Step ${captainStepNumber} of ${totalSteps} · Captain Ballot`)}
                       {phase === 'pulse' &&
                         (isEs
-                          ? 'Paso 19 de 19 · Pulso del Equipo'
-                          : 'Step 19 of 19 · Team Pulse')}
+                          ? `Paso ${pulseStepNumber} de ${totalSteps} · Pulso del Equipo`
+                          : `Step ${pulseStepNumber} of ${totalSteps} · Team Pulse`)}
                       {phase === 'done' &&
                         (isEs ? '¡Encuesta Completada!' : 'Survey Complete!')}
                     </span>

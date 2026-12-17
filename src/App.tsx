@@ -43,6 +43,12 @@ import {
   fetchDirectCoachAlerts,
   resolveCoachAlert,
 } from './utils/directCoachAlerts';
+import {
+  buildCoachGreenEmailOptions,
+  buildCoachHooverEmailOptions,
+  buildCoachNairEmailOptions,
+  buildMailtoHref,
+} from './utils/emailLauncher';
 import { TodayScheduleTab } from './components/TodayScheduleTab';
 import { ParentPriorityAnchor, ParentsFamiliesTab } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
@@ -840,10 +846,37 @@ export function App() {
                 <p className="text-xs text-slate-600 mt-0.5">
                   {lang === 'es' ? PROGRAM_INFO.rulebookEditionEs : PROGRAM_INFO.rulebookEdition} ·{' '}
                   {lang === 'es' ? 'Co-Entrenadores' : 'Co-Coaches'} {PROGRAM_INFO.headCoach} (
-                  {lang === 'es' ? 'Salón C105' : 'Room C105'} · {PROGRAM_INFO.coachEmail} ·{' '}
-                  {lang === 'es' ? 'Texto' : 'Text'} {PROGRAM_INFO.parentText}) &amp;{' '}
-                  {PROGRAM_INFO.coCoach} ({PROGRAM_INFO.coCoachEmail}) ·{' '}
-                  {lang === 'es' ? 'Femenil:' : 'Girls:'} {PROGRAM_INFO.girlsCoach}
+                  {lang === 'es' ? 'Salón C105' : 'Room C105'} ·{' '}
+                  <a
+                    href={buildMailtoHref(buildCoachGreenEmailOptions(lang))}
+                    target="_top"
+                    className="font-bold text-[#1e3a8a] underline hover:text-[#172554]"
+                  >
+                    {PROGRAM_INFO.coachEmail}
+                  </a>{' '}
+                  · {lang === 'es' ? 'Texto' : 'Text'}{' '}
+                  <a
+                    href={`sms:${PROGRAM_INFO.parentTextSms}`}
+                    className="font-bold text-[#1e3a8a] underline hover:text-[#172554]"
+                  >
+                    {PROGRAM_INFO.parentText}
+                  </a>
+                  ) &amp; {PROGRAM_INFO.coCoach} (
+                  <a
+                    href={buildMailtoHref(buildCoachNairEmailOptions(lang))}
+                    target="_top"
+                    className="font-bold text-[#1e3a8a] underline hover:text-[#172554]"
+                  >
+                    {PROGRAM_INFO.coCoachEmail}
+                  </a>
+                  ) · {lang === 'es' ? 'Femenil:' : 'Girls:'}{' '}
+                  <a
+                    href={buildMailtoHref(buildCoachHooverEmailOptions(lang))}
+                    target="_top"
+                    className="font-bold text-[#1e3a8a] underline hover:text-[#172554]"
+                  >
+                    {PROGRAM_INFO.girlsCoach}
+                  </a>
                 </p>
                 <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-extrabold text-slate-600">
                   {lang === 'es' ? ROSTER_BUILD_STAMP_ES : ROSTER_BUILD_STAMP_EN}

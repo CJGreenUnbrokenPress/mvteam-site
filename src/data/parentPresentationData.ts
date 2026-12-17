@@ -1,5 +1,5 @@
 import { ParentLang } from './programData';
-import { MASTER_PROGRAM_21 } from './masterRoster21';
+import { MASTER_PROGRAM_17 } from './masterRoster21';
 
 export type PresentationSlideKind =
   | 'cover'
@@ -67,10 +67,10 @@ export interface SignOffRosterStudent {
 }
 
 /**
- * Derived directly from MASTER_PROGRAM_21 (12 Official Roster + 5 Active Reserves + 4 Team Managers / Ops),
+ * Derived directly from MASTER_PROGRAM_17 (13 Official Roster + 4 Team Managers / Ops),
  * sorted alphabetically A–Z. Matches Google Sheet RosterChecklist keys while displaying official spellings.
  */
-export const SIGNOFF_ROSTER_21: SignOffRosterStudent[] = [...MASTER_PROGRAM_21]
+export const SIGNOFF_ROSTER_17: SignOffRosterStudent[] = [...MASTER_PROGRAM_17]
   .map((member) => ({
     name: member.sheetName,
     displayName: member.name,
@@ -80,8 +80,9 @@ export const SIGNOFF_ROSTER_21: SignOffRosterStudent[] = [...MASTER_PROGRAM_21]
   }))
   .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
-/** Backward-compatible export alias pointing to the authoritative 21-student roster */
-export const SIGNOFF_ROSTER_29: SignOffRosterStudent[] = SIGNOFF_ROSTER_21;
+/** Backward-compatible export aliases pointing to the authoritative 17-student roster */
+export const SIGNOFF_ROSTER_21: SignOffRosterStudent[] = SIGNOFF_ROSTER_17;
+export const SIGNOFF_ROSTER_29: SignOffRosterStudent[] = SIGNOFF_ROSTER_17;
 
 export const AKTIVATE_URL = 'https://www.registermyathlete.com/';
 export const GAME_DAY_CONCERN_URL = 'https://forms.gle/pyE3MgcANKeMc74D9';
@@ -700,7 +701,7 @@ export const PRESENTATION_COPY = {
     formSub:
       'Complete once per student-athlete. Logs directly to the Monte Vista Parent Sign-Off Sheet and notifies Co-Coaches Cameron Green & Dhruv Nair.',
     studentLabel: 'Student-Athlete Name',
-    studentPlaceholder: 'Select student-athlete from 2026–27 Boys Roster (21 students)...',
+    studentPlaceholder: 'Select student-athlete from 2026–27 Boys Roster (17 students)...',
     writeInOption: 'Other / Write-In Student',
     writeInLabel: 'Enter Student Full Name',
     writeInPlaceholder: 'e.g., Jordan Ramirez (7th Grade)',
@@ -759,7 +760,7 @@ export const PRESENTATION_COPY = {
     formSub:
       'Complete una vez por estudiante-atleta. Se registra directamente en la hoja oficial de Monte Vista y notifica a los Co-Entrenadores Cameron Green y Dhruv Nair.',
     studentLabel: 'Nombre del Estudiante-Atleta',
-    studentPlaceholder: 'Seleccione al estudiante del plantel varonil 2026–27 (21 alumnos)...',
+    studentPlaceholder: 'Seleccione al estudiante del plantel varonil 2026–27 (17 alumnos)...',
     writeInOption: 'Otro / Escribir Nombre del Estudiante',
     writeInLabel: 'Escriba el Nombre Completo del Estudiante',
     writeInPlaceholder: 'ej. Jordan Ramirez (7.° Grado)',

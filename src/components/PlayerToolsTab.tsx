@@ -66,7 +66,7 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
   const opsCrew = useMemo(() => boysSlots.filter((s) => s.tier === 'ops'), [boysSlots]);
 
   const [selectedBoysCode, setSelectedBoysCode] = useState<string>(
-    () => initialCardCode || rosterPlayers[0]?.cardCode || '03'
+    () => initialCardCode || rosterPlayers[0]?.cardCode || '25'
   );
   const [subTab, setSubTab] = useState<PlayerToolsSubTab>('playbook');
 
@@ -160,8 +160,8 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-yellow-300">
                 {isEs
-                  ? 'Centro Único del Estudiante-Atleta · Varonil (21 Miembros)'
-                  : 'One-Stop Student-Athlete Hub · Boys Basketball (21 Members)'}
+                  ? `Centro Único del Estudiante-Atleta · Varonil (${boysSlots.length} Miembros)`
+                  : `One-Stop Student-Athlete Hub · Boys Basketball (${boysSlots.length} Members)`}
               </p>
               <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-0.5">
                 {isEs ? 'Zona de Jugadores' : 'Player Hub'}
@@ -221,19 +221,21 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
                     </option>
                   ))}
                 </optgroup>
-                <optgroup
-                  label={
-                    isEs
-                      ? `Reservas Activas (${activeReserves.length})`
-                      : `Active Reserves (${activeReserves.length})`
-                  }
-                >
-                  {activeReserves.map((p) => (
-                    <option key={p.cardCode} value={p.cardCode}>
-                      {p.displayName} — {p.role} ({p.grade})
-                    </option>
-                  ))}
-                </optgroup>
+                {activeReserves.length > 0 && (
+                  <optgroup
+                    label={
+                      isEs
+                        ? `Reservas Activas (${activeReserves.length})`
+                        : `Active Reserves (${activeReserves.length})`
+                    }
+                  >
+                    {activeReserves.map((p) => (
+                      <option key={p.cardCode} value={p.cardCode}>
+                        {p.displayName} — {p.role} ({p.grade})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
                 <optgroup
                   label={
                     isEs
@@ -271,7 +273,9 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
                     : `Official Team Managers · Blue Devils Ops (${opsCrew.length})`,
                   items: opsCrew,
                 },
-              ].map((group) => (
+              ]
+                .filter((group) => group.items.length > 0)
+                .map((group) => (
                 <div key={group.label} className="space-y-1">
                   <p className="text-[10px] font-black uppercase tracking-wider text-blue-200">
                     {group.label}

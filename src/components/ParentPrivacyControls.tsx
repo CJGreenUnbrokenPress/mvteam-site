@@ -25,9 +25,8 @@ const CONSENT_TEXT_ES =
   'Como padre/tutor legal, autorizo al programa de baloncesto Monte Vista Blue Devils (Co-Entrenadores Sr. Green y Sr. Nair / Entrenadora Sra. Hoover) a mostrar públicamente el nombre de mi estudiante, grado/rol y fotografías de prácticas o juegos en mvteam.win para listas del equipo, reconocimientos y el Álbum de Fotos. Entiendo que el sitio es público y puedo revocar este permiso en cualquier momento en la pestaña de Exclusión.';
 
 const TEAM_TIER_OPTIONS: { value: string; labelEn: string; labelEs: string }[] = [
-  { value: 'Boys Roster Player (6th-8th)', labelEn: 'Boys — Roster Player (6th–8th)', labelEs: 'Varonil — Jugador del Plantel (6.º–8.º)' },
-  { value: 'Boys Active Reserve (6th-8th)', labelEn: 'Boys — Active Reserve (6th–8th)', labelEs: 'Varonil — Reserva Activa (6.º–8.º)' },
-  { value: 'Boys Ops Crew (6th-8th)', labelEn: 'Boys — Ops Crew (6th–8th)', labelEs: 'Varonil — Equipo de Operaciones (6.º–8.º)' },
+  { value: 'Boys Official Roster (6th-8th)', labelEn: 'Boys — Official Roster (6th–8th)', labelEs: 'Varonil — Plantel Oficial (6.º–8.º)' },
+  { value: 'Boys Team Manager / Ops (6th-8th)', labelEn: 'Boys — Team Manager / Ops (6th–8th)', labelEs: 'Varonil — Manager Oficial / Ops (6.º–8.º)' },
   { value: 'Girls Basketball (6th-8th)', labelEn: 'Girls Basketball (6th–8th)', labelEs: 'Básquetbol Femenil (6.º–8.º)' },
 ];
 

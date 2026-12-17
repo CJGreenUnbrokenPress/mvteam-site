@@ -42,6 +42,13 @@ import {
   generateSeasonIcs,
   isRunningInsideIframe,
 } from '../utils/calendar';
+import {
+  buildCoachGreenEmailOptions,
+  buildCoachHooverEmailOptions,
+  buildCoachNairEmailOptions,
+  buildGmailWebHref,
+  buildMailtoHref,
+} from '../utils/emailLauncher';
 import { ParentPrivacyControls } from './ParentPrivacyControls';
 import { SplitCountdownHero } from './SplitCountdownHero';
 import { TeamPhotoBook } from './TeamPhotoBook';
@@ -524,8 +531,8 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
               </h2>
               <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
                 {lang === 'es'
-                  ? 'Encuesta Anónima de Cohesión (17 jugadores), Guía de Posiciones y Nutrición.'
-                  : 'Anonymous Team Cohesion Survey (17 players), Position Guide & Pre-Game Fuel.'}
+                  ? 'Encuesta Anónima de Cohesión (13 jugadores), Guía de Posiciones y Nutrición.'
+                  : 'Anonymous Team Cohesion Survey (13 players), Position Guide & Pre-Game Fuel.'}
               </p>
             </div>
           </div>
@@ -597,8 +604,8 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
               </h2>
               <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
                 {lang === 'es'
-                  ? '🚩 Bandeja de Alertas, 21 Boletas Semanales, Firmas de Padres y Bóveda Cohesión.'
-                  : '🚩 Action Inbox, 21 Weekly Eligibility Slips, Parent Compliance & Cohesion Vault.'}
+                  ? '🚩 Bandeja de Alertas, 17 Boletas Semanales, Firmas de Padres y Bóveda Cohesión.'
+                  : '🚩 Action Inbox, 17 Weekly Eligibility Slips, Parent Compliance & Cohesion Vault.'}
               </p>
             </div>
           </div>
@@ -717,7 +724,7 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                   </span>
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <a
                   href={`sms:${PROGRAM_INFO.parentTextSms}`}
                   className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition-colors"
@@ -725,20 +732,44 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                   <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
                   {copy.textBtn}: {PROGRAM_INFO.parentText}
                 </a>
-                <a
-                  href={`mailto:${PROGRAM_INFO.coachEmail}`}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm transition-colors"
-                >
-                  <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {PROGRAM_INFO.coachEmail}
-                </a>
-                <a
-                  href={`mailto:${PROGRAM_INFO.coCoachEmail}`}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm transition-colors"
-                >
-                  <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {PROGRAM_INFO.coCoachEmail}
-                </a>
+                <div className="inline-flex items-stretch rounded-lg overflow-hidden border border-white/20 bg-white/15">
+                  <a
+                    href={buildMailtoHref(buildCoachGreenEmailOptions(lang))}
+                    target="_top"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 hover:bg-white/15 text-white font-semibold text-xs sm:text-sm transition-colors"
+                  >
+                    <Mail className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+                    <span>{lang === 'es' ? 'Correo Coach Green' : 'Email Coach Green'}</span>
+                  </a>
+                  <a
+                    href={buildGmailWebHref(buildCoachGreenEmailOptions(lang))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open pre-filled draft in Gmail Web"
+                    className="inline-flex items-center px-2.5 py-2 border-l border-white/20 bg-white/10 hover:bg-white/25 text-amber-200 font-extrabold text-[11px] transition-colors"
+                  >
+                    Gmail
+                  </a>
+                </div>
+                <div className="inline-flex items-stretch rounded-lg overflow-hidden border border-white/20 bg-white/15">
+                  <a
+                    href={buildMailtoHref(buildCoachNairEmailOptions(lang))}
+                    target="_top"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 hover:bg-white/15 text-white font-semibold text-xs sm:text-sm transition-colors"
+                  >
+                    <Mail className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+                    <span>{lang === 'es' ? 'Correo Coach Nair' : 'Email Coach Nair'}</span>
+                  </a>
+                  <a
+                    href={buildGmailWebHref(buildCoachNairEmailOptions(lang))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open pre-filled draft in Gmail Web"
+                    className="inline-flex items-center px-2.5 py-2 border-l border-white/20 bg-white/10 hover:bg-white/25 text-amber-200 font-extrabold text-[11px] transition-colors"
+                  >
+                    Gmail
+                  </a>
+                </div>
               </div>
             </div>
 
@@ -756,10 +787,20 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
                 </strong>{' '}
                 {PROGRAM_INFO.girlsCoach} (
                 <a
-                  href={`mailto:${PROGRAM_INFO.girlsCoachEmail}`}
-                  className="underline decoration-amber-300 underline-offset-2 hover:text-amber-200"
+                  href={buildMailtoHref(buildCoachHooverEmailOptions(lang))}
+                  target="_top"
+                  className="underline decoration-amber-300 underline-offset-2 hover:text-amber-200 font-semibold"
                 >
                   {PROGRAM_INFO.girlsCoachEmail}
+                </a>
+                {' · '}
+                <a
+                  href={buildGmailWebHref(buildCoachHooverEmailOptions(lang))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-sky-300 underline-offset-2 text-sky-200 hover:text-white font-bold"
+                >
+                  Gmail Web
                 </a>
                 ) ·{' '}
                 <span className="font-bold text-sky-200">

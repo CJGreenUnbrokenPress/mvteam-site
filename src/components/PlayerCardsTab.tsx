@@ -354,7 +354,7 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
             >
               {copy.allTiersFilter} ({tierCounts.all})
             </button>
-            {TIER_ORDER.map((tierKey) => {
+            {TIER_ORDER.filter((tierKey) => tierCounts[tierKey] > 0).map((tierKey) => {
               const meta = getTierMeta(tierKey);
               const selected = activeTier === tierKey;
               return (

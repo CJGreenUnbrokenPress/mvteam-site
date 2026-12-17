@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Copy,
   Download,
+  ExternalLink,
   FileText,
   HeartPulse,
   Mail,
@@ -25,6 +26,12 @@ import {
   submitParentIntakeDirectAlert,
 } from '../utils/directCoachAlerts';
 import { formatPhoenixMstTimestamp } from '../utils/parentAckSync';
+import {
+  buildGmailWebHref,
+  buildMailtoHref as buildDeviceMailtoHref,
+  buildParentIntakeEmailOptions,
+  triggerDeviceEmail,
+} from '../utils/emailLauncher';
 import {
   copyTextSafely,
   getPhoenixNow,
@@ -133,7 +140,6 @@ const SUBMISSIONS_STORAGE_KEY = 'mv_parent_intake_submissions_v1';
 
 export const SQUAD_TIER_OPTIONS: { id: SquadTierOption; en: string; es: string }[] = [
   { id: 'roster', en: 'Official Roster', es: 'Plantel Oficial' },
-  { id: 'reserve', en: 'Active Reserve', es: 'Reserva Activa' },
   { id: 'ops', en: 'Official Team Manager / Ops', es: 'Manager Oficial / Ops' },
 ];
 
@@ -270,7 +276,6 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
   const [copiedSummary, setCopiedSummary] = useState(false);
 
   const coachesLabel = `${PROGRAM_INFO.headCoach} & ${PROGRAM_INFO.coCoach}`;
-  const coachMailtoList = `${PROGRAM_INFO.coachEmail},${PROGRAM_INFO.coCoachEmail}`;
 
   const handleSelectBoysRoster = (code: string) => {
     const found = boysSlots.find((s) => s.cardCode === code);
@@ -503,14 +508,26 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const buildMailtoHref = () => {
-    if (!submittedState) return `mailto:${coachMailtoList}`;
-    const subject = isEs
-      ? `Formulario de Padres MV Blue Devils — ${submittedState.studentName}`
-      : `MV Blue Devils Parent Intake Form — ${submittedState.studentName}`;
-    return `mailto:${coachMailtoList}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
-      submittedState.summaryText
-    )}`;
+  const getLiveIntakeEmailOptions = () => {
+    const studentName = submittedState?.studentName || resolveIntakeStudentName(form) || 'Student-Athlete';
+    const summaryText = submittedState?.summaryText || buildIntakeSummaryText(form, lang);
+    return buildParentIntakeEmailOptions({ studentName, summaryText });
+  };
+
+  const handleEmailCompletedIntake = () => {
+    setValidationError(null);
+    const studentName = resolveIntakeStudentName(form);
+    if (!studentName) {
+      setValidationError(
+        isEs
+          ? 'Selecciona a tu estudiante de la lista o escribe su nombre antes de abrir el correo.'
+          : 'Please select your student from the roster or enter their name before opening email.'
+      );
+      return;
+    }
+    const summaryText = buildIntakeSummaryText(form, lang);
+    const emailOpts = buildParentIntakeEmailOptions({ studentName, summaryText });
+    triggerDeviceEmail(emailOpts);
   };
 
   return (
@@ -583,11 +600,23 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
 
           <div className="flex flex-wrap gap-2">
             <a
-              href={buildMailtoHref()}
+              href={buildDeviceMailtoHref(getLiveIntakeEmailOptions())}
+              target="_top"
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white font-extrabold text-xs sm:text-sm transition-colors"
             >
-              <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {isEs ? `Enviar por Correo a Coaches` : `Email Coaches Directly`}
+              <Mail className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+              {isEs
+                ? '📧 Enviar Formulario Completo a los Coaches'
+                : '📧 Email Completed Intake Form to Coaches'}
+            </a>
+            <a
+              href={buildGmailWebHref(getLiveIntakeEmailOptions())}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm transition-colors"
+            >
+              <span>{isEs ? '🌐 Abrir en Gmail Web' : '🌐 Open in Gmail Web'}</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </a>
             <button
               type="button"
@@ -654,8 +683,8 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
                 >
                   <option value="">
                     {isEs
-                      ? '— Selecciona de los 21 estudiantes (A–Z) —'
-                      : '— Select from 21 Boys Students (A–Z) —'}
+                      ? `— Selecciona de los ${alphabeticalBoysSlots.length} estudiantes (A–Z) —`
+                      : `— Select from ${alphabeticalBoysSlots.length} Boys Students (A–Z) —`}
                   </option>
                   {alphabeticalBoysSlots.map((s) => (
                     <option key={s.cardCode} value={s.cardCode}>
@@ -689,7 +718,7 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
               <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                 {isEs ? 'Nivel del Equipo (Básquetbol Varonil)' : 'Squad Tier (Boys Basketball)'}
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {SQUAD_TIER_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -1262,28 +1291,52 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
           </div>
         )}
 
-        {/* Action Row: Submit Online + Print Filled + Print Blank */}
+        {/* Action Row: Submit Online + Email Completed Form + Print Filled + Print Blank */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 rounded-xl font-black text-sm sm:text-base shadow-sm transition-colors disabled:opacity-60 bg-[#172554] hover:bg-[#1e3a8a] text-white"
-          >
-            <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {submitting
-              ? isEs
-                ? 'Enviando...'
-                : 'Submitting...'
-              : isEs
-                ? 'Enviar Formulario Electrónico'
-                : 'Submit Electronic Form'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 rounded-xl font-black text-sm sm:text-base shadow-sm transition-colors disabled:opacity-60 bg-[#172554] hover:bg-[#1e3a8a] text-white cursor-pointer"
+            >
+              <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {submitting
+                ? isEs
+                  ? 'Enviando...'
+                  : 'Submitting...'
+                : isEs
+                  ? 'Enviar Formulario Electrónico'
+                  : 'Submit Electronic Form'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleEmailCompletedIntake}
+              className="inline-flex items-center justify-center gap-2 min-h-[50px] px-5 py-3 rounded-xl font-black text-xs sm:text-sm shadow-sm transition-colors bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer"
+            >
+              <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                {isEs
+                  ? '📧 Enviar Formulario Completo a los Coaches'
+                  : '📧 Email Completed Intake Form to Coaches'}
+              </span>
+            </button>
+          </div>
 
           <div className="flex flex-wrap gap-2">
+            <a
+              href={buildGmailWebHref(getLiveIntakeEmailOptions())}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 border-2 border-[#172554] text-[#172554] font-extrabold text-xs sm:text-sm transition-colors"
+            >
+              <span>Gmail Web</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </a>
             <button
               type="button"
               onClick={() => handlePrint('filled')}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
               {isEs ? 'Imprimir Lleno' : 'Print Filled Form'}
@@ -1291,7 +1344,7 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
             <button
               type="button"
               onClick={() => handlePrint('blank')}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 font-bold text-sm transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 font-bold text-sm transition-colors cursor-pointer"
             >
               <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
               {isEs ? 'Imprimir en Blanco' : 'Print Blank Form'}

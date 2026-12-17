@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Flag,
   Inbox,
   Mail,
@@ -18,6 +19,11 @@ import {
   formatAlertPayloadFieldLabel,
   formatAlertPayloadFieldValue,
 } from '../utils/directCoachAlerts';
+import {
+  buildCoachParentReplyOptions,
+  buildGmailWebHref,
+  buildMailtoHref,
+} from '../utils/emailLauncher';
 
 interface CoachActionInboxProps {
   lang: ParentLang;
@@ -280,10 +286,22 @@ export const CoachActionInbox: React.FC<CoachActionInboxProps> = ({
             const badge = normalizeCategoryBadge(alert);
             const isBusy = resolvingIds.has(alert.alertId);
             const telHref = sanitizeTelHref(alert.phone);
-            const mailtoSubject = `Re: Monte Vista Basketball — ${alert.studentName || 'Blue Devils'} (${alert.alertId})`;
-            const mailtoHref = alert.email
-              ? `mailto:${alert.email}?subject=${encodeURIComponent(mailtoSubject)}`
-              : '';
+            const isPrivateToGreen =
+              alert.parsedPayload.Private_Coach_Green_Only === true ||
+              String(alert.parsedPayload.Private_Coach_Green_Only || '').toLowerCase() === 'true';
+
+            const replyEmailOpts = alert.email
+              ? buildCoachParentReplyOptions({
+                  parentEmail: alert.email,
+                  studentName: alert.studentName || 'Blue Devils',
+                  parentName: alert.parentSender,
+                  trackingId: alert.alertId,
+                  privateOnly: isPrivateToGreen,
+                  lang,
+                })
+              : null;
+            const mailtoHref = replyEmailOpts ? buildMailtoHref(replyEmailOpts) : '';
+            const gmailReplyHref = replyEmailOpts ? buildGmailWebHref(replyEmailOpts) : '';
 
             const payloadEntries = Object.entries(alert.parsedPayload)
               .map(([k, v]) => ({
@@ -292,10 +310,6 @@ export const CoachActionInbox: React.FC<CoachActionInboxProps> = ({
                 value: formatAlertPayloadFieldValue(v),
               }))
               .filter((entry) => entry.value.length > 0);
-
-            const isPrivateToGreen =
-              alert.parsedPayload.Private_Coach_Green_Only === true ||
-              String(alert.parsedPayload.Private_Coach_Green_Only || '').toLowerCase() === 'true';
 
             const cardBorderClass = alert.isReviewed
               ? 'border-slate-200 border-l-4 border-l-emerald-500 bg-slate-50/70'
@@ -429,15 +443,28 @@ export const CoachActionInbox: React.FC<CoachActionInboxProps> = ({
                         </a>
                       )}
                       {mailtoHref && (
-                        <a
-                          href={mailtoHref}
-                          className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-300 text-[#172554] font-black text-xs transition-colors"
-                        >
-                          <Mail className="w-3.5 h-3.5 text-[#1e3a8a] shrink-0" aria-hidden="true" />
-                          <span>
-                            {isEs ? 'Responder:' : 'Reply:'} {alert.email}
-                          </span>
-                        </a>
+                        <>
+                          <a
+                            href={mailtoHref}
+                            target="_top"
+                            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#172554] hover:bg-[#1e3a8a] text-white font-black text-xs transition-colors"
+                          >
+                            <Mail className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                            <span>
+                              {isEs ? '↩️ Responder por Correo:' : '↩️ Reply via Email:'}{' '}
+                              {alert.email}
+                            </span>
+                          </a>
+                          <a
+                            href={gmailReplyHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-300 text-[#172554] font-black text-xs transition-colors"
+                          >
+                            <span>Gmail Web</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          </a>
+                        </>
                       )}
                     </div>
                   )}

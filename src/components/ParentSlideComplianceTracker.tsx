@@ -5,7 +5,9 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  ExternalLink,
   Link2,
+  Mail,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -25,6 +27,11 @@ import {
   setParentSignOffWebhookUrl,
   submitCoachInPersonOverride,
 } from '../utils/parentAckSync';
+import {
+  buildCoachParentReplyOptions,
+  buildGmailWebHref,
+  buildMailtoHref,
+} from '../utils/emailLauncher';
 
 interface ParentSlideComplianceTrackerProps {
   lang: ParentLang;
@@ -84,11 +91,10 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
   }, [loadLiveSheet]);
 
   const stats = useMemo(() => {
-    const total = checklist.length || 21;
+    const total = checklist.length || 17;
     const signedTotal = checklist.filter((r) => r.isSigned).length;
 
     const rosterRows = checklist.filter((r) => r.tierKey === 'roster');
-    const reserveRows = checklist.filter((r) => r.tierKey === 'reserve');
     const opsRows = checklist.filter((r) => r.tierKey === 'ops');
 
     return {
@@ -96,12 +102,10 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
       signedTotal,
       pendingTotal: checklist.filter((r) => !r.isSigned).length,
       rosterSigned: rosterRows.filter((r) => r.isSigned).length,
-      rosterTotal: rosterRows.length || 12,
-      reserveSigned: reserveRows.filter((r) => r.isSigned).length,
-      reserveTotal: reserveRows.length || 5,
+      rosterTotal: rosterRows.length || 13,
       opsSigned: opsRows.filter((r) => r.isSigned).length,
       opsTotal: opsRows.length || 4,
-      onCourtTotal: rosterRows.length + reserveRows.length || 17,
+      onCourtTotal: rosterRows.length || 13,
     };
   }, [checklist]);
 
@@ -116,6 +120,7 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
         row.studentName.toLowerCase().includes(q) ||
         row.parentGuardian.toLowerCase().includes(q) ||
         row.parentPhone.toLowerCase().includes(q) ||
+        row.parentEmail.toLowerCase().includes(q) ||
         row.aktivateStatus.toLowerCase().includes(q)
       );
     });
@@ -144,6 +149,7 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
                 lastSignedTimestamp: res.record.signedTimestampMst,
                 parentGuardian: res.record.parentGuardian,
                 parentPhone: res.record.parentPhone,
+                parentEmail: res.record.parentEmail,
                 aktivateStatus: res.record.aktivateStatus,
                 verificationCode: res.record.verificationCode,
               }
@@ -222,8 +228,8 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
           <div className="min-w-0">
             <h3 className="font-athletic text-lg sm:text-xl font-black text-[#0B2351]">
               {isEs
-                ? 'Control en Vivo de Firma de Padres (21 Alumnos)'
-                : 'Parent Slide Sign-Off Live Tracker (21 Students)'}
+                ? `Control en Vivo de Firma de Padres (${stats.total} Alumnos)`
+                : `Parent Slide Sign-Off Live Tracker (${stats.total} Students)`}
             </h3>
             <p className="text-xs sm:text-sm font-semibold text-slate-600 mt-0.5 tabular-nums">
               <span className="font-black text-emerald-700">
@@ -283,8 +289,8 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
 
       {isOpen && (
         <div className="p-5 sm:p-6 space-y-5">
-          {/* 4 Summary KPI Counters */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* 3 Summary KPI Counters */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
               <div className="text-xs font-bold text-slate-500">
                 {isEs ? 'Total del Programa' : 'Total Program Signed'}
@@ -299,14 +305,6 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
               </div>
               <div className="font-athletic text-2xl font-black text-emerald-700 mt-0.5 tabular-nums">
                 {stats.rosterSigned} / {stats.rosterTotal}
-              </div>
-            </div>
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
-              <div className="text-xs font-bold text-slate-500">
-                {isEs ? 'Reservas Activas' : 'Active Reserves'}
-              </div>
-              <div className="font-athletic text-2xl font-black text-[#1D4ED8] mt-0.5 tabular-nums">
-                {stats.reserveSigned} / {stats.reserveTotal}
               </div>
             </div>
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
@@ -410,8 +408,8 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
                   {
                     id: 'oncourt' as const,
                     label: isEs
-                      ? `17 Activos en Cancha`
-                      : `${stats.onCourtTotal} On-Court Squad`,
+                      ? `${stats.rosterTotal} Plantel Oficial`
+                      : `${stats.rosterTotal} Official Roster`,
                   },
                 ]
               ).map((item) => (
@@ -445,7 +443,7 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
             </div>
           </div>
 
-          {/* Live 29-Student Table */}
+          {/* Live 17-Student Table */}
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
@@ -494,12 +492,54 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
                       </td>
 
                       <td className="px-3.5 py-2.5">
-                        {row.parentGuardian ? (
-                          <div className="space-y-0.5">
-                            <div className="font-bold text-slate-900">{row.parentGuardian}</div>
+                        {row.parentGuardian || row.parentEmail ? (
+                          <div className="space-y-1">
+                            {row.parentGuardian && (
+                              <div className="font-bold text-slate-900">{row.parentGuardian}</div>
+                            )}
                             {row.parentPhone && (
                               <div className="text-[11px] text-slate-600 tabular-nums">
                                 {row.parentPhone}
+                              </div>
+                            )}
+                            {row.parentEmail && row.parentEmail.includes('@') && (
+                              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                <a
+                                  href={buildMailtoHref(
+                                    buildCoachParentReplyOptions({
+                                      parentEmail: row.parentEmail,
+                                      studentName: row.studentName,
+                                      parentName: row.parentGuardian,
+                                      trackingId: row.verificationCode,
+                                      lang,
+                                    })
+                                  )}
+                                  target="_top"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 hover:bg-[#172554] hover:text-white border border-blue-300 text-[#172554] font-extrabold text-[10.5px] transition-colors"
+                                >
+                                  <Mail className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                  <span>
+                                    {isEs ? '↩️ Responder por Correo' : '↩️ Reply via Email'}
+                                  </span>
+                                </a>
+                                <a
+                                  href={buildGmailWebHref(
+                                    buildCoachParentReplyOptions({
+                                      parentEmail: row.parentEmail,
+                                      studentName: row.studentName,
+                                      parentName: row.parentGuardian,
+                                      trackingId: row.verificationCode,
+                                      lang,
+                                    })
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={row.parentEmail}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-md bg-white hover:bg-blue-50 border border-slate-300 text-slate-700 font-bold text-[10px] transition-colors"
+                                >
+                                  <span>Gmail</span>
+                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                </a>
                               </div>
                             )}
                           </div>
