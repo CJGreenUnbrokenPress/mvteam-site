@@ -1,12 +1,12 @@
 import type { PlayerGrade, PlayerRoleKey, DivisionTierKey } from './tradingCardsData';
 
-export const ROSTER_SCHEMA_VERSION = 'mv-2026-12-17-v16-roster';
+export const ROSTER_SCHEMA_VERSION = 'mv-2026-12-17-v15-squad';
 export const ROSTER_SCHEMA_STORAGE_KEY = 'mv_roster_schema_version';
 export const JERSEY_OVERRIDES_STORAGE_KEY = 'mv_jersey_overrides_v21';
 export const CARD_META_OVERRIDES_STORAGE_KEY = 'mv_card_meta_overrides_v21';
 
-export const ROSTER_BUILD_STAMP_EN = 'Build v16.0 · 12 Official Roster · 4 Team Managers';
-export const ROSTER_BUILD_STAMP_ES = 'Versión v16.0 · 12 Plantel Oficial · 4 Managers';
+export const ROSTER_BUILD_STAMP_EN = 'Build v15.0 · 11 Official Roster · 4 Team Managers';
+export const ROSTER_BUILD_STAMP_ES = 'Versión v15.0 · 11 Plantel Oficial · 4 Managers';
 
 export const OPS_MANAGERS_POSTER_PATH = '/ops-managers-poster.jpg';
 export const OPS_MANAGERS_POSTER_SRC = '/ops-managers-poster.jpg?v=ops4';
@@ -90,7 +90,7 @@ export function isOfficialOpsManagersPoster(photo: {
  * so they can never resurface from Google Sheets, Drive captions, or cached browser state.
  */
 export const PURGED_STUDENT_PATTERNS: readonly string[] = [
-  // Removed players (5) + photo album caption variants
+  // Removed players (6) + photo album caption variants
   'bailey larson',
   'baily 8th',
   'bailey 8th',
@@ -105,6 +105,13 @@ export const PURGED_STUDENT_PATTERNS: readonly string[] = [
   'eddie 8th',
   'iker dominguez',
   'iker 8th',
+  'irvin cruz bastidas',
+  'irvin cruz',
+  'irving cruz',
+  'irvin bastidas',
+  'irvin 8th',
+  'irving 8th',
+  'irvin',
   // Former Ops students (8) + photo album caption variants
   'kevin brito',
   'kevin 6th',
@@ -130,7 +137,7 @@ export const PURGED_STUDENT_PATTERNS: readonly string[] = [
 export const PURGED_QUITTERS_PATTERNS: readonly string[] = PURGED_STUDENT_PATTERNS;
 
 export const PURGED_CARD_IDS = new Set<string>([
-  // Removed players (#03, #10, #11, #12, #29)
+  // Removed players (#03, #10, #11, #12, #20, #29)
   '3',
   '03',
   '#03',
@@ -140,6 +147,8 @@ export const PURGED_CARD_IDS = new Set<string>([
   '#11',
   '12',
   '#12',
+  '20',
+  '#20',
   '29',
   '#29',
   // Former Ops cards
@@ -207,13 +216,13 @@ export interface MasterProgramMember {
 }
 
 /**
- * SINGLE SOURCE OF TRUTH — EXACTLY 16 ACTIVE PROGRAM MEMBERS (2026–2027)
- *  - 12 Official Team Roster Players
+ * SINGLE SOURCE OF TRUTH — EXACTLY 15 ACTIVE PROGRAM MEMBERS (2026–2027)
+ *  - 11 Official Team Roster Players
  *  - 4 Committed Team Managers / Blue Devils Ops Crew
  */
 export const MASTER_PROGRAM_17: readonly MasterProgramMember[] = [
   // ==========================================================================
-  // 12 OFFICIAL TEAM ROSTER PLAYERS
+  // 11 OFFICIAL TEAM ROSTER PLAYERS
   // ==========================================================================
   {
     cardNumber: 30,
@@ -240,23 +249,11 @@ export const MASTER_PROGRAM_17: readonly MasterProgramMember[] = [
     unitRoleEs: 'Unidad 2 Pívot (#5)',
   },
   {
-    cardNumber: 1,
-    cardCode: '01',
-    name: 'Abdiel Mendoza',
-    sheetName: 'Abdiel Mendoza',
-    grade: '8th',
-    tier: 'roster',
-    role: 'C',
-    divisionLabel: 'Official Team Roster',
-    unitRoleEn: 'Flex Rotation · Center (#5)',
-    unitRoleEs: 'Rotación Versátil · Pívot (#5)',
-  },
-  {
-    cardNumber: 20,
-    cardCode: '20',
-    name: 'Irvin Cruz Bastidas',
-    sheetName: 'Irvin Cruz Bastidas',
-    grade: '8th',
+    cardNumber: 18,
+    cardCode: '18',
+    name: 'Darren Nesbitt',
+    sheetName: 'Darren Nesbitt',
+    grade: '6th',
     tier: 'roster',
     role: 'PF',
     divisionLabel: 'Official Team Roster',
@@ -264,11 +261,11 @@ export const MASTER_PROGRAM_17: readonly MasterProgramMember[] = [
     unitRoleEs: 'Unidad 1 Ala-Pívot (#4)',
   },
   {
-    cardNumber: 18,
-    cardCode: '18',
-    name: 'Darren Nesbitt',
-    sheetName: 'Darren Nesbitt',
-    grade: '6th',
+    cardNumber: 1,
+    cardCode: '01',
+    name: 'Abdiel Mendoza',
+    sheetName: 'Abdiel Mendoza',
+    grade: '8th',
     tier: 'roster',
     role: 'PF',
     divisionLabel: 'Official Team Roster',

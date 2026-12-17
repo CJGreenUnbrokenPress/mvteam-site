@@ -531,8 +531,8 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
               </h2>
               <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
                 {lang === 'es'
-                  ? 'Encuesta Anónima de Cohesión (12 jugadores), Guía de Posiciones y Nutrición.'
-                  : 'Anonymous Team Cohesion Survey (12 players), Position Guide & Pre-Game Fuel.'}
+                  ? 'Encuesta Anónima de Cohesión (11 jugadores), Guía de Posiciones y Nutrición.'
+                  : 'Anonymous Team Cohesion Survey (11 players), Position Guide & Pre-Game Fuel.'}
               </p>
             </div>
           </div>

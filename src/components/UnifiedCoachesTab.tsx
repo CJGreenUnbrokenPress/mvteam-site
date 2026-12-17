@@ -89,18 +89,18 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
     {
       id: 'slips',
       icon: FileText,
-      labelEn: 'Weekly Eligibility Slips (16)',
-      labelEs: 'Boletas Semanales (16)',
+      labelEn: 'Weekly Eligibility Slips (15)',
+      labelEs: 'Boletas Semanales (15)',
       descEn: 'Grade-level teachers · 2/page (8 sheets)',
       descEs: 'Maestros por grado · 2/hoja (8 hojas)',
     },
     {
       id: 'compliance',
       icon: CheckCircle2,
-      labelEn: 'Parent Compliance (16)',
-      labelEs: 'Firmas de Padres (16)',
+      labelEn: 'Parent Compliance (15)',
+      labelEs: 'Firmas de Padres (15)',
       descEn: 'Live 17-slide sign-off tracker',
-      descEs: 'Control en vivo de firmas (16 alumnos)',
+      descEs: 'Control en vivo de firmas (15 alumnos)',
     },
     {
       id: 'cohesion',
@@ -137,7 +137,7 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
             </p>
           </div>
           <span className="text-[11px] font-bold text-slate-500">
-            {isEs ? '16 Alumnos Activos · 5 Herramientas' : '16 Active Students · 5 Coach Modules'}
+            {isEs ? '15 Alumnos Activos · 5 Herramientas' : '15 Active Students · 5 Coach Modules'}
           </span>
         </div>
 

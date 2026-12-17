@@ -76,9 +76,9 @@ export const CULTURE_AFFIRMATIONS: readonly CultureAffirmation[] = [
     titleEn: 'Iron Sharpens Iron',
     titleEs: 'El Hierro Afila al Hierro',
     bodyEn:
-      'Rate all 12 teammates (including yourself!) honestly. Remember: 3 = Solid Blue Devil Standard.',
+      'Rate all 11 teammates (including yourself!) honestly. Remember: 3 = Solid Blue Devil Standard.',
     bodyEs:
-      'Evalúa a los 12 compañeros (¡incluyéndote a ti!) con honestidad. Recuerda: 3 = Estándar Sólido Blue Devil.',
+      'Evalúa a los 11 compañeros (¡incluyéndote a ti!) con honestidad. Recuerda: 3 = Estándar Sólido Blue Devil.',
   },
   {
     id: 'anonymous',

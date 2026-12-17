@@ -46,16 +46,15 @@ export const LOCKED_GRADE_TEACHERS: GradeTeacherDirectory = {
 export const DEFAULT_GRADE_TEACHERS: GradeTeacherDirectory = LOCKED_GRADE_TEACHERS;
 
 /**
- * Authoritative name-first confirmed grade map for all 16 active Blue Devils members
- * (12 Official Roster + 4 Committed Team Managers / Ops Crew).
+ * Authoritative name-first confirmed grade map for all 15 active Blue Devils members
+ * (11 Official Roster + 4 Committed Team Managers / Ops Crew).
  * Includes both display and legacy sheet spellings (Troy Krumm / Troy Crum).
  */
 export const STUDENT_CONFIRMED_GRADE_BY_NAME: Readonly<Record<string, ResolvedGrade>> = {
-  // 8th Grade (6 students: 5 Roster + 1 Ops Manager)
+  // 8th Grade (5 students: 4 Roster + 1 Ops Manager)
   'abdiel mendoza': '8th',
   'angel frias': '8th',
   'carlos ramirez': '8th',
-  'irvin cruz bastidas': '8th',
   'troy krumm': '8th',
   'troy crum': '8th',
   'uriel perez': '8th',

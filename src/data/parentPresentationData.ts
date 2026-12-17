@@ -701,7 +701,7 @@ export const PRESENTATION_COPY = {
     formSub:
       'Complete once per student-athlete. Logs directly to the Monte Vista Parent Sign-Off Sheet and notifies Co-Coaches Cameron Green & Dhruv Nair.',
     studentLabel: 'Student-Athlete Name',
-    studentPlaceholder: 'Select student-athlete from 2026–27 Boys Roster (16 students)...',
+    studentPlaceholder: 'Select student-athlete from 2026–27 Boys Roster (15 students)...',
     writeInOption: 'Other / Write-In Student',
     writeInLabel: 'Enter Student Full Name',
     writeInPlaceholder: 'e.g., Jordan Ramirez (7th Grade)',
@@ -760,7 +760,7 @@ export const PRESENTATION_COPY = {
     formSub:
       'Complete una vez por estudiante-atleta. Se registra directamente en la hoja oficial de Monte Vista y notifica a los Co-Entrenadores Cameron Green y Dhruv Nair.',
     studentLabel: 'Nombre del Estudiante-Atleta',
-    studentPlaceholder: 'Seleccione al estudiante del plantel varonil 2026–27 (16 alumnos)...',
+    studentPlaceholder: 'Seleccione al estudiante del plantel varonil 2026–27 (15 alumnos)...',
     writeInOption: 'Otro / Escribir Nombre del Estudiante',
     writeInLabel: 'Escriba el Nombre Completo del Estudiante',
     writeInPlaceholder: 'ej. Jordan Ramirez (7.° Grado)',
