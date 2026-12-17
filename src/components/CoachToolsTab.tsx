@@ -25,18 +25,20 @@ import {
 } from '../data/tradingCardsData';
 import { isCommittedMember } from '../data/masterRoster21';
 import {
-  buildSixRowSchedule,
   CONFIRMED_GRADES,
   ConfirmedGrade,
   CoreSubjectKey,
   createDefaultEligibilityOverrides,
   EligibilityCoachOverrides,
   EligibilityScheduleRow,
+  getStudentEligibilityRows,
   hasCustomEligibilityOverrides,
   loadEligibilityCoachOverrides,
-  resolveConfirmedGrade,
+  LOCKED_GRADE_TEACHERS,
+  mergeTeachersWithLockedDefaults,
   ResolvedGrade,
-  resolveStudentEffectiveGrade,
+  resolveStudentBaselineGrade,
+  resolveStudentGrade,
   saveEligibilityCoachOverrides,
 } from '../data/eligibilityTeachers';
 import {
@@ -206,7 +208,7 @@ function buildSlipHtml(
 
       const teacherCell = row.teacher
         ? `<strong class="teacher-name">${escapeHtml(row.teacher)}</strong>`
-        : `<span class="write-line write-line-teacher">________________</span>`;
+        : `<span class="write-line write-line-teacher">__________________</span>`;
 
       const citizenshipCell = isBi
         ? `<span class="chk">&#9744;</span> Respectful &nbsp;<span class="chk">&#9744;</span> Needs Focus`
@@ -706,7 +708,12 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
   }, [allStudentsSorted, singleStudentCode]);
 
   const getEffectiveGrade = (student: TradingCardSlot): ResolvedGrade =>
-    resolveStudentEffectiveGrade(student.grade, student.cardCode, coachOverrides.studentGradeOverrides);
+    resolveStudentGrade(
+      student.displayName,
+      student.grade,
+      coachOverrides.studentGradeOverrides,
+      student.cardCode
+    );
 
   // Counts for all filter pills
   const filterCounts = useMemo(() => {
@@ -727,10 +734,11 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
       } else if (s.tier === 'ops') {
         managers += 1;
       }
-      const g = resolveStudentEffectiveGrade(
+      const g = resolveStudentGrade(
+        s.displayName,
         s.grade,
-        s.cardCode,
-        coachOverrides.studentGradeOverrides
+        coachOverrides.studentGradeOverrides,
+        s.cardCode
       );
       if (g === '6th') grade6 += 1;
       else if (g === '7th') grade7 += 1;
@@ -755,7 +763,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     () =>
       allStudentsSorted.filter(
         (s) =>
-          resolveConfirmedGrade(s.grade) === 'unknown' ||
+          resolveStudentBaselineGrade(s.displayName, s.grade) === 'unknown' ||
           coachOverrides.studentGradeOverrides[s.cardCode] !== undefined
       ),
     [allStudentsSorted, coachOverrides.studentGradeOverrides]
@@ -775,10 +783,11 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     if (mode === '6th' || mode === '7th' || mode === '8th') {
       return students.filter(
         (s) =>
-          resolveStudentEffectiveGrade(
+          resolveStudentGrade(
+            s.displayName,
             s.grade,
-            s.cardCode,
-            coachOverrides.studentGradeOverrides
+            coachOverrides.studentGradeOverrides,
+            s.cardCode
           ) === mode
       );
     }
@@ -812,13 +821,17 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
   );
   const dueDateFormatted = useMemo(() => formatSlipDate(dueDateIso, 'en'), [dueDateIso]);
 
-  // Build paired 2-per-page sheet array, adding a blank walk-on/spare slip when count is odd
+  // Build paired 2-per-page sheet array using the single unified getStudentEligibilityRows helper
   const sheetPairs = useMemo<Array<[SlipRenderData, SlipRenderData]>>(() => {
     if (studentsToPrint.length === 0) return [];
     const slips: SlipRenderData[] = studentsToPrint.map((s) => {
-      const resolvedGrade = resolveStudentEffectiveGrade(
-        s.grade,
-        s.cardCode,
+      const { resolvedGrade, rows } = getStudentEligibilityRows(
+        {
+          displayName: s.displayName,
+          grade: s.grade,
+          cardCode: s.cardCode,
+        },
+        coachOverrides.teachers,
         coachOverrides.studentGradeOverrides
       );
       return {
@@ -829,20 +842,21 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
         gradeLabel: formatResolvedSlipGrade(resolvedGrade, slipLang),
         jerseyLabel: formatJerseyForSlip(s.jerseyNumber),
         roleBadge: getSlipRoleBadge(s.tier, slipLang),
-        rows: buildSixRowSchedule(resolvedGrade, coachOverrides.teachers),
+        rows,
       };
     });
 
     if (slips.length % 2 === 1) {
+      const blank = getStudentEligibilityRows(null, coachOverrides.teachers, null);
       slips.push({
         key: 'blank-spare-slip',
         isBlankSpare: true,
         displayName: '',
-        resolvedGrade: 'unknown',
+        resolvedGrade: blank.resolvedGrade,
         gradeLabel: 'Grade: ______',
         jerseyLabel: '#_____',
         roleBadge: slipLang === 'bilingual' ? 'EXTRA / SPARE SLIP' : 'EXTRA / SPARE SLIP',
-        rows: buildSixRowSchedule('unknown', coachOverrides.teachers),
+        rows: blank.rows,
       });
     }
 
@@ -852,6 +866,11 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     }
     return pairs;
   }, [studentsToPrint, slipLang, coachOverrides]);
+
+  const effectiveTeachers = useMemo(
+    () => mergeTeachersWithLockedDefaults(coachOverrides.teachers),
+    [coachOverrides.teachers]
+  );
 
   const hasSpareSlip = studentsToPrint.length > 0 && studentsToPrint.length % 2 === 1;
   const isCustomTeachersActive = useMemo(
@@ -888,10 +907,11 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
 
   const handleUpdateStudentGradeOverride = (
     cardCode: string,
+    studentName: string,
     rawRosterGrade: string,
     nextVal: ResolvedGrade
   ) => {
-    const defaultResolved = resolveConfirmedGrade(rawRosterGrade);
+    const defaultResolved = resolveStudentBaselineGrade(studentName, rawRosterGrade);
     setCoachOverrides((prev) => {
       const nextMap = { ...prev.studentGradeOverrides };
       if (nextVal === defaultResolved) {
@@ -1154,6 +1174,28 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               </span>
             </button>
           </div>
+        </div>
+
+        {/* Live Custom Teacher Mapping Verification Banner (Screen Only — Never Prints) */}
+        <div className="no-print print:hidden bg-emerald-50 border-b-2 border-emerald-300 px-5 py-3 sm:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="text-xs sm:text-[13px] font-extrabold text-emerald-950 leading-snug">
+            {isEs
+              ? `✅ Mapeo de Maestros Activo — 6.° (${effectiveTeachers['6th'].math}, ${effectiveTeachers['6th'].ela}, ${effectiveTeachers['6th'].science}) · 7.° (${effectiveTeachers['7th'].math}, ${effectiveTeachers['7th'].ela}, ${effectiveTeachers['7th'].socialStudies}) · 8.° (${effectiveTeachers['8th'].math}, ${effectiveTeachers['8th'].ela}, ${effectiveTeachers['8th'].science}) · ${filterCounts.all} Boletas Listas (Incl. ${filterCounts.managers} Managers Ops)`
+              : `✅ Custom Teacher Mapping Active — 6th (Nair, Hamieh, Velarde) · 7th (Picchilla, Bernstein, Bolea) · 8th (Valdez, Hoover, Green) · ${filterCounts.all} Slips Ready (Incl. ${filterCounts.managers} Ops Managers)`}
+          </div>
+          <button
+            type="button"
+            onClick={handleBatchPrint}
+            disabled={sheetPairs.length === 0}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-400 text-white font-black text-xs shadow-xs transition-colors cursor-pointer shrink-0"
+          >
+            <Printer className="w-4 h-4 shrink-0" />
+            <span>
+              {isEs
+                ? `Imprimir Boletas (${studentsToPrint.length} · ${sheetPairs.length} Hojas)`
+                : `Print Slips (${studentsToPrint.length} · ${sheetPairs.length} ${sheetPairs.length === 1 ? 'Sheet' : 'Sheets'})`}
+            </span>
+          </button>
         </div>
 
         {/* Control Grid */}
@@ -1429,6 +1471,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
 
                       {subjectFields.map((subj) => {
                         const inputId = `mv-teacher-${grade}-${subj.key}`;
+                        const lockedDefault = LOCKED_GRADE_TEACHERS[grade][subj.key];
                         return (
                           <div key={subj.key} className="space-y-1">
                             <label
@@ -1442,7 +1485,11 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                               type="text"
                               value={coachOverrides.teachers[grade][subj.key]}
                               placeholder={
-                                isEs ? 'Línea en blanco (genérico)' : 'Blank write-in line'
+                                lockedDefault
+                                  ? lockedDefault
+                                  : isEs
+                                    ? 'Línea en blanco (genérico)'
+                                    : 'Blank write-in line'
                               }
                               onChange={(e) =>
                                 handleUpdateGradeTeacher(grade, subj.key, e.target.value)
@@ -1518,6 +1565,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                             onChange={(e) =>
                               handleUpdateStudentGradeOverride(
                                 student.cardCode,
+                                student.displayName,
                                 student.grade,
                                 e.target.value as ResolvedGrade
                               )
@@ -1983,7 +2031,7 @@ const PreviewEligibilitySlip: React.FC<PreviewEligibilitySlipProps> = ({
                   {row.teacher ? (
                     <span className="font-black text-black">{row.teacher}</span>
                   ) : (
-                    <span className="text-neutral-700 font-normal">________________</span>
+                    <span className="text-neutral-700 font-normal">__________________</span>
                   )}
                 </td>
                 <td className="border border-black px-1.5 py-1.5 text-center text-neutral-700">

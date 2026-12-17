@@ -23,6 +23,11 @@ import {
   resolveIntakeStudentName,
 } from './ParentIntakeForm';
 
+import {
+  getStudentEligibilityRows,
+  LOCKED_GRADE_TEACHERS,
+} from '../data/eligibilityTeachers';
+
 interface PrintSheetsProps {
   selectedWeekDate: string;
   parentLang: ParentLang;
@@ -31,15 +36,7 @@ interface PrintSheetsProps {
   parentIntakePrint?: ParentIntakePrintPayload | null;
 }
 
-const PERIOD_ROWS = [
-  'Period 1',
-  'Period 2',
-  'Period 3',
-  'Period 4',
-  'Period 5',
-  'Period 6',
-  'Advisory / Elective',
-];
+const BLANK_ELIGIBILITY_ROWS = getStudentEligibilityRows(null).rows;
 
 export const PrintSheets: React.FC<PrintSheetsProps> = ({
   selectedWeekDate,
@@ -207,40 +204,60 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
             </strong>
           </div>
 
-          {/* Teacher Grade, Behavior & Eligibility Verification Table */}
+          {/* Monte Vista Grade-Level Core Teacher Quick Reference */}
+          <div
+            style={{
+              marginBottom: '8px',
+              border: '1px solid #172554',
+              background: '#f8fafc',
+              padding: '5px 8px',
+              fontSize: '8pt',
+              color: '#0f172a',
+              lineHeight: 1.35,
+            }}
+          >
+            <strong>MONTE VISTA GRADE-LEVEL CORE TEACHERS (Circle Your Grade Above):</strong>{' '}
+            <strong>6th:</strong> {LOCKED_GRADE_TEACHERS['6th'].math} (Math),{' '}
+            {LOCKED_GRADE_TEACHERS['6th'].ela} (ELA), {LOCKED_GRADE_TEACHERS['6th'].science}{' '}
+            (Sci/SS) &nbsp;|&nbsp; <strong>7th:</strong> {LOCKED_GRADE_TEACHERS['7th'].math} (Math),{' '}
+            {LOCKED_GRADE_TEACHERS['7th'].ela} (ELA), {LOCKED_GRADE_TEACHERS['7th'].socialStudies}{' '}
+            (SS) &nbsp;|&nbsp; <strong>8th:</strong> {LOCKED_GRADE_TEACHERS['8th'].math} (Math),{' '}
+            {LOCKED_GRADE_TEACHERS['8th'].ela} (ELA), {LOCKED_GRADE_TEACHERS['8th'].science} (Sci)
+          </div>
+
+          {/* Exact 6-Row Schedule Table (NO Homeroom, NO Period 1–6) */}
           <table>
             <thead>
               <tr>
-                <th style={{ textAlign: 'left', width: '22%' }}>Class Period / Subject</th>
-                <th style={{ textAlign: 'center', width: '15%' }}>Grade (Circle)</th>
-                <th style={{ textAlign: 'center', width: '11%' }}>Behavior</th>
-                <th style={{ textAlign: 'center', width: '31%' }}>
-                  Teacher Decision (Check One)
+                <th style={{ textAlign: 'left', width: '17%' }}>Subject</th>
+                <th style={{ textAlign: 'left', width: '17%' }}>Teacher</th>
+                <th style={{ textAlign: 'center', width: '14%' }}>
+                  Current Grade
+                  <br />
+                  (% / 70% C+ Req.)
                 </th>
-                <th style={{ textAlign: 'left', width: '21%' }}>Teacher Signature</th>
+                <th style={{ textAlign: 'center', width: '22%' }}>Citizenship / Behavior</th>
+                <th style={{ textAlign: 'center', width: '15%' }}>Eligibility</th>
+                <th style={{ textAlign: 'left', width: '15%' }}>Teacher Sig. / Initials</th>
               </tr>
             </thead>
             <tbody>
-              {PERIOD_ROWS.map((row) => (
-                <tr key={row}>
-                  <td style={{ height: '36px', fontWeight: 700, fontSize: '8.5pt' }}>
-                    {row}: ____________
+              {BLANK_ELIGIBILITY_ROWS.map((row) => (
+                <tr key={row.id}>
+                  <td style={{ height: '38px', fontWeight: 800, fontSize: '8.6pt' }}>
+                    {row.subjectEn}
                   </td>
-                  <td style={{ textAlign: 'center', fontWeight: 700, fontSize: '8.5pt' }}>
-                    A &nbsp;B &nbsp;C &nbsp;D &nbsp;F
+                  <td style={{ fontSize: '8.4pt', color: '#334155' }}>__________________</td>
+                  <td style={{ textAlign: 'center', fontWeight: 700, fontSize: '8.4pt' }}>
+                    _______
                   </td>
-                  <td style={{ textAlign: 'center', fontWeight: 700, fontSize: '8.5pt' }}>
-                    S &nbsp;N &nbsp;U
+                  <td style={{ textAlign: 'center', fontWeight: 700, fontSize: '8pt' }}>
+                    [ &nbsp; ] Respectful &nbsp; [ &nbsp; ] Needs Focus
                   </td>
-                  <td style={{ textAlign: 'center', padding: '3px 4px' }}>
-                    <div style={{ fontWeight: 800, fontSize: '8.4pt', color: '#0f172a' }}>
-                      [ &nbsp; ] ELIGIBLE &nbsp;&nbsp; [ &nbsp; ] INELIGIBLE
-                    </div>
-                    <div style={{ fontSize: '7.2pt', color: '#475569', marginTop: '2px' }}>
-                      If Ineligible: [ &nbsp; ] Academics &nbsp;&nbsp; [ &nbsp; ] Behavior
-                    </div>
+                  <td style={{ textAlign: 'center', fontWeight: 800, fontSize: '8.1pt' }}>
+                    [ &nbsp; ] ELG &nbsp; [ &nbsp; ] INELG
                   </td>
-                  <td></td>
+                  <td style={{ fontSize: '8.2pt', color: '#334155' }}>____________</td>
                 </tr>
               ))}
             </tbody>
