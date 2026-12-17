@@ -55,6 +55,9 @@ interface TodayScheduleTabProps {
   resolvedGirlsSchedule: ScheduleGame[];
   onJumpToTab: (tab: 'cards' | 'tools' | 'parents' | 'players' | 'coach') => void;
   onJumpToParentSlides?: () => void;
+  onJumpToCoachAlert?: () => void;
+  coachRedFlagCount?: number;
+  coachTotalUnreadCount?: number;
 }
 
 export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
@@ -65,6 +68,9 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
   resolvedGirlsSchedule,
   onJumpToTab,
   onJumpToParentSlides,
+  onJumpToCoachAlert,
+  coachRedFlagCount = 0,
+  coachTotalUnreadCount = 0,
 }) => {
   const copy = SHELL_COPY[lang].today;
   const pt = PRESENTATION_COPY[lang];
@@ -434,13 +440,24 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
             {lang === 'es' ? item.labelEs : item.labelEn}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => (onJumpToParentSlides ? onJumpToParentSlides() : onJumpToTab('parents'))}
-          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0B2351] hover:bg-[#1D4ED8] text-[#FDE047] text-xs font-extrabold transition-colors ml-auto"
-        >
-          {lang === 'es' ? 'Presentación Obligatoria →' : 'Required Parent Slides →'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <button
+            type="button"
+            onClick={() => (onJumpToCoachAlert ? onJumpToCoachAlert() : onJumpToTab('parents'))}
+            className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-black shadow-xs transition-colors cursor-pointer"
+          >
+            {lang === 'es'
+              ? '📨 Reportar Ausencia / Mensaje a Coach Green'
+              : '📨 Report Absence / Message Coach Green'}
+          </button>
+          <button
+            type="button"
+            onClick={() => (onJumpToParentSlides ? onJumpToParentSlides() : onJumpToTab('parents'))}
+            className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0B2351] hover:bg-[#1D4ED8] text-[#FDE047] text-xs font-extrabold transition-colors cursor-pointer"
+          >
+            {lang === 'es' ? 'Presentación Obligatoria →' : 'Required Parent Slides →'}
+          </button>
+        </div>
       </nav>
 
       {/* 0A2. HIGH-VISIBILITY REQUIRED PARENT PRESENTATION & DIGITAL SIGN-OFF CALLOUT */}
@@ -550,23 +567,38 @@ export const TodayScheduleTab: React.FC<TodayScheduleTabProps> = ({
         <button
           type="button"
           onClick={() => onJumpToTab('coach')}
-          className="group text-left rounded-2xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-[#172554] p-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
+          className={`group text-left rounded-2xl p-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3 border-2 ${
+            coachRedFlagCount > 0
+              ? 'bg-red-50/60 hover:bg-red-50 border-red-500 ring-2 ring-red-400/50'
+              : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-[#172554]'
+          }`}
         >
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-300 flex items-center justify-center shrink-0">
               <Wrench className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-black uppercase tracking-wider text-slate-600">
-                {lang === 'es' ? 'Para Co-Entrenadores' : 'For Co-Coaches'}
-              </p>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+                  {lang === 'es' ? 'Para Co-Entrenadores' : 'For Co-Coaches'}
+                </p>
+                {coachRedFlagCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-red-600 text-white px-2 py-0.5 text-[11px] font-black shadow-xs animate-pulse">
+                    😈 🚩 {coachRedFlagCount}
+                  </span>
+                ) : coachTotalUnreadCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#172554] text-amber-300 border border-amber-400 px-2 py-0.5 text-[11px] font-black">
+                    😈 {coachTotalUnreadCount}
+                  </span>
+                ) : null}
+              </div>
               <h2 className="font-athletic text-lg font-black text-[#172554] leading-tight mt-0.5">
                 {lang === 'es' ? 'Entrenadores' : 'Coach Hub'}
               </h2>
               <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
                 {lang === 'es'
-                  ? '21 Boletas Semanales, Control de Firmas, Bóveda Cohesión (PIN) y Admin del Sitio.'
-                  : '21 Weekly Eligibility Slips, Parent Compliance, Cohesion Vault (PIN) & Site Admin.'}
+                  ? '🚩 Bandeja de Alertas, 21 Boletas Semanales, Firmas de Padres y Bóveda Cohesión.'
+                  : '🚩 Action Inbox, 21 Weekly Eligibility Slips, Parent Compliance & Cohesion Vault.'}
               </p>
             </div>
           </div>

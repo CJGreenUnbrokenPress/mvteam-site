@@ -1,17 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Brain, CheckCircle2, FileText, Lock, Settings } from 'lucide-react';
+import { Brain, CheckCircle2, FileText, Flag, Lock, Settings } from 'lucide-react';
 import {
   ParentLang,
   PublicProgramState,
   ScheduleGame,
   ScheduleTeam,
 } from '../data/programData';
+import { CoachAlertItem } from '../utils/directCoachAlerts';
+import { CoachActionInbox } from './CoachActionInbox';
 import { CoachToolsTab } from './CoachToolsTab';
 import { ParentSlideComplianceTracker } from './ParentSlideComplianceTracker';
 import { CoachCohesionVault } from './CoachCohesionVault';
 import { CoachToolkitTab } from './CoachToolkitTab';
 
-export type CoachWorkspaceSubTab = 'slips' | 'compliance' | 'cohesion' | 'admin';
+export type CoachWorkspaceSubTab = 'inbox' | 'slips' | 'compliance' | 'cohesion' | 'admin';
 
 interface UnifiedCoachesTabProps {
   lang: ParentLang;
@@ -23,6 +25,14 @@ interface UnifiedCoachesTabProps {
   initialSubTab?: CoachWorkspaceSubTab;
   autoScrollToPin?: boolean;
   onConsumedAutoScroll?: () => void;
+  coachAlerts: CoachAlertItem[];
+  coachRedFlagCount: number;
+  coachTotalUnreadCount: number;
+  coachAlertsLoading: boolean;
+  coachAlertsLastChecked: string;
+  coachAlertsError: string | null;
+  onRefreshCoachAlerts: () => void;
+  onResolveCoachAlert: (alertId: string) => Promise<void>;
 }
 
 export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
@@ -32,9 +42,17 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
   resolvedBoysSchedule,
   resolvedGirlsSchedule,
   onUpdatePublicState,
-  initialSubTab = 'slips',
+  initialSubTab = 'inbox',
   autoScrollToPin = false,
   onConsumedAutoScroll,
+  coachAlerts,
+  coachRedFlagCount,
+  coachTotalUnreadCount,
+  coachAlertsLoading,
+  coachAlertsLastChecked,
+  coachAlertsError,
+  onRefreshCoachAlerts,
+  onResolveCoachAlert,
 }) => {
   const isEs = lang === 'es';
   const [subTab, setSubTab] = useState<CoachWorkspaceSubTab>(initialSubTab);
@@ -51,14 +69,30 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
     descEn: string;
     descEs: string;
     locked?: boolean;
+    isInbox?: boolean;
   }> = [
+    {
+      id: 'inbox',
+      icon: Flag,
+      labelEn: `🚩 Action Inbox (${coachTotalUnreadCount})`,
+      labelEs: `🚩 Bandeja (${coachTotalUnreadCount})`,
+      descEn:
+        coachRedFlagCount > 0
+          ? `${coachRedFlagCount} red-flag alert${coachRedFlagCount === 1 ? '' : 's'} need attention`
+          : 'Live parent concerns, absences & intake',
+      descEs:
+        coachRedFlagCount > 0
+          ? `${coachRedFlagCount} alerta${coachRedFlagCount === 1 ? '' : 's'} roja${coachRedFlagCount === 1 ? '' : 's'} pendiente${coachRedFlagCount === 1 ? '' : 's'}`
+          : 'Alertas, ausencias y fichas en vivo',
+      isInbox: true,
+    },
     {
       id: 'slips',
       icon: FileText,
       labelEn: 'Weekly Eligibility Slips (21)',
       labelEs: 'Boletas Semanales (21)',
-      descEn: '2-per-page half-sheet batch printer (11 sheets)',
-      descEs: 'Impresora 2 por hoja · 11 hojas (Salón C105)',
+      descEn: 'Grade-level teachers · 2/page (11 sheets)',
+      descEs: 'Maestros por grado · 2/hoja (11 hojas)',
     },
     {
       id: 'compliance',
@@ -103,18 +137,19 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
             </p>
           </div>
           <span className="text-[11px] font-bold text-slate-500">
-            {isEs ? '21 Alumnos Activos · 4 Herramientas' : '21 Active Students · 4 Coach Modules'}
+            {isEs ? '21 Alumnos Activos · 5 Herramientas' : '21 Active Students · 5 Coach Modules'}
           </span>
         </div>
 
         <div
           role="tablist"
           aria-label={isEs ? 'Sub-pestañas de entrenadores' : 'Coach sub-tabs'}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"
         >
           {subTabs.map((item) => {
             const Icon = item.icon;
             const active = subTab === item.id;
+            const hasRedUrgent = Boolean(item.isInbox && coachRedFlagCount > 0);
             return (
               <button
                 key={item.id}
@@ -122,15 +157,23 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(item.id)}
-                className={`text-left px-3.5 py-3 rounded-xl border-2 transition-all cursor-pointer flex items-start gap-2.5 ${
+                className={`text-left px-3 py-3 rounded-xl border-2 transition-all cursor-pointer flex items-start gap-2 ${
                   active
-                    ? 'bg-[#172554] border-[#F59E0B] text-white shadow-sm'
-                    : 'bg-slate-50 hover:bg-blue-50/70 border-slate-200 text-[#172554]'
+                    ? hasRedUrgent
+                      ? 'bg-red-700 border-amber-300 text-white shadow-sm'
+                      : 'bg-[#172554] border-[#F59E0B] text-white shadow-sm'
+                    : hasRedUrgent
+                      ? 'bg-red-50 hover:bg-red-100/80 border-red-400 text-red-950 ring-2 ring-red-400/40'
+                      : 'bg-slate-50 hover:bg-blue-50/70 border-slate-200 text-[#172554]'
                 }`}
               >
                 <Icon
                   className={`w-4 h-4 shrink-0 mt-0.5 ${
-                    active ? 'text-amber-300' : 'text-[#1e3a8a]'
+                    active
+                      ? 'text-amber-300'
+                      : hasRedUrgent
+                        ? 'text-red-700'
+                        : 'text-[#1e3a8a]'
                   }`}
                   aria-hidden={true}
                 />
@@ -145,10 +188,21 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
                         aria-hidden="true"
                       />
                     )}
+                    {hasRedUrgent && !active && (
+                      <span className="ml-auto inline-flex items-center rounded-full bg-red-600 text-white px-1.5 py-0.2 text-[10px] font-black animate-pulse shrink-0">
+                        😈 {coachRedFlagCount}
+                      </span>
+                    )}
                   </div>
                   <div
                     className={`text-[11px] font-semibold mt-0.5 truncate ${
-                      active ? 'text-blue-200' : 'text-slate-500'
+                      active
+                        ? hasRedUrgent
+                          ? 'text-red-100'
+                          : 'text-blue-200'
+                        : hasRedUrgent
+                          ? 'text-red-800'
+                          : 'text-slate-500'
                     }`}
                   >
                     {isEs ? item.descEs : item.descEn}
@@ -160,16 +214,31 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
         </div>
       </nav>
 
-      {/* SUB-TAB 1: WEEKLY ELIGIBILITY HALF-PAGE SLIP BATCH PRINTER */}
+      {/* SUB-TAB 1: DIRECT COACH ACTION INBOX (RED-FLAG ALERTS) */}
+      {subTab === 'inbox' && (
+        <CoachActionInbox
+          lang={lang}
+          alerts={coachAlerts}
+          redFlagCount={coachRedFlagCount}
+          totalUnreadCount={coachTotalUnreadCount}
+          loading={coachAlertsLoading}
+          lastCheckedAt={coachAlertsLastChecked}
+          fetchError={coachAlertsError}
+          onRefresh={onRefreshCoachAlerts}
+          onResolveAlert={onResolveCoachAlert}
+        />
+      )}
+
+      {/* SUB-TAB 2: WEEKLY ELIGIBILITY HALF-PAGE SLIP BATCH PRINTER */}
       {subTab === 'slips' && <CoachToolsTab lang={lang} />}
 
-      {/* SUB-TAB 2: LIVE 29-STUDENT PARENT COMPLIANCE TRACKER */}
+      {/* SUB-TAB 3: LIVE 21-STUDENT PARENT COMPLIANCE TRACKER */}
       {subTab === 'compliance' && <ParentSlideComplianceTracker lang={lang} />}
 
-      {/* SUB-TAB 3: PIN-PROTECTED TEAM COHESION & PSYCHOLOGY VAULT */}
+      {/* SUB-TAB 4: PIN-PROTECTED TEAM COHESION & PSYCHOLOGY VAULT */}
       {subTab === 'cohesion' && <CoachCohesionVault lang={lang} />}
 
-      {/* SUB-TAB 4: SITE, ANNOUNCEMENTS, SCORES, PHOTO STUDIO & COURT CLIPBOARD ADMIN */}
+      {/* SUB-TAB 5: SITE, ANNOUNCEMENTS, SCORES, PHOTO STUDIO & COURT CLIPBOARD ADMIN */}
       {subTab === 'admin' && (
         <CoachToolkitTab
           activeTeam={activeTeam}

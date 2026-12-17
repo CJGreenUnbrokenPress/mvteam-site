@@ -21,6 +21,11 @@ import { ParentLang, PROGRAM_INFO, ScheduleTeam } from '../data/programData';
 import { createDefaultTradingCardSlots } from '../data/tradingCardsData';
 import { submitParentIntakeToCloud } from '../utils/appsScript';
 import {
+  generateAlertTrackingId,
+  submitParentIntakeDirectAlert,
+} from '../utils/directCoachAlerts';
+import { formatPhoenixMstTimestamp } from '../utils/parentAckSync';
+import {
   copyTextSafely,
   getPhoenixNow,
   safeGetStorage,
@@ -236,11 +241,13 @@ interface ParentIntakeFormProps {
   lang: ParentLang;
   activeTeam: ScheduleTeam;
   onPreparePrintIntake: (payload: ParentIntakePrintPayload) => void;
+  onAlertSubmitted?: () => void;
 }
 
 export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
   lang,
   onPreparePrintIntake,
+  onAlertSubmitted,
 }) => {
   const isEs = lang === 'es';
   const boysSlots = useMemo(() => createDefaultTradingCardSlots(), []);
@@ -388,17 +395,78 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
       // Ignore storage quota issues
     }
 
-    const res = await submitParentIntakeToCloud(payload);
-    setSubmitting(false);
+    // Build structured medical & schedule notes for direct red-flag alert stream
+    const medicalFlagLabels = form.medicalFlags.map((id) => {
+      const m = MEDICAL_FLAG_OPTIONS.find((x) => x.id === id);
+      return m ? m.en : id;
+    });
+    const combinedMedicalNotes = [
+      medicalFlagLabels.length > 0 ? `Flags: ${medicalFlagLabels.join('; ')}` : '',
+      form.medicalDetails.trim() ? `Details: ${form.medicalDetails.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+    const scheduleConcerns = form.academicOrScheduleNotes.trim();
+    const requiresAttention =
+      combinedMedicalNotes.length > 0 || scheduleConcerns.length > 0;
+    const emergencyContactCombined = [
+      form.emergencyContactName.trim(),
+      form.emergencyRelationship.trim() ? `(${form.emergencyRelationship.trim()})` : '',
+      form.emergencyPhone.trim() ? `— ${form.emergencyPhone.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
-    if (res.ok && res.syncedToCloud) {
+    const [rosterRes, directAlertRes] = await Promise.all([
+      submitParentIntakeToCloud(payload),
+      submitParentIntakeDirectAlert({
+        Tracking_ID: generateAlertTrackingId(),
+        Submission_Type: 'PARENT_INTAKE',
+        Concern_Category: combinedMedicalNotes
+          ? 'INTAKE MEDICAL FLAG'
+          : scheduleConcerns
+            ? 'INTAKE SCHEDULE CONCERN'
+            : 'PARENT INTAKE',
+        Requires_Attention: requiresAttention,
+        Student_Athlete: studentName,
+        Program_Tier: payload.squadTier,
+        Grade: payload.grade,
+        Jersey_Size: payload.jerseySize,
+        Parent_Guardian: form.primaryRelationship.trim()
+          ? `${form.primaryParentName.trim()} (${form.primaryRelationship.trim()})`
+          : form.primaryParentName.trim(),
+        Parent_Phone: payload.primaryPhone,
+        Parent_Email: payload.primaryEmail,
+        Preferred_Language: form.preferredLanguage === 'es' ? 'Spanish' : 'English',
+        Dismissal_Plan: payload.dismissalMethod,
+        Game_Day_Transport: payload.gameDayTransportNote,
+        Authorized_Pickup_Adults: payload.authorizedPickupAdults,
+        Emergency_Contact: emergencyContactCombined,
+        Medical_Notes: combinedMedicalNotes,
+        Schedule_Concerns: scheduleConcerns,
+        Motivation_Notes: payload.motivationSupport,
+        Additional_Coach_Notes: payload.coachAdditionalNotes,
+        Photo_Roster_Consent: form.photoRosterConsent ? 'YES APPROVED' : 'Not Checked',
+        Digital_Signature: payload.parentSignature,
+        Signed_Timestamp_MST: formatPhoenixMstTimestamp(),
+        Language_Used: lang === 'es' ? 'ES' : 'EN',
+      }),
+    ]);
+
+    setSubmitting(false);
+    const delivered = Boolean((rosterRes.ok && rosterRes.syncedToCloud) || directAlertRes.ok);
+    if (directAlertRes.ok) {
+      onAlertSubmitted?.();
+    }
+
+    if (delivered) {
       setSubmittedState({
         syncedToCloud: true,
         studentName,
         summaryText,
         message: isEs
-          ? `¡Formulario enviado con éxito a los entrenadores (${coachesLabel}) y guardado en tu dispositivo!`
-          : `Form submitted to ${coachesLabel} and saved on this device!`,
+          ? `¡Formulario enviado directamente a los entrenadores (${coachesLabel}) en Salón C105 y guardado en tu dispositivo! (${directAlertRes.trackingId})`
+          : `Form emailed directly to ${coachesLabel} (Room C105) and saved on this device! (${directAlertRes.trackingId})`,
       });
     } else {
       setSubmittedState({

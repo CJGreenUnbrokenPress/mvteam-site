@@ -20,7 +20,13 @@ import {
   TeamPhoto,
   TeamProgramSlice,
 } from '../data/programData';
-import { isPurgedStudent } from '../data/masterRoster21';
+import {
+  isLegacyOpsPosterRow,
+  isPurgedStudent,
+  OPS_MANAGERS_POSTER_CAPTION_EN,
+  OPS_MANAGERS_POSTER_CAPTION_ES,
+  OPS_MANAGERS_POSTER_SRC,
+} from '../data/masterRoster21';
 import { getPhoenixNow, safeGetStorage, safeSetStorage } from './helpers';
 
 const PUBLIC_STATE_CACHE_KEY = 'mv_public_state_v4';
@@ -106,10 +112,45 @@ export function normalizePhoto(item: unknown, fallbackIndex = 0): TeamPhoto | nu
   const caption = String(p.caption || 'Practice Highlight');
   const captionEs =
     typeof p.captionEs === 'string' && p.captionEs.trim() ? p.captionEs.trim() : undefined;
+  const chapter =
+    typeof p.chapter === 'string' && p.chapter.trim() ? p.chapter.trim() : 'Practice';
 
   // Exclude individual polaroids of the 8 former Ops students who left the program
   if (isPurgedStudent(caption) || (captionEs && isPurgedStudent(captionEs))) {
     return null;
+  }
+
+  // Intercept any legacy 12/13-student Ops Crew poster row from the live Google Sheet
+  // and replace it cleanly with the new 4-student Official Team Managers poster.
+  if (
+    isLegacyOpsPosterRow({
+      caption,
+      captionEs,
+      chapter,
+      size,
+      frameStyle,
+      url: rawUrl,
+      thumbnailUrl: rawThumb,
+    })
+  ) {
+    return {
+      id: 'official-ops-managers-4-poster',
+      fileId: '',
+      driveFileId: '',
+      caption: OPS_MANAGERS_POSTER_CAPTION_EN,
+      captionEs: OPS_MANAGERS_POSTER_CAPTION_ES,
+      date,
+      dateIso: date,
+      chapter,
+      size: 'wide',
+      frameStyle: 'gold',
+      cropFocus: 'top',
+      tier,
+      visibility: tier,
+      sortOrder,
+      thumbnailUrl: OPS_MANAGERS_POSTER_SRC,
+      url: OPS_MANAGERS_POSTER_SRC,
+    };
   }
 
   return {
@@ -120,8 +161,7 @@ export function normalizePhoto(item: unknown, fallbackIndex = 0): TeamPhoto | nu
     captionEs,
     date,
     dateIso: date,
-    chapter:
-      typeof p.chapter === 'string' && p.chapter.trim() ? p.chapter.trim() : 'Practice',
+    chapter,
     size,
     frameStyle,
     cropFocus,

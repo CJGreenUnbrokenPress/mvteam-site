@@ -38,6 +38,11 @@ import {
   loadCachedPublicState,
   saveCachedPublicState,
 } from './utils/appsScript';
+import {
+  CoachAlertItem,
+  fetchDirectCoachAlerts,
+  resolveCoachAlert,
+} from './utils/directCoachAlerts';
 import { TodayScheduleTab } from './components/TodayScheduleTab';
 import { ParentPriorityAnchor, ParentsFamiliesTab } from './components/ParentsFamiliesTab';
 import { PlayersBrigadeTab } from './components/PlayersBrigadeTab';
@@ -118,6 +123,12 @@ function readInitialRouteParams(): InitialRouteParams {
     if (rawTab === 'slides' || rawTab === 'orientation') {
       initialTab = 'parents';
       initialParentFocus = 'slides';
+    } else if (rawTab === 'alert' || rawTab === 'absence' || rawTab === 'concern') {
+      initialTab = 'parents';
+      initialParentFocus = 'alert';
+    } else if (rawTab === 'inbox') {
+      initialTab = 'coach';
+      initialCoachSubTab = 'inbox';
     } else if (rawTab === 'coach-tools') {
       initialTab = 'coach';
       initialCoachSubTab = 'slips';
@@ -208,6 +219,16 @@ export function App() {
     initialRoute.initialParentFocus ? 1 : 0
   );
 
+  // Live Zero-Middleman Coach Action Inbox & Red-Flag Alert state
+  const [coachAlerts, setCoachAlerts] = useState<CoachAlertItem[]>([]);
+  const [coachRedFlagCount, setCoachRedFlagCount] = useState<number>(0);
+  const [coachTotalUnreadCount, setCoachTotalUnreadCount] = useState<number>(0);
+  const [coachAlertsLoading, setCoachAlertsLoading] = useState<boolean>(false);
+  const [coachAlertsLastChecked, setCoachAlertsLastChecked] = useState<string>('');
+  const [coachAlertsError, setCoachAlertsError] = useState<string | null>(null);
+  const baseTitleRef = useRef<string>('');
+  const baseFaviconHrefRef = useRef<string>('');
+
   const rootRef = useRef<HTMLDivElement | null>(null);
   const hasMountedRef = useRef<boolean>(false);
 
@@ -236,6 +257,113 @@ export function App() {
       active = false;
     };
   }, []);
+
+  // Lightweight GET polling for Direct Coach Alerts (on load + every 90s when Coach Hub is open)
+  const refreshCoachAlerts = useCallback(async () => {
+    setCoachAlertsLoading(true);
+    try {
+      const summary = await fetchDirectCoachAlerts();
+      if (summary.fromCloud) {
+        setCoachAlerts(summary.alerts);
+        setCoachRedFlagCount(summary.redFlagCount);
+        setCoachTotalUnreadCount(summary.totalUnreadCount);
+        setCoachAlertsError(null);
+      } else if (summary.error) {
+        setCoachAlertsError(summary.error);
+      }
+      setCoachAlertsLastChecked(summary.fetchedAt);
+    } finally {
+      setCoachAlertsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCoachAlerts();
+  }, [refreshCoachAlerts]);
+
+  useEffect(() => {
+    if (activeTab !== 'coach') return;
+    void refreshCoachAlerts();
+    const id = window.setInterval(() => {
+      void refreshCoachAlerts();
+    }, 90000);
+    return () => window.clearInterval(id);
+  }, [activeTab, refreshCoachAlerts]);
+
+  const handleResolveCoachAlert = useCallback(
+    async (alertId: string) => {
+      // Optimistically mark reviewed and decrement badges immediately
+      setCoachAlerts((prev) => {
+        const next = prev.map((a) =>
+          a.alertId === alertId
+            ? { ...a, isReviewed: true, coachStatus: '✅ REVIEWED' }
+            : a
+        );
+        let nextRed = 0;
+        let nextUnread = 0;
+        for (const item of next) {
+          if (!item.isReviewed) {
+            nextUnread += 1;
+            if (item.isRedFlag) nextRed += 1;
+          }
+        }
+        setCoachRedFlagCount(nextRed);
+        setCoachTotalUnreadCount(nextUnread);
+        return next;
+      });
+
+      await resolveCoachAlert(alertId);
+      void refreshCoachAlerts();
+    },
+    [refreshCoachAlerts]
+  );
+
+  // Sync browser tab title & SVG favicon badge whenever unread coach alerts change
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!baseTitleRef.current) {
+      baseTitleRef.current =
+        document.title || 'Monte Vista Blue Devils Boys Basketball · mvteam.win';
+    }
+    const existingIcon = document.querySelector<HTMLLinkElement>('link[rel*="icon"]');
+    if (!baseFaviconHrefRef.current && existingIcon?.href) {
+      baseFaviconHrefRef.current = existingIcon.href;
+    }
+
+    if (coachRedFlagCount > 0) {
+      document.title = `(🚩 ${coachRedFlagCount}) ${baseTitleRef.current}`;
+    } else if (coachTotalUnreadCount > 0) {
+      document.title = `(😈 ${coachTotalUnreadCount}) ${baseTitleRef.current}`;
+    } else {
+      document.title = baseTitleRef.current;
+    }
+
+    const linkEl =
+      existingIcon ||
+      (() => {
+        const created = document.createElement('link');
+        created.rel = 'icon';
+        document.head.appendChild(created);
+        return created;
+      })();
+
+    if (coachTotalUnreadCount > 0) {
+      const badgeColor = coachRedFlagCount > 0 ? '%23dc2626' : '%23f59e0b';
+      const badgeTextColor = coachRedFlagCount > 0 ? '%23ffffff' : '%230f172a';
+      const countNum = coachRedFlagCount > 0 ? coachRedFlagCount : coachTotalUnreadCount;
+      const countLabel = countNum > 9 ? '9%2B' : String(countNum);
+      linkEl.href =
+        `data:image/svg+xml,` +
+        `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>` +
+        `<rect width='64' height='64' rx='14' fill='%23172554'/>` +
+        `<text x='8' y='44' font-size='34'>😈</text>` +
+        `<circle cx='48' cy='18' r='14' fill='${badgeColor}' stroke='%23ffffff' stroke-width='3'/>` +
+        `<text x='48' y='24' text-anchor='middle' font-family='Arial,sans-serif' font-size='16' font-weight='900' fill='${badgeTextColor}'>${countLabel}</text>` +
+        `</svg>`;
+    } else if (baseFaviconHrefRef.current) {
+      linkEl.href = baseFaviconHrefRef.current;
+    }
+  }, [coachRedFlagCount, coachTotalUnreadCount]);
 
   // Scroll immediately to top on tab change (unless jumping to a specific Priority anchor in Parents)
   useEffect(() => {
@@ -304,7 +432,7 @@ export function App() {
     (next: AudienceTabId) => {
       if (next !== 'coach') setAutoScrollToPin(false);
       if (next === 'coach' && activeTab !== 'coach') {
-        setCoachInitialSubTab('slips');
+        setCoachInitialSubTab(coachTotalUnreadCount > 0 ? 'inbox' : 'slips');
       }
       if (next === 'parents') {
         setParentFocusSection(null);
@@ -325,7 +453,7 @@ export function App() {
         }
       }
     },
-    [activeTab]
+    [activeTab, coachTotalUnreadCount]
   );
 
   const handleOpenPlayerToolsFromCard = useCallback((card: TradingCardSlot) => {
@@ -351,6 +479,13 @@ export function App() {
 
   const handleJumpToParentSlides = useCallback(() => {
     setParentFocusSection('slides');
+    setParentFocusRequestId((n) => n + 1);
+    setActiveTab('parents');
+    syncUrlTabParam('parents');
+  }, []);
+
+  const handleJumpToCoachAlert = useCallback(() => {
+    setParentFocusSection('alert');
     setParentFocusRequestId((n) => n + 1);
     setActiveTab('parents');
     syncUrlTabParam('parents');
@@ -466,6 +601,8 @@ export function App() {
                     const Icon = tab.icon;
                     const selected = activeTab === tab.id;
                     const tabCopy = shell.tabs[tab.id];
+                    const isCoachAlertTab = tab.id === 'coach' && coachTotalUnreadCount > 0;
+                    const hasRedFlag = tab.id === 'coach' && coachRedFlagCount > 0;
                     return (
                       <button
                         key={tab.id}
@@ -483,11 +620,26 @@ export function App() {
                         className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer ${
                           selected
                             ? 'bg-yellow-400 text-slate-950 shadow-xs'
-                            : 'text-blue-100 hover:bg-white/15 hover:text-white'
+                            : hasRedFlag
+                              ? 'bg-red-700/90 text-white ring-2 ring-red-400/90 shadow-[0_0_12px_rgba(239,68,68,0.65)] hover:bg-red-700'
+                              : 'text-blue-100 hover:bg-white/15 hover:text-white'
                         }`}
                       >
                         <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
                         <span>{tabCopy.label}</span>
+                        {isCoachAlertTab && (
+                          <span
+                            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                              hasRedFlag
+                                ? 'bg-red-600 text-white ring-1 ring-white/80 animate-pulse'
+                                : 'bg-amber-400 text-[#172554] ring-1 ring-[#172554]/30'
+                            }`}
+                          >
+                            {hasRedFlag
+                              ? `😈 🚩 ${coachRedFlagCount}`
+                              : `😈 ${coachTotalUnreadCount}`}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -540,6 +692,8 @@ export function App() {
                   const Icon = tab.icon;
                   const selected = activeTab === tab.id;
                   const tabCopy = shell.tabs[tab.id];
+                  const isCoachAlertTab = tab.id === 'coach' && coachTotalUnreadCount > 0;
+                  const hasRedFlag = tab.id === 'coach' && coachRedFlagCount > 0;
                   return (
                     <button
                       key={tab.id}
@@ -551,14 +705,29 @@ export function App() {
                       tabIndex={selected ? 0 : -1}
                       onClick={() => switchTab(tab.id)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
-                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] px-2 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
                         selected
                           ? 'bg-yellow-400 text-slate-950 shadow-xs'
-                          : 'bg-white/10 text-blue-100 hover:bg-white/20'
+                          : hasRedFlag
+                            ? 'bg-red-700 text-white ring-2 ring-red-400/90'
+                            : 'bg-white/10 text-blue-100 hover:bg-white/20'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
                       <span className="truncate">{tabCopy.label}</span>
+                      {isCoachAlertTab && (
+                        <span
+                          className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[9.5px] font-black leading-none shrink-0 ${
+                            hasRedFlag
+                              ? 'bg-red-600 text-white ring-1 ring-white/80 animate-pulse'
+                              : 'bg-amber-400 text-[#172554]'
+                          }`}
+                        >
+                          {hasRedFlag
+                            ? `😈🚩${coachRedFlagCount}`
+                            : `😈${coachTotalUnreadCount}`}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -586,6 +755,9 @@ export function App() {
                 resolvedGirlsSchedule={resolvedGirlsSchedule}
                 onJumpToTab={switchTab}
                 onJumpToParentSlides={handleJumpToParentSlides}
+                onJumpToCoachAlert={handleJumpToCoachAlert}
+                coachRedFlagCount={coachRedFlagCount}
+                coachTotalUnreadCount={coachTotalUnreadCount}
               />
             )}
             {activeTab === 'cards' && (
@@ -622,6 +794,7 @@ export function App() {
                 focusRequestId={parentFocusRequestId}
                 onChangeLang={setLang}
                 onPreparePrintIntake={setParentIntakePrint}
+                onAlertSubmitted={refreshCoachAlerts}
               />
             )}
             {activeTab === 'coach' && (
@@ -635,6 +808,14 @@ export function App() {
                 initialSubTab={coachInitialSubTab}
                 autoScrollToPin={autoScrollToPin}
                 onConsumedAutoScroll={() => setAutoScrollToPin(false)}
+                coachAlerts={coachAlerts}
+                coachRedFlagCount={coachRedFlagCount}
+                coachTotalUnreadCount={coachTotalUnreadCount}
+                coachAlertsLoading={coachAlertsLoading}
+                coachAlertsLastChecked={coachAlertsLastChecked}
+                coachAlertsError={coachAlertsError}
+                onRefreshCoachAlerts={refreshCoachAlerts}
+                onResolveCoachAlert={handleResolveCoachAlert}
               />
             )}
           </div>
@@ -712,6 +893,8 @@ export function App() {
               const Icon = tab.icon;
               const selected = activeTab === tab.id;
               const tabCopy = shell.tabs[tab.id];
+              const isCoachAlertTab = tab.id === 'coach' && coachTotalUnreadCount > 0;
+              const hasRedFlag = tab.id === 'coach' && coachRedFlagCount > 0;
               return (
                 <button
                   key={tab.id}
@@ -723,12 +906,25 @@ export function App() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => switchTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx, false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[56px] px-1 py-1.5 text-[10px] font-extrabold transition-colors cursor-pointer ${
+                  className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[56px] px-1 py-1.5 text-[10px] font-extrabold transition-colors cursor-pointer ${
                     selected
                       ? 'bg-yellow-400 text-slate-950'
-                      : 'text-blue-100 hover:bg-white/10'
+                      : hasRedFlag
+                        ? 'bg-red-700/90 text-white'
+                        : 'text-blue-100 hover:bg-white/10'
                   }`}
                 >
+                  {isCoachAlertTab && (
+                    <span
+                      className={`absolute top-0.5 right-0.5 rounded-full px-1 py-0.2 text-[8.5px] font-black leading-tight ${
+                        hasRedFlag
+                          ? 'bg-red-600 text-white ring-1 ring-white animate-pulse'
+                          : 'bg-amber-400 text-[#172554]'
+                      }`}
+                    >
+                      {hasRedFlag ? `😈🚩${coachRedFlagCount}` : `😈${coachTotalUnreadCount}`}
+                    </span>
+                  )}
                   <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
                   <span className="truncate max-w-full leading-tight">{tabCopy.short}</span>
                 </button>

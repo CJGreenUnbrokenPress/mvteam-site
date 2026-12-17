@@ -5,6 +5,9 @@ import {
   MASTER_RESERVES_5,
   MASTER_ROSTER_12,
   MASTER_TEAM_MANAGERS_4,
+  OPS_MANAGERS_POSTER_CAPTION_EN,
+  OPS_MANAGERS_POSTER_CAPTION_ES,
+  OPS_MANAGERS_POSTER_SRC,
 } from './masterRoster21';
 
 export type PlayerRoleKey = 'PG' | 'SG' | 'SF' | 'PF' | 'C' | 'OPS';
@@ -285,17 +288,17 @@ export const OFFICIAL_ROSTER_POSTERS: OfficialRosterPoster[] = [
   },
   {
     id: 'ops',
-    titleEn: `Team Managers / Ops (${MASTER_TEAM_MANAGERS_4.length})`,
-    titleEs: `Managers / Ops (${MASTER_TEAM_MANAGERS_4.length})`,
+    titleEn: OPS_MANAGERS_POSTER_CAPTION_EN,
+    titleEs: OPS_MANAGERS_POSTER_CAPTION_ES,
     subtitleEn:
-      '4 Committed Official Team Managers · Stats, Scorebook, Clock, Video & Bench Leadership',
+      '4 Committed Official Team Managers · #13 Victor Castillo, #16 Richard Yazzi, #22 Carlos Ramirez & #23 Dylan Hernandez',
     subtitleEs:
-      '4 Managers Oficiales Comprometidos · Estadísticas, Mesa, Reloj, Video y Liderazgo',
+      '4 Gerentes Oficiales Comprometidos · #13 Victor Castillo, #16 Richard Yazzi, #22 Carlos Ramirez y #23 Dylan Hernandez',
     count: MASTER_TEAM_MANAGERS_4.length,
     badgeClass: 'bg-teal-400 text-slate-950',
-    borderClass: 'border-teal-400',
-    fullAssetPath: '',
-    bundledDataUrl: '',
+    borderClass: 'border-amber-400',
+    fullAssetPath: OPS_MANAGERS_POSTER_SRC,
+    bundledDataUrl: OPS_MANAGERS_POSTER_SRC,
   },
 ];
 

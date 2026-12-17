@@ -8,6 +8,59 @@ export const CARD_META_OVERRIDES_STORAGE_KEY = 'mv_card_meta_overrides_v21';
 export const ROSTER_BUILD_STAMP_EN = 'Build v21.4 · 12 Roster · 5 Reserves · 4 Team Managers';
 export const ROSTER_BUILD_STAMP_ES = 'Versión v21.4 · 12 Plantel · 5 Reservas · 4 Managers';
 
+export const OPS_MANAGERS_POSTER_PATH = '/ops-managers-poster.jpg';
+export const OPS_MANAGERS_POSTER_SRC = '/ops-managers-poster.jpg?v=ops4';
+export const OPS_MANAGERS_POSTER_CAPTION_EN = 'Blue Devils Ops Crew · Official Team Managers (4)';
+export const OPS_MANAGERS_POSTER_CAPTION_ES =
+  'Equipo de Operaciones Blue Devils · Gerentes Oficiales (4)';
+
+const LEGACY_OPS_POSTER_PATTERN =
+  /ops\s*crew|operations|operaciones|team\s*managers?|gerentes\s*oficiales/i;
+
+/**
+ * Detects any legacy Google Sheet Photos poster row representing the Ops Crew / Team Managers
+ * group poster so its image and caption are automatically replaced with `/ops-managers-poster.jpg?v=ops4`
+ * without affecting individual portraits of committed managers.
+ */
+export function isLegacyOpsPosterRow(photo: {
+  caption?: string;
+  captionEs?: string;
+  chapter?: string;
+  size?: string;
+  frameStyle?: string;
+  url?: string;
+  thumbnailUrl?: string;
+}): boolean {
+  const urlStr = `${photo.url || ''} ${photo.thumbnailUrl || ''}`.toLowerCase();
+  if (urlStr.includes('ops-managers-poster.jpg') || urlStr.includes('ops_crew')) {
+    return true;
+  }
+  const cap = `${photo.caption || ''} ${photo.captionEs || ''}`.trim();
+  const chap = String(photo.chapter || '').trim();
+  if (LEGACY_OPS_POSTER_PATTERN.test(cap)) {
+    return true;
+  }
+  if (
+    LEGACY_OPS_POSTER_PATTERN.test(chap) &&
+    (photo.size === 'wide' ||
+      photo.size === 'hero' ||
+      photo.frameStyle === 'gold' ||
+      /poster|group|squad|official|2026|2027/i.test(cap))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isOfficialOpsManagersPoster(photo: {
+  url?: string;
+  thumbnailUrl?: string;
+  id?: string;
+}): boolean {
+  const src = `${photo.url || ''} ${photo.thumbnailUrl || ''}`.toLowerCase();
+  return photo.id === 'official-ops-managers-4-poster' || src.includes('ops-managers-poster.jpg');
+}
+
 /**
  * Defensive runtime blocklist of the 8 former Ops Crew students who quit the program,
  * including all known name spellings and Google Sheet photo album caption variants.

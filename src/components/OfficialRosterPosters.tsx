@@ -26,13 +26,15 @@ const PosterImage: React.FC<PosterImageProps> = ({
   const [src, setSrc] = useState<string>(
     preferHighRes ? poster.fullAssetPath : poster.bundledDataUrl || poster.fullAssetPath
   );
+  const [imgFailed, setImgFailed] = useState<boolean>(false);
 
   useEffect(() => {
+    setImgFailed(false);
     setSrc(preferHighRes ? poster.fullAssetPath : poster.bundledDataUrl || poster.fullAssetPath);
   }, [poster.id, poster.fullAssetPath, poster.bundledDataUrl, preferHighRes]);
 
-  // Live 4-Manager Poster (replaces the retired 12-student Ops poster with ONLY our 4 committed Team Managers)
-  if (poster.id === 'ops' || (!poster.fullAssetPath && !poster.bundledDataUrl)) {
+  // Fallback 4-Manager grid only if the official poster image fails to load
+  if ((poster.id === 'ops' && imgFailed) || (!poster.fullAssetPath && !poster.bundledDataUrl)) {
     return (
       <div
         role="img"
@@ -98,6 +100,8 @@ const PosterImage: React.FC<PosterImageProps> = ({
       onError={() => {
         if (src !== poster.bundledDataUrl && poster.bundledDataUrl) {
           setSrc(poster.bundledDataUrl);
+        } else {
+          setImgFailed(true);
         }
       }}
       className={className}

@@ -41,8 +41,16 @@ import {
 import { QrCodeSvg } from './QrCodeSvg';
 import { ParentIntakeForm, ParentIntakePrintPayload } from './ParentIntakeForm';
 import { ParentPresentationModule } from './ParentPresentationModule';
+import { DirectCoachAlertForm } from './DirectCoachAlertForm';
 
-export type ParentPriorityAnchor = 'aktivate' | 'slides' | 'fee' | 'rules' | 'intake' | 'contacts';
+export type ParentPriorityAnchor =
+  | 'aktivate'
+  | 'slides'
+  | 'fee'
+  | 'rules'
+  | 'intake'
+  | 'contacts'
+  | 'alert';
 
 interface ParentsFamiliesTabProps {
   lang: ParentLang;
@@ -51,6 +59,7 @@ interface ParentsFamiliesTabProps {
   focusRequestId?: number;
   onChangeLang: (next: ParentLang) => void;
   onPreparePrintIntake: (payload: ParentIntakePrintPayload) => void;
+  onAlertSubmitted?: () => void;
 }
 
 const AKTIVATE_URL = 'https://www.registermyathlete.com/';
@@ -101,6 +110,7 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
   focusRequestId = 0,
   onChangeLang,
   onPreparePrintIntake,
+  onAlertSubmitted,
 }) => {
   const isEs = lang === 'es';
 
@@ -122,6 +132,7 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
       rules: 'priority-4-weekly-rules',
       intake: 'priority-5-parent-intake',
       contacts: 'priority-6-fanatic-contacts',
+      alert: 'priority-direct-coach-alert',
     };
     if (anchor === 'slides') setSlidesExpanded(true);
     if (anchor === 'intake') setIntakeExpanded(true);
@@ -325,6 +336,9 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
           </div>
         </div>
       </section>
+
+      {/* DIRECT NO-MIDDLEMAN CONCERN, ABSENCE & COACH ALERT FORM */}
+      <DirectCoachAlertForm lang={lang} onAlertSubmitted={onAlertSubmitted} />
 
       {/* ====================================================================
           PRIORITY 1 (MOST CRITICAL): SPORTS PHYSICAL & AKTIVATE REGISTRATION
@@ -540,6 +554,7 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
                 lang={lang}
                 onAckSubmitted={(record) => {
                   setSavedAck(record);
+                  onAlertSubmitted?.();
                 }}
               />
             </div>
@@ -753,6 +768,7 @@ export const ParentsFamiliesTab: React.FC<ParentsFamiliesTabProps> = ({
               lang={lang}
               activeTeam={activeTeam}
               onPreparePrintIntake={onPreparePrintIntake}
+              onAlertSubmitted={onAlertSubmitted}
             />
           </div>
         )}

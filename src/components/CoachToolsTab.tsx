@@ -1,28 +1,44 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Calendar,
   Check,
   CheckSquare,
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
-  Calendar,
   Hash,
   Languages,
+  Pencil,
   Printer,
+  RotateCcw,
   Scissors,
   Square,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { ParentLang } from '../data/programData';
 import {
   DivisionTierKey,
-  getRoleMeta,
-  PlayerGrade,
   sanitizeJerseyNumber,
   TradingCardsRosterState,
   TradingCardSlot,
 } from '../data/tradingCardsData';
 import { isCommittedMember } from '../data/masterRoster21';
+import {
+  buildSixRowSchedule,
+  CONFIRMED_GRADES,
+  ConfirmedGrade,
+  CoreSubjectKey,
+  createDefaultEligibilityOverrides,
+  EligibilityCoachOverrides,
+  EligibilityScheduleRow,
+  hasCustomEligibilityOverrides,
+  loadEligibilityCoachOverrides,
+  resolveConfirmedGrade,
+  ResolvedGrade,
+  resolveStudentEffectiveGrade,
+  saveEligibilityCoachOverrides,
+} from '../data/eligibilityTeachers';
 import {
   fetchTradingCardsFromCloud,
   loadCachedTradingCardsRoster,
@@ -34,23 +50,8 @@ interface CoachToolsTabProps {
   lang: ParentLang;
 }
 
-type SquadPreset = 'all' | 'active' | 'managers';
+type SquadFilterMode = 'all' | 'active' | 'managers' | '6th' | '7th' | '8th' | 'single';
 type SlipPrintLang = 'en' | 'bilingual';
-
-interface SlipSubjectRow {
-  num: number;
-  en: string;
-  es: string;
-}
-
-const SLIP_SUBJECT_ROWS: SlipSubjectRow[] = [
-  { num: 1, en: 'ELA / Reading', es: 'Lectura / Inglés' },
-  { num: 2, en: 'Math', es: 'Matemáticas' },
-  { num: 3, en: 'Science', es: 'Ciencias' },
-  { num: 4, en: 'Social Studies', es: 'Estudios Sociales' },
-  { num: 5, en: 'Specials / PE / Elective', es: 'Electiva / Ed. Física' },
-  { num: 6, en: 'Homeroom / Other', es: 'Salón Base / Otra' },
-];
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -107,12 +108,11 @@ function formatSlipDate(iso: string, mode: 'en' | 'es' = 'en'): string {
   }).format(d);
 }
 
-function formatSlipGrade(grade: PlayerGrade, slipLang: SlipPrintLang): string {
-  if (grade === '8th') return slipLang === 'bilingual' ? '8th Grade / 8.°' : '8th Grade';
-  if (grade === '7th') return slipLang === 'bilingual' ? '7th Grade / 7.°' : '7th Grade';
-  if (grade === '6th') return slipLang === 'bilingual' ? '6th Grade / 6.°' : '6th Grade';
-  if (grade === '7th/6th') return slipLang === 'bilingual' ? '6th / 7th Grade' : '6th / 7th Grade';
-  return '________';
+function formatResolvedSlipGrade(resolved: ResolvedGrade, slipLang: SlipPrintLang): string {
+  if (resolved === '8th') return slipLang === 'bilingual' ? '8th Grade / 8.°' : '8th Grade';
+  if (resolved === '7th') return slipLang === 'bilingual' ? '7th Grade / 7.°' : '7th Grade';
+  if (resolved === '6th') return slipLang === 'bilingual' ? '6th Grade / 6.°' : '6th Grade';
+  return 'Grade: ______';
 }
 
 function formatJerseyForSlip(rawJersey: string): string {
@@ -138,25 +138,30 @@ function escapeHtml(value: string): string {
 function getTierBadgeLabel(tier: DivisionTierKey, lang: ParentLang): string {
   if (tier === 'roster') return lang === 'es' ? 'Plantel' : 'Roster';
   if (tier === 'reserve') return lang === 'es' ? 'Reserva' : 'Reserve';
-  return lang === 'es' ? 'Ops' : 'Ops';
+  return lang === 'es' ? 'Manager / Ops' : 'Manager / Ops';
 }
 
-function filterStudentsByPreset(
-  students: TradingCardSlot[],
-  preset: SquadPreset
-): TradingCardSlot[] {
-  if (preset === 'active') return students.filter((s) => s.tier === 'roster' || s.tier === 'reserve');
-  if (preset === 'managers') return students.filter((s) => s.tier === 'ops');
-  return students;
+function getSlipRoleBadge(tier: DivisionTierKey, slipLang: SlipPrintLang): string {
+  if (tier === 'roster') {
+    return slipLang === 'bilingual' ? 'OFFICIAL ROSTER / PLANTEL' : 'OFFICIAL ROSTER';
+  }
+  if (tier === 'reserve') {
+    return slipLang === 'bilingual' ? 'ACTIVE RESERVE / RESERVA' : 'ACTIVE RESERVE';
+  }
+  return slipLang === 'bilingual'
+    ? 'TEAM MANAGER · OPS CREW'
+    : 'TEAM MANAGER · OPS CREW';
 }
 
 interface SlipRenderData {
   key: string;
   isBlankSpare: boolean;
   displayName: string;
+  resolvedGrade: ResolvedGrade;
   gradeLabel: string;
   jerseyLabel: string;
-  tierRoleTag: string;
+  roleBadge: string;
+  rows: EligibilityScheduleRow[];
 }
 
 function buildSlipHtml(
@@ -168,67 +173,83 @@ function buildSlipHtml(
   const isBi = slipLang === 'bilingual';
 
   const headerTitle = isBi
-    ? 'MONTE VISTA BLUE DEVILS BOYS BASKETBALL · WEEKLY ACADEMIC ELIGIBILITY / ELEGIBILIDAD SEMANAL (CSD)'
-    : 'MONTE VISTA BLUE DEVILS BOYS BASKETBALL · WEEKLY ACADEMIC ELIGIBILITY CHECK (CSD)';
-  const headerReturn = isBi
-    ? 'Return to Coach Green (Room C105) / Entregar en Salón C105'
-    : 'Return to Coach Green (Room C105)';
+    ? 'MONTE VISTA BLUE DEVILS BOYS BASKETBALL · WEEKLY ELIGIBILITY / ELEGIBILIDAD SEMANAL'
+    : 'MONTE VISTA BLUE DEVILS BOYS BASKETBALL · WEEKLY ACADEMIC & CITIZENSHIP ELIGIBILITY';
+  const thursdayReminder = isBi
+    ? 'Due Thursday at 3:00 PM Practice to Coach Green (Room C105) or Coach Nair. / Entregar Jueves 3:00 PM (C105).'
+    : 'Due Thursday at 3:00 PM Practice to Coach Green (Room C105) or Coach Nair.';
 
   const identityBlock = slip.isBlankSpare
     ? `
       <div class="student-name-row">
-        <div class="blank-name-line">${isBi ? 'STUDENT NAME / NOMBRE DEL ALUMNO:' : 'STUDENT NAME:'} <span class="blank-underline"></span></div>
-        <span class="spare-tag">${isBi ? 'WALK-ON / EXTRA SLIP' : 'EXTRA / SPARE SLIP'}</span>
+        <div class="blank-name-line">${isBi ? 'STUDENT NAME / NOMBRE:' : 'STUDENT NAME:'} <span class="blank-underline"></span></div>
+        <span class="spare-tag">${isBi ? 'EXTRA / SPARE SLIP' : 'EXTRA / SPARE SLIP'}</span>
       </div>
     `
     : `
       <div class="student-name-row">
         <div class="student-name">${escapeHtml(slip.displayName)}</div>
-        <div class="student-tier-tag">${escapeHtml(slip.tierRoleTag)}</div>
+        <div class="student-tier-tag">${escapeHtml(slip.roleBadge)}</div>
       </div>
     `;
 
-  const rowsHtml = SLIP_SUBJECT_ROWS.map((row) => {
-    const label = isBi
-      ? `<strong>${row.num}. ${escapeHtml(row.en)}</strong> <span class="sub-es">/ ${escapeHtml(row.es)}</span>`
-      : `<strong>${row.num}. ${escapeHtml(row.en)}</strong>`;
-    return `
-      <tr>
-        <td class="col-subject">${label}</td>
-        <td class="col-grade"></td>
-        <td class="col-missing">Y &nbsp;/&nbsp; N</td>
-        <td class="col-behavior">S &nbsp;/&nbsp; N &nbsp;/&nbsp; U</td>
-        <td class="col-decision"><span class="chk">&#9744;</span> ELG &nbsp;<span class="chk">&#9744;</span> INELG</td>
-        <td class="col-sig"></td>
-      </tr>
-    `;
-  }).join('');
+  const gradeCellHtml =
+    slip.resolvedGrade === 'unknown'
+      ? `<span class="vital-val">Grade: ______</span><span class="vital-hint">(circle: 6th / 7th / 8th)</span>`
+      : `<span class="vital-val">${escapeHtml(slip.gradeLabel)}</span>`;
+
+  const rowsHtml = slip.rows
+    .map((row) => {
+      const subjectLabel = isBi
+        ? `<strong>${escapeHtml(row.subjectEn)}</strong> <span class="sub-es">/ ${escapeHtml(row.subjectEs)}</span>`
+        : `<strong>${escapeHtml(row.subjectEn)}</strong>`;
+
+      const teacherCell = row.teacher
+        ? `<strong class="teacher-name">${escapeHtml(row.teacher)}</strong>`
+        : `<span class="write-line write-line-teacher">________________</span>`;
+
+      const citizenshipCell = isBi
+        ? `<span class="chk">&#9744;</span> Respectful &nbsp;<span class="chk">&#9744;</span> Needs Focus`
+        : `<span class="chk">&#9744;</span> Respectful &nbsp;<span class="chk">&#9744;</span> Needs Focus`;
+
+      return `
+        <tr>
+          <td class="col-subject">${subjectLabel}</td>
+          <td class="col-teacher">${teacherCell}</td>
+          <td class="col-grade"><span class="write-line">_______</span></td>
+          <td class="col-behavior">${citizenshipCell}</td>
+          <td class="col-decision"><span class="chk">&#9744;</span> ELG &nbsp;<span class="chk">&#9744;</span> INELG</td>
+          <td class="col-sig"><span class="write-line">____________</span></td>
+        </tr>
+      `;
+    })
+    .join('');
 
   const policyText = isBi
-    ? `<strong>CSD Policy / Política CSD:</strong> Student-athletes must maintain a <strong>C (70%) or higher in ALL classes</strong> and respectful citizenship. <strong>ZERO EXCEPTIONS:</strong> If <strong>ANY</strong> teacher marks <strong>INELIGIBLE</strong> (academics or behavior), the student <strong>WILL NOT PLAY</strong>. <em>(Si CUALQUIER maestro marca INELG por calificaciones o conducta, el alumno NO JUGARÁ.)</em>`
-    : `<strong>Creighton School District Policy:</strong> Student-athletes must maintain a <strong>C (70%) or higher in ALL classes</strong> and respectful campus citizenship to participate in practices and games. <strong>ZERO EXCEPTIONS:</strong> If <strong>ANY</strong> teacher marks a student <strong>INELIGIBLE</strong> (academics or behavior), that student <strong>WILL NOT PLAY</strong>.`;
+    ? `<strong>CSD Standard / Regla CSD:</strong> Maintain <strong>C (70%+) in ALL classes</strong> &amp; respectful citizenship. <strong>ZERO EXCEPTIONS:</strong> If <strong>ANY</strong> teacher marks <strong>INELG</strong> (academics or behavior), the student <strong>WILL NOT PLAY</strong>. <em>(Si algún maestro marca INELG, NO JUGARÁ.)</em>`
+    : `<strong>CSD Eligibility Rule:</strong> Maintain <strong>C (70%+) in ALL classes</strong> &amp; respectful citizenship. <strong>ZERO EXCEPTIONS:</strong> If <strong>ANY</strong> teacher marks a student <strong>INELIGIBLE</strong> (academics or behavior), that student <strong>WILL NOT PLAY</strong>.`;
 
   return `
     <section class="eligibility-slip">
       <div>
         <div class="slip-header">
           <span class="slip-header-title">${escapeHtml(headerTitle)}</span>
-          <span class="slip-header-return">${escapeHtml(headerReturn)}</span>
         </div>
+        <div class="slip-due-banner">${escapeHtml(thursdayReminder)}</div>
 
         <div class="identity-box">
           ${identityBlock}
           <div class="vitals-grid">
             <div class="vital-cell">
               <span class="vital-label">${isBi ? 'GRADE / GRADO' : 'GRADE'}</span>
-              <span class="vital-val">${escapeHtml(slip.gradeLabel)}</span>
+              ${gradeCellHtml}
             </div>
             <div class="vital-cell">
               <span class="vital-label">${isBi ? 'JERSEY / CAMISETA' : 'JERSEY #'}</span>
               <span class="vital-val">${escapeHtml(slip.jerseyLabel)}</span>
             </div>
             <div class="vital-cell">
-              <span class="vital-label">${isBi ? 'CHECK / DUE DATE · ENTREGA' : 'CHECK / DUE DATE'}</span>
+              <span class="vital-label">${isBi ? 'DUE THURSDAY / ENTREGA' : 'DUE THURSDAY'}</span>
               <span class="vital-val">${escapeHtml(dueDateFormatted)}</span>
             </div>
             <div class="vital-cell">
@@ -242,12 +263,12 @@ function buildSlipHtml(
       <table class="grade-table">
         <thead>
           <tr>
-            <th style="width: 26%;">${isBi ? 'Per / Subject · Materia' : 'Per / Subject'}</th>
-            <th style="width: 13%;">${isBi ? 'Grade & %<br/>(C / 70%+)' : 'Grade & %<br/>(C / 70%+ Req.)'}</th>
-            <th style="width: 11%;">${isBi ? 'Missing?<br/>(Faltantes)' : 'Missing Work?<br/>(Circle)'}</th>
-            <th style="width: 13%;">${isBi ? 'Behavior<br/>(Conducta)' : 'Behavior / Effort<br/>(Circle)'}</th>
-            <th style="width: 19%;">${isBi ? 'Teacher Decision<br/>(¿Elegible?)' : 'Teacher Decision<br/>(Required)'}</th>
-            <th style="width: 18%;">${isBi ? 'Teacher Sig. / Time<br/>(Firma y Hora)' : 'Teacher Signature<br/>&amp; Time / Initials'}</th>
+            <th style="width: 17.5%;">${isBi ? 'Subject · Materia' : 'Subject'}</th>
+            <th style="width: 16.5%;">${isBi ? 'Teacher · Maestro' : 'Teacher'}</th>
+            <th style="width: 13.5%;">${isBi ? 'Current Grade<br/>(% / 70% C+)' : 'Current Grade<br/>(% / Letter · 70% C+)'}</th>
+            <th style="width: 22.5%;">${isBi ? 'Citizenship / Behavior<br/>(Conducta)' : 'Citizenship / Behavior'}</th>
+            <th style="width: 14.5%;">${isBi ? 'Eligible?<br/>(¿Elegible?)' : 'Eligibility<br/>(Required)'}</th>
+            <th style="width: 15.5%;">${isBi ? 'Teacher Initials / Sig.<br/>(Iniciales / Firma)' : 'Teacher Initials /<br/>Signature'}</th>
           </tr>
         </thead>
         <tbody>
@@ -259,11 +280,11 @@ function buildSlipHtml(
         <div class="policy-box">${policyText}</div>
         <div class="sign-row">
           <div class="sign-item sign-student">
-            <strong>${isBi ? 'Student / Alumno:' : 'Student Signature:'}</strong>
+            <strong>${isBi ? 'Student / Alumno:' : 'Student Sig:'}</strong>
             <span class="sign-line"></span>
           </div>
           <div class="sign-item sign-parent">
-            <strong>${isBi ? 'Parent Init. (<C):' : 'Parent Initials (if < C):'}</strong>
+            <strong>${isBi ? 'Parent Init. (<C):' : 'Parent Init. (<C):'}</strong>
             <span class="sign-line"></span>
           </div>
           <div class="sign-item sign-coach">
@@ -283,10 +304,7 @@ function buildPrintableBatchDocumentHtml(
   dueDateFormatted: string,
   slipLang: SlipPrintLang
 ): string {
-  const cutLabel =
-    slipLang === 'bilingual'
-      ? '&#9986; CUT HERE / CORTAR AQU&Iacute;'
-      : '&#9986; CUT HERE / CORTAR AQU&Iacute;';
+  const cutLabel = '&#9986; CUT HERE / CORTAR AQU&Iacute;';
 
   const sheetsHtml = pairs
     .map(
@@ -311,7 +329,7 @@ function buildPrintableBatchDocumentHtml(
   <style>
     @page {
       size: letter portrait;
-      margin: 0.25in 0.35in;
+      margin: 0.3in;
     }
     * {
       box-sizing: border-box;
@@ -327,7 +345,7 @@ function buildPrintableBatchDocumentHtml(
     }
     .print-sheet {
       width: 100%;
-      height: 10.42in;
+      height: 10.28in;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -340,11 +358,11 @@ function buildPrintableBatchDocumentHtml(
     }
     .eligibility-slip {
       width: 100%;
-      height: 4.98in;
-      max-height: 4.98in;
+      height: 4.95in;
+      max-height: 4.95in;
       overflow: hidden;
-      border: 1.6pt solid #000000;
-      padding: 0.11in 0.15in;
+      border: 1.5pt solid #000000;
+      padding: 0.1in 0.14in;
       background: #ffffff;
       color: #000000;
       display: flex;
@@ -352,53 +370,54 @@ function buildPrintableBatchDocumentHtml(
       justify-content: space-between;
     }
     .slip-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 8pt;
       background: #f3f4f6;
-      border-bottom: 1.2pt solid #000000;
-      padding: 3pt 6pt;
-      margin: -0.11in -0.15in 5pt -0.15in;
+      border-bottom: 1pt solid #000000;
+      padding: 2.5pt 6pt;
+      margin: -0.1in -0.14in 0 -0.14in;
     }
     .slip-header-title {
       font-size: 7.4pt;
-      font-weight: 800;
+      font-weight: 900;
       letter-spacing: 0.25pt;
       text-transform: uppercase;
+      display: block;
     }
-    .slip-header-return {
-      font-size: 7.2pt;
-      font-weight: 700;
-      white-space: nowrap;
+    .slip-due-banner {
+      border-bottom: 1pt solid #000000;
+      padding: 2pt 6pt;
+      margin: 0 -0.14in 4pt -0.14in;
+      font-size: 7.1pt;
+      font-weight: 800;
+      background: #ffffff;
     }
     .identity-box {
-      margin-bottom: 4pt;
+      margin-bottom: 3pt;
     }
     .student-name-row {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       gap: 8pt;
-      margin-bottom: 4pt;
+      margin-bottom: 3.5pt;
     }
     .student-name {
-      font-size: 22pt;
+      font-size: 19pt;
       font-weight: 900;
-      line-height: 1.04;
+      line-height: 1.05;
       letter-spacing: -0.2pt;
       color: #000000;
     }
     .student-tier-tag {
-      font-size: 8.5pt;
-      font-weight: 800;
+      font-size: 7.8pt;
+      font-weight: 900;
       text-transform: uppercase;
-      border: 1pt solid #000000;
-      padding: 1.5pt 5pt;
+      border: 1.2pt solid #000000;
+      background: #f3f4f6;
+      padding: 2pt 6pt;
       white-space: nowrap;
     }
     .blank-name-line {
-      font-size: 13pt;
+      font-size: 12pt;
       font-weight: 900;
       display: flex;
       align-items: baseline;
@@ -407,24 +426,25 @@ function buildPrintableBatchDocumentHtml(
     }
     .blank-underline {
       flex: 1;
-      border-bottom: 1.5pt solid #000000;
-      height: 14pt;
+      border-bottom: 1.4pt solid #000000;
+      height: 13pt;
       display: inline-block;
     }
     .spare-tag {
-      font-size: 8pt;
-      font-weight: 800;
-      border: 1pt solid #000000;
-      padding: 1.5pt 5pt;
+      font-size: 7.6pt;
+      font-weight: 900;
+      border: 1.2pt solid #000000;
+      background: #f3f4f6;
+      padding: 2pt 6pt;
       white-space: nowrap;
     }
     .vitals-grid {
       display: grid;
-      grid-template-columns: 1.05fr 0.85fr 1.25fr 1.25fr;
+      grid-template-columns: 1.2fr 0.75fr 1.15fr 1.15fr;
       border: 1pt solid #000000;
     }
     .vital-cell {
-      padding: 2.5pt 5pt;
+      padding: 2pt 5pt;
       border-right: 1pt solid #000000;
       display: flex;
       flex-direction: column;
@@ -434,87 +454,116 @@ function buildPrintableBatchDocumentHtml(
       border-right: none;
     }
     .vital-label {
-      font-size: 6.4pt;
-      font-weight: 700;
+      font-size: 6pt;
+      font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.25pt;
       line-height: 1.1;
     }
     .vital-val {
-      font-size: 10.5pt;
+      font-size: 9.6pt;
       font-weight: 900;
       line-height: 1.15;
       margin-top: 1pt;
+    }
+    .vital-hint {
+      font-size: 6.2pt;
+      font-weight: 700;
+      line-height: 1.05;
     }
     .grade-table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      margin: 2pt 0 4pt 0;
+      margin: 2pt 0 3pt 0;
     }
     .grade-table th,
     .grade-table td {
       border: 1pt solid #000000;
-      padding: 2.5pt 4pt;
+      padding: 2pt 3.5pt;
       vertical-align: middle;
     }
     .grade-table thead th {
       background: #f3f4f6;
-      font-size: 7.2pt;
-      font-weight: 800;
+      font-size: 6.8pt;
+      font-weight: 900;
       text-align: center;
-      line-height: 1.12;
-      padding: 3pt 3pt;
+      line-height: 1.1;
+      padding: 2.5pt 2.5pt;
     }
-    .grade-table thead th:first-child {
+    .grade-table thead th:first-child,
+    .grade-table thead th:nth-child(2) {
       text-align: left;
-      padding-left: 5pt;
+      padding-left: 4.5pt;
     }
     .grade-table tbody td {
       height: 0.34in;
-      font-size: 8.5pt;
+      font-size: 8pt;
     }
     .col-subject {
       text-align: left;
-      padding-left: 5pt !important;
-      line-height: 1.12;
+      padding-left: 4.5pt !important;
+      line-height: 1.1;
     }
     .sub-es {
-      font-size: 7.2pt;
+      font-size: 6.7pt;
       font-weight: 400;
     }
-    .col-missing,
+    .col-teacher {
+      text-align: left;
+      padding-left: 4.5pt !important;
+      line-height: 1.1;
+    }
+    .teacher-name {
+      font-size: 8.4pt;
+      font-weight: 900;
+      color: #000000;
+    }
+    .col-grade,
+    .col-sig {
+      text-align: center;
+    }
+    .write-line {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      font-weight: 400;
+      letter-spacing: -0.2pt;
+      color: #111111;
+    }
+    .write-line-teacher {
+      font-size: 7.8pt;
+    }
     .col-behavior,
     .col-decision {
       text-align: center;
       font-weight: 700;
-      font-size: 8.2pt;
+      font-size: 7.4pt;
       white-space: nowrap;
     }
     .chk {
-      font-size: 10.5pt;
+      font-size: 9.8pt;
       line-height: 1;
       vertical-align: -0.5pt;
     }
     .slip-footer {
       display: flex;
       flex-direction: column;
-      gap: 4pt;
+      gap: 3.5pt;
     }
     .policy-box {
       border: 1pt solid #000000;
       background: #f3f4f6;
-      padding: 3pt 5pt;
-      font-size: 7.1pt;
-      line-height: 1.24;
+      padding: 2.5pt 5pt;
+      font-size: 6.8pt;
+      line-height: 1.22;
     }
     .sign-row {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
       gap: 8pt;
-      font-size: 8pt;
-      padding-top: 2pt;
+      font-size: 7.6pt;
+      padding-top: 1pt;
     }
     .sign-item {
       display: flex;
@@ -523,25 +572,25 @@ function buildPrintableBatchDocumentHtml(
       white-space: nowrap;
     }
     .sign-student {
-      flex: 1.25;
+      flex: 1.2;
     }
     .sign-parent {
-      flex: 0.9;
+      flex: 0.85;
     }
     .sign-coach {
       flex: 0 0 auto;
-      gap: 6pt;
+      gap: 5pt;
     }
     .sign-line {
       flex: 1;
       border-bottom: 1pt solid #000000;
-      min-width: 48pt;
-      height: 9pt;
+      min-width: 44pt;
+      height: 8.5pt;
       display: inline-block;
     }
     .coach-opt {
-      font-weight: 800;
-      font-size: 7.8pt;
+      font-weight: 900;
+      font-size: 7.5pt;
     }
     .cut-guide {
       height: 0.34in;
@@ -562,8 +611,8 @@ function buildPrintableBatchDocumentHtml(
       z-index: 1;
       background: #ffffff;
       padding: 0 8pt;
-      font-size: 7.5pt;
-      font-weight: 800;
+      font-size: 7.4pt;
+      font-weight: 900;
       letter-spacing: 0.8pt;
       text-transform: uppercase;
     }
@@ -578,12 +627,20 @@ function buildPrintableBatchDocumentHtml(
 export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
   const isEs = lang === 'es';
 
-  // Authoritative Boys roster loaded from localStorage + synced from cloud on mount
+  // Authoritative 21-member Boys roster loaded from localStorage + synced from cloud on mount
   const [rosterState, setRosterState] = useState<TradingCardsRosterState>(() =>
     loadCachedTradingCardsRoster('boys')
   );
   const localEditedRef = useRef(false);
   const [jerseySavedFlash, setJerseySavedFlash] = useState(false);
+
+  // Coach-editable grade-level teachers & unknown-grade student overrides (saved to localStorage)
+  const [coachOverrides, setCoachOverrides] = useState<EligibilityCoachOverrides>(() =>
+    loadEligibilityCoachOverrides()
+  );
+  const [teacherEditorOpen, setTeacherEditorOpen] = useState(false);
+  const [showAllStudentGradeOverrides, setShowAllStudentGradeOverrides] = useState(false);
+  const [teacherSavedFlash, setTeacherSavedFlash] = useState(false);
 
   // Weekly dates: auto-populated to upcoming Friday & Thursday of that same week
   const [weekEndingIso, setWeekEndingIso] = useState<string>(() => getUpcomingFridayIso());
@@ -591,20 +648,24 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     shiftIsoDate(getUpcomingFridayIso(), -1)
   );
 
-  // Squad preset + checked student codes (defaults to All 21 active program members = 11 sheets)
-  const [squadPreset, setSquadPreset] = useState<SquadPreset>('all');
+  // Default filter: All 21 Program Members (17 Players + 4 Ops Managers = 11 Pages)
+  const [filterMode, setFilterMode] = useState<SquadFilterMode>('all');
+  const [singleStudentCode, setSingleStudentCode] = useState<string>('');
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(() => {
     const initial = loadCachedTradingCardsRoster('boys').cards.filter(
-      (c) => c.visible !== false && c.displayName.trim().length > 0
+      (c) =>
+        c.visible !== false &&
+        c.displayName.trim().length > 0 &&
+        isCommittedMember(c.displayName, c.cardCode)
     );
-    return new Set(filterStudentsByPreset(initial, 'all').map((c) => c.cardCode));
+    return new Set(initial.map((c) => c.cardCode));
   });
 
   // UI toggles
   const [slipLang, setSlipLang] = useState<SlipPrintLang>('en');
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [jerseyDrawerOpen, setJerseyDrawerOpen] = useState(false);
-  const [jerseyFilterActiveOnly, setJerseyFilterActiveOnly] = useState(true);
+  const [jerseyFilterActiveOnly, setJerseyFilterActiveOnly] = useState(false);
   const [printingNotice, setPrintingNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -624,7 +685,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     };
   }, []);
 
-  // All 21 authoritative Boys students, strictly sorted alphabetically by First Name
+  // All 21 authoritative Boys program members, strictly sorted alphabetically by First Name
   const allStudentsSorted = useMemo(() => {
     return rosterState.cards
       .filter(
@@ -637,30 +698,108 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
       .sort((a, b) => a.displayName.localeCompare(b.displayName, 'en', { sensitivity: 'base' }));
   }, [rosterState.cards]);
 
-  const activeCount = useMemo(
-    () => allStudentsSorted.filter((s) => s.tier === 'roster' || s.tier === 'reserve').length,
-    [allStudentsSorted]
+  // Ensure singleStudentCode defaults cleanly to first alphabetical student
+  useEffect(() => {
+    if (!singleStudentCode && allStudentsSorted.length > 0) {
+      setSingleStudentCode(allStudentsSorted[0].cardCode);
+    }
+  }, [allStudentsSorted, singleStudentCode]);
+
+  const getEffectiveGrade = (student: TradingCardSlot): ResolvedGrade =>
+    resolveStudentEffectiveGrade(student.grade, student.cardCode, coachOverrides.studentGradeOverrides);
+
+  // Counts for all filter pills
+  const filterCounts = useMemo(() => {
+    let active = 0;
+    let rosterOnly = 0;
+    let managers = 0;
+    let grade6 = 0;
+    let grade7 = 0;
+    let grade8 = 0;
+    let unknown = 0;
+
+    for (const s of allStudentsSorted) {
+      if (s.tier === 'roster') {
+        rosterOnly += 1;
+        active += 1;
+      } else if (s.tier === 'reserve') {
+        active += 1;
+      } else if (s.tier === 'ops') {
+        managers += 1;
+      }
+      const g = resolveStudentEffectiveGrade(
+        s.grade,
+        s.cardCode,
+        coachOverrides.studentGradeOverrides
+      );
+      if (g === '6th') grade6 += 1;
+      else if (g === '7th') grade7 += 1;
+      else if (g === '8th') grade8 += 1;
+      else unknown += 1;
+    }
+
+    return {
+      all: allStudentsSorted.length,
+      active,
+      rosterOnly,
+      reservesOnly: active - rosterOnly,
+      managers,
+      grade6,
+      grade7,
+      grade8,
+      unknown,
+    };
+  }, [allStudentsSorted, coachOverrides.studentGradeOverrides]);
+
+  const ambiguousRosterStudents = useMemo(
+    () =>
+      allStudentsSorted.filter(
+        (s) =>
+          resolveConfirmedGrade(s.grade) === 'unknown' ||
+          coachOverrides.studentGradeOverrides[s.cardCode] !== undefined
+      ),
+    [allStudentsSorted, coachOverrides.studentGradeOverrides]
   );
-  const rosterOnlyCount = useMemo(
-    () => allStudentsSorted.filter((s) => s.tier === 'roster').length,
-    [allStudentsSorted]
-  );
-  const managersCount = useMemo(
-    () => allStudentsSorted.filter((s) => s.tier === 'ops').length,
-    [allStudentsSorted]
-  );
-  const totalProgramCount = allStudentsSorted.length;
+
+  const filterStudentsByMode = (
+    students: TradingCardSlot[],
+    mode: SquadFilterMode,
+    singleCode: string
+  ): TradingCardSlot[] => {
+    if (mode === 'active') {
+      return students.filter((s) => s.tier === 'roster' || s.tier === 'reserve');
+    }
+    if (mode === 'managers') {
+      return students.filter((s) => s.tier === 'ops');
+    }
+    if (mode === '6th' || mode === '7th' || mode === '8th') {
+      return students.filter(
+        (s) =>
+          resolveStudentEffectiveGrade(
+            s.grade,
+            s.cardCode,
+            coachOverrides.studentGradeOverrides
+          ) === mode
+      );
+    }
+    if (mode === 'single') {
+      const target = singleCode || students[0]?.cardCode || '';
+      return students.filter((s) => s.cardCode === target);
+    }
+    return students;
+  };
 
   const presetStudents = useMemo(
-    () => filterStudentsByPreset(allStudentsSorted, squadPreset),
-    [allStudentsSorted, squadPreset]
+    () => filterStudentsByMode(allStudentsSorted, filterMode, singleStudentCode),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allStudentsSorted, filterMode, singleStudentCode, coachOverrides.studentGradeOverrides]
   );
 
   // Selected students ready for printing (alphabetical by First Name)
-  const studentsToPrint = useMemo(
-    () => presetStudents.filter((s) => selectedCodes.has(s.cardCode)),
-    [presetStudents, selectedCodes]
-  );
+  const studentsToPrint = useMemo(() => {
+    if (filterMode === 'single') return presetStudents;
+    return presetStudents.filter((s) => selectedCodes.has(s.cardCode));
+  }, [filterMode, presetStudents, selectedCodes]);
 
   const assignedActiveJerseyCount = useMemo(() => {
     const active = allStudentsSorted.filter((s) => s.tier === 'roster' || s.tier === 'reserve');
@@ -677,16 +816,20 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
   const sheetPairs = useMemo<Array<[SlipRenderData, SlipRenderData]>>(() => {
     if (studentsToPrint.length === 0) return [];
     const slips: SlipRenderData[] = studentsToPrint.map((s) => {
-      const roleMeta = getRoleMeta(s.role);
-      const tierLabel =
-        s.tier === 'roster' ? 'ROSTER' : s.tier === 'reserve' ? 'RESERVE' : 'TEAM MANAGER';
+      const resolvedGrade = resolveStudentEffectiveGrade(
+        s.grade,
+        s.cardCode,
+        coachOverrides.studentGradeOverrides
+      );
       return {
         key: s.cardCode,
         isBlankSpare: false,
         displayName: s.displayName,
-        gradeLabel: formatSlipGrade(s.grade, slipLang),
+        resolvedGrade,
+        gradeLabel: formatResolvedSlipGrade(resolvedGrade, slipLang),
         jerseyLabel: formatJerseyForSlip(s.jerseyNumber),
-        tierRoleTag: `${tierLabel} · ${roleMeta.shortEn}`,
+        roleBadge: getSlipRoleBadge(s.tier, slipLang),
+        rows: buildSixRowSchedule(resolvedGrade, coachOverrides.teachers),
       };
     });
 
@@ -695,9 +838,11 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
         key: 'blank-spare-slip',
         isBlankSpare: true,
         displayName: '',
-        gradeLabel: '________',
+        resolvedGrade: 'unknown',
+        gradeLabel: 'Grade: ______',
         jerseyLabel: '#_____',
-        tierRoleTag: 'EXTRA / WALK-ON',
+        roleBadge: slipLang === 'bilingual' ? 'EXTRA / SPARE SLIP' : 'EXTRA / SPARE SLIP',
+        rows: buildSixRowSchedule('unknown', coachOverrides.teachers),
       });
     }
 
@@ -706,9 +851,73 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
       pairs.push([slips[i], slips[i + 1]]);
     }
     return pairs;
-  }, [studentsToPrint, slipLang]);
+  }, [studentsToPrint, slipLang, coachOverrides]);
 
   const hasSpareSlip = studentsToPrint.length > 0 && studentsToPrint.length % 2 === 1;
+  const isCustomTeachersActive = useMemo(
+    () => hasCustomEligibilityOverrides(coachOverrides),
+    [coachOverrides]
+  );
+
+  const flashTeacherSaved = () => {
+    setTeacherSavedFlash(true);
+    window.setTimeout(() => setTeacherSavedFlash(false), 1800);
+  };
+
+  const handleUpdateGradeTeacher = (
+    grade: ConfirmedGrade,
+    subject: CoreSubjectKey,
+    value: string
+  ) => {
+    setCoachOverrides((prev) => {
+      const next: EligibilityCoachOverrides = {
+        ...prev,
+        teachers: {
+          ...prev.teachers,
+          [grade]: {
+            ...prev.teachers[grade],
+            [subject]: value,
+          },
+        },
+      };
+      saveEligibilityCoachOverrides(next);
+      return next;
+    });
+    flashTeacherSaved();
+  };
+
+  const handleUpdateStudentGradeOverride = (
+    cardCode: string,
+    rawRosterGrade: string,
+    nextVal: ResolvedGrade
+  ) => {
+    const defaultResolved = resolveConfirmedGrade(rawRosterGrade);
+    setCoachOverrides((prev) => {
+      const nextMap = { ...prev.studentGradeOverrides };
+      if (nextVal === defaultResolved) {
+        delete nextMap[cardCode];
+      } else {
+        nextMap[cardCode] = nextVal;
+      }
+      const next: EligibilityCoachOverrides = {
+        ...prev,
+        studentGradeOverrides: nextMap,
+      };
+      saveEligibilityCoachOverrides(next);
+      return next;
+    });
+    if (nextVal !== 'unknown' && filterMode === nextVal) {
+      setSelectedCodes((prev) => new Set(prev).add(cardCode));
+    }
+    flashTeacherSaved();
+  };
+
+  const handleResetTeacherOverrides = () => {
+    const defaults = createDefaultEligibilityOverrides();
+    setCoachOverrides(defaults);
+    saveEligibilityCoachOverrides(defaults);
+    flashTeacherSaved();
+  };
 
   const handleWeekEndingChange = (nextIso: string) => {
     setWeekEndingIso(nextIso);
@@ -717,10 +926,16 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     }
   };
 
-  const handleSelectPreset = (preset: SquadPreset) => {
-    setSquadPreset(preset);
-    const matching = filterStudentsByPreset(allStudentsSorted, preset);
+  const handleSelectFilterMode = (mode: SquadFilterMode) => {
+    setFilterMode(mode);
+    const matching = filterStudentsByMode(allStudentsSorted, mode, singleStudentCode);
     setSelectedCodes(new Set(matching.map((s) => s.cardCode)));
+  };
+
+  const handleSingleStudentChange = (code: string) => {
+    setSingleStudentCode(code);
+    setFilterMode('single');
+    setSelectedCodes(new Set([code]));
   };
 
   const handleToggleStudent = (cardCode: string) => {
@@ -832,10 +1047,75 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     [allStudentsSorted, jerseyFilterActiveOnly]
   );
 
+  const filterPills: Array<{
+    id: SquadFilterMode;
+    labelEn: string;
+    labelEs: string;
+    subEn: string;
+    subEs: string;
+  }> = [
+    {
+      id: 'all',
+      labelEn: `All Program (${filterCounts.all})`,
+      labelEs: `Todo el Programa (${filterCounts.all})`,
+      subEn: `${filterCounts.rosterOnly} Roster + ${filterCounts.reservesOnly} Res + ${filterCounts.managers} Ops · 11 Pages`,
+      subEs: `${filterCounts.rosterOnly} Plantel + ${filterCounts.reservesOnly} Res + ${filterCounts.managers} Ops · 11 Hojas`,
+    },
+    {
+      id: 'active',
+      labelEn: `On-Court Squad (${filterCounts.active})`,
+      labelEs: `Jugadores (${filterCounts.active})`,
+      subEn: `${filterCounts.rosterOnly} Roster + ${filterCounts.reservesOnly} Reserves`,
+      subEs: `${filterCounts.rosterOnly} Plantel + ${filterCounts.reservesOnly} Reservas`,
+    },
+    {
+      id: 'managers',
+      labelEn: `Team Managers / Ops (${filterCounts.managers})`,
+      labelEs: `Managers / Ops (${filterCounts.managers})`,
+      subEn: 'Carlos, Dylan, Richard & Victor',
+      subEs: 'Carlos, Dylan, Richard y Victor',
+    },
+    {
+      id: '6th',
+      labelEn: `6th Grade (${filterCounts.grade6})`,
+      labelEs: `6.° Grado (${filterCounts.grade6})`,
+      subEn: 'Nair · Hamieh · Velarde',
+      subEs: 'Nair · Hamieh · Velarde',
+    },
+    {
+      id: '7th',
+      labelEn: `7th Grade (${filterCounts.grade7})`,
+      labelEs: `7.° Grado (${filterCounts.grade7})`,
+      subEn: 'Picchilla · Bernstein · Bolea',
+      subEs: 'Picchilla · Bernstein · Bolea',
+    },
+    {
+      id: '8th',
+      labelEn: `8th Grade (${filterCounts.grade8})`,
+      labelEs: `8.° Grado (${filterCounts.grade8})`,
+      subEn: 'Valdez · Hoover · Green',
+      subEs: 'Valdez · Hoover · Green',
+    },
+    {
+      id: 'single',
+      labelEn: 'Single Student',
+      labelEs: 'Un Solo Alumno',
+      subEn: '1 slip + 1 spare',
+      subEs: '1 boleta + 1 extra',
+    },
+  ];
+
+  const subjectFields: Array<{ key: CoreSubjectKey; labelEn: string; labelEs: string }> = [
+    { key: 'math', labelEn: 'Math', labelEs: 'Matemáticas' },
+    { key: 'ela', labelEn: 'ELA / English', labelEs: 'ELA / Inglés' },
+    { key: 'science', labelEn: 'Science', labelEs: 'Ciencias' },
+    { key: 'socialStudies', labelEn: 'Social Studies', labelEs: 'Estudios Sociales' },
+  ];
+
   return (
     <div className="space-y-6">
       {/* TOP CONTROL CARD (HIDDEN WHEN PRINTING) */}
-      <section className="print:hidden rounded-3xl bg-white border-2 border-blue-200 shadow-sm overflow-hidden">
+      <section className="no-print print:hidden rounded-3xl bg-white border-2 border-blue-200 shadow-sm overflow-hidden">
         {/* Header Banner */}
         <div className="bg-gradient-to-r from-[#0B2351] via-[#123678] to-[#0B2351] text-white px-5 py-5 sm:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
@@ -843,19 +1123,19 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               <ClipboardCheck className="w-4 h-4" />
               <span>
                 {isEs
-                  ? 'Herramientas del Entrenador · Impresora Semanal CSD'
-                  : 'Coach Tools · 1-Click Weekly Eligibility Batch Printer'}
+                  ? 'Herramientas del Entrenador · Impresora Semanal CSD (21 Miembros)'
+                  : 'Coach Hub · Weekly Academic & Citizenship Half-Page Slip Generator'}
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
               {isEs
-                ? 'Boletas Semanales de Elegibilidad (2 por Hoja)'
-                : 'Weekly Academic Eligibility Half-Page Slips (2 Per Page)'}
+                ? 'Boletas Semanales con Maestros por Grado (2 por Hoja)'
+                : 'Weekly Academic & Citizenship Eligibility Slips (2 Per Page)'}
             </h2>
             <p className="text-xs sm:text-sm text-blue-100 max-w-2xl">
               {isEs
-                ? 'Pre-llenadas alfabéticamente por nombre con grado, camiseta y fechas semanales. Impresión blanco y negro lista para guillotina en Salón C105 (Co-Entrenadores Green y Nair).'
-                : 'Pre-filled alphabetically by first name with grade, jersey #, and weekly dates. Pure black-and-white school copier layout with exact midpoint cut line for Room C105.'}
+                ? 'Pre-llenadas alfabéticamente para los 21 miembros (17 jugadores + 4 Managers Ops) con sus maestros de 6.°, 7.° y 8.°, 6 filas exactas sin salón base y recordatorio de entrega el jueves a las 3:00 PM.'
+                : 'Auto-filled alphabetically for all 21 program members (17 players + 4 Ops Managers) with grade-level teachers, exact 6-row schedule (no Homeroom), and Thursday 3:00 PM return reminder.'}
             </p>
           </div>
 
@@ -869,8 +1149,8 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               <Printer className="w-5 h-5 shrink-0" />
               <span>
                 {isEs
-                  ? 'Imprimir Boletas Pre-Llenadas (2 por Hoja)'
-                  : 'One-Click Print Pre-Filled Half-Page Slips (2 Per Page)'}
+                  ? `Imprimir ${sheetPairs.length} Hojas (${studentsToPrint.length} Boletas)`
+                  : `Print ${sheetPairs.length} ${sheetPairs.length === 1 ? 'Sheet' : 'Sheets'} (${studentsToPrint.length} Slips)`}
               </span>
             </button>
           </div>
@@ -915,7 +1195,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               >
                 <Calendar className="w-3.5 h-3.5 text-amber-600" />
                 <span>
-                  {isEs ? 'Fecha de Llenado / Entrega (C105)' : 'Fill-Out / Due Back Date (Room C105)'}
+                  {isEs ? 'Entrega Jueves 3:00 PM (C105)' : 'Due Thursday at 3:00 PM Practice'}
                 </span>
               </label>
               <input
@@ -962,18 +1242,22 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               </div>
               <p className="mt-1.5 text-[11px] font-semibold text-slate-600">
                 {isEs
-                  ? 'Formato blanco y negro · US Letter vertical'
-                  : 'Pure B&W copier ink · US Letter Portrait'}
+                  ? 'Blanco y negro láser · Carta 8.5"×11" (0.3" margen)'
+                  : 'Pure B&W laser print · US Letter Portrait (0.3" margin)'}
               </p>
             </div>
           </div>
 
-          {/* Row 2: Squad Filter Pills */}
+          {/* Row 2: Quick Filter Pills (Default: All 21 Program Members — 11 Pages) */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#0B2351]">
                 <Users className="w-3.5 h-3.5 text-blue-700" />
-                <span>{isEs ? 'Seleccionar Grupo del Equipo' : 'Active Squad Group'}</span>
+                <span>
+                  {isEs
+                    ? 'Filtro Rápido de Impresión (Por Defecto: 21 Miembros · 11 Hojas)'
+                    : 'Batch Print Filter (Default: All 21 Program Members — 11 Pages)'}
+                </span>
               </span>
               <span className="text-xs font-bold text-slate-700">
                 {studentsToPrint.length === 0 ? (
@@ -983,9 +1267,9 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                 ) : (
                   <>
                     <strong className="text-[#0B2351]">{studentsToPrint.length}</strong>{' '}
-                    {isEs ? 'alumnos' : 'students'} &rarr;{' '}
+                    {isEs ? 'alumnos' : studentsToPrint.length === 1 ? 'student' : 'students'} &rarr;{' '}
                     <strong className="text-[#0B2351]">{sheetPairs.length}</strong>{' '}
-                    {isEs ? 'hojas' : sheetPairs.length === 1 ? 'sheet' : 'sheets'}
+                    {isEs ? (sheetPairs.length === 1 ? 'hoja' : 'hojas') : sheetPairs.length === 1 ? 'page' : 'pages'}
                     {hasSpareSlip && (
                       <span className="text-slate-500">
                         {' '}
@@ -997,73 +1281,266 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('all')}
-                className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
-                  squadPreset === 'all'
-                    ? 'bg-blue-50 border-[#123678] text-[#0B2351] shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="text-xs font-black">
-                  {isEs
-                    ? `Todos los Miembros Activos (${totalProgramCount})`
-                    : `All ${totalProgramCount} Active Program Members`}
-                </div>
-                <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
-                  {isEs
-                    ? `${rosterOnlyCount} Plantel + ${activeCount - rosterOnlyCount} Reservas + ${managersCount} Managers`
-                    : `${rosterOnlyCount} Roster + ${activeCount - rosterOnlyCount} Reserves + ${managersCount} Managers`}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('active')}
-                className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
-                  squadPreset === 'active'
-                    ? 'bg-blue-50 border-[#123678] text-[#0B2351] shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="text-xs font-black">
-                  {isEs
-                    ? `${activeCount} Jugadores en Cancha`
-                    : `${activeCount} On-Court Players`}
-                </div>
-                <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
-                  {isEs
-                    ? `${rosterOnlyCount} Plantel + ${activeCount - rosterOnlyCount} Reservas Activas`
-                    : `${rosterOnlyCount} Official Roster + ${activeCount - rosterOnlyCount} Active Reserves`}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('managers')}
-                className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
-                  squadPreset === 'managers'
-                    ? 'bg-blue-50 border-[#123678] text-[#0B2351] shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="text-xs font-black">
-                  {isEs
-                    ? `${managersCount} Managers / Operaciones`
-                    : `${managersCount} Team Managers / Ops`}
-                </div>
-                <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
-                  {isEs
-                    ? 'Carlos, Dylan, Richard y Victor'
-                    : 'Carlos, Dylan, Richard & Victor'}
-                </div>
-              </button>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
+              {filterPills.map((pill) => {
+                const active = filterMode === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => handleSelectFilterMode(pill.id)}
+                    className={`text-left px-3 py-2.5 rounded-xl border-2 transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#172554] border-[#F59E0B] text-white shadow-xs'
+                        : 'bg-white border-slate-200 text-slate-800 hover:border-blue-300 hover:bg-blue-50/40'
+                    }`}
+                  >
+                    <div className="text-xs font-black leading-tight">
+                      {isEs ? pill.labelEs : pill.labelEn}
+                    </div>
+                    <div
+                      className={`text-[10px] font-semibold mt-0.5 leading-snug ${
+                        active ? 'text-amber-200' : 'text-slate-500'
+                      }`}
+                    >
+                      {isEs ? pill.subEs : pill.subEn}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
+
+            {/* Single Student Selector when Single Student filter is active */}
+            {filterMode === 'single' && (
+              <div className="rounded-2xl bg-amber-50/80 border border-amber-300 p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+                <label
+                  htmlFor="mv-single-student-select"
+                  className="inline-flex items-center gap-1.5 text-xs font-black text-[#0B2351] shrink-0"
+                >
+                  <UserCheck className="w-4 h-4 text-amber-700" />
+                  <span>{isEs ? 'Elegir Alumno:' : 'Select Student:'}</span>
+                </label>
+                <select
+                  id="mv-single-student-select"
+                  value={singleStudentCode}
+                  onChange={(e) => handleSingleStudentChange(e.target.value)}
+                  className="flex-1 rounded-xl border border-amber-400 bg-white px-3 py-2 text-xs font-black text-slate-900 focus:border-blue-600 focus:outline-none"
+                >
+                  {allStudentsSorted.map((s) => {
+                    const effGrade = getEffectiveGrade(s);
+                    const gradeText =
+                      effGrade === 'unknown'
+                        ? isEs
+                          ? 'Grado pendiente (genérico)'
+                          : 'Unknown Grade (generic lines)'
+                        : `${effGrade} Grade`;
+                    return (
+                      <option key={s.cardCode} value={s.cardCode}>
+                        {s.displayName} — {gradeText} · {getTierBadgeLabel(s.tier, lang)}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
           </div>
 
-          {/* Row 3: Two Collapsible Utility Drawers (Player Checklist & Inline Jersey # Editor) */}
+          {/* Row 3: Collapsible Coach Quick-Edit Drawer — Customize Grade-Level Teachers & Unknown Grades */}
+          <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/40 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setTeacherEditorOpen((v) => !v)}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-amber-50 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Pencil className="w-4 h-4 text-amber-700 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-black text-[#0B2351] flex flex-wrap items-center gap-2">
+                    <span>
+                      {isEs
+                        ? '✏️ Personalizar Maestros por Grado y Grados Pendientes'
+                        : '✏️ Customize Grade-Level Teachers & Unknown Grades'}
+                    </span>
+                    {isCustomTeachersActive && (
+                      <span className="rounded-md bg-amber-200 text-amber-950 px-2 py-0.5 text-[10px] font-black uppercase">
+                        {isEs ? 'Personalizado' : 'Customized'}
+                      </span>
+                    )}
+                    {teacherSavedFlash && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700">
+                        <Check className="w-3.5 h-3.5" />
+                        {isEs ? 'Guardado' : 'Saved'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-600 truncate">
+                    {isEs
+                      ? 'Edita maestros de 6.°, 7.° y 8.° (ej. Ciencias 7.° o Estudios Sociales 8.°) o asigna grado a alumnos duales como Martin Tony Zepeda'
+                      : 'Edit 6th / 7th / 8th core teachers (e.g., fill in 7th Science or 8th Social Studies) or assign a grade to Martin Tony Zepeda'}
+                  </div>
+                </div>
+              </div>
+              {teacherEditorOpen ? (
+                <ChevronUp className="w-4 h-4 text-slate-600 shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-600 shrink-0" />
+              )}
+            </button>
+
+            {teacherEditorOpen && (
+              <div className="border-t border-amber-200 bg-white p-4 space-y-5">
+                {/* Top toolbar with Reset button */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-600">
+                    {isEs
+                      ? 'Deja un campo vacío para imprimir una línea en blanco (________________). Los cambios se guardan automáticamente en este navegador.'
+                      : 'Leave any teacher field blank to print a clean write-in line (________________). Changes auto-save locally to this browser.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleResetTeacherOverrides}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-black transition-colors cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{isEs ? 'Restablecer Valores' : 'Reset to Defaults'}</span>
+                  </button>
+                </div>
+
+                {/* Grade-Level Teacher Inputs (6th, 7th, 8th) */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {CONFIRMED_GRADES.map((grade) => (
+                    <div
+                      key={grade}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-[#0B2351]">
+                          {isEs ? `${grade.replace('th', '.°')} Grado` : `${grade} Grade Teachers`}
+                        </span>
+                        <span className="text-[10px] font-bold text-slate-500">
+                          {grade === '6th'
+                            ? `${filterCounts.grade6}`
+                            : grade === '7th'
+                              ? `${filterCounts.grade7}`
+                              : `${filterCounts.grade8}`}{' '}
+                          {isEs ? 'alumnos' : 'students'}
+                        </span>
+                      </div>
+
+                      {subjectFields.map((subj) => {
+                        const inputId = `mv-teacher-${grade}-${subj.key}`;
+                        return (
+                          <div key={subj.key} className="space-y-1">
+                            <label
+                              htmlFor={inputId}
+                              className="block text-[11px] font-bold text-slate-700"
+                            >
+                              {isEs ? `${subj.labelEn} / ${subj.labelEs}` : subj.labelEn}
+                            </label>
+                            <input
+                              id={inputId}
+                              type="text"
+                              value={coachOverrides.teachers[grade][subj.key]}
+                              placeholder={
+                                isEs ? 'Línea en blanco (genérico)' : 'Blank write-in line'
+                              }
+                              onChange={(e) =>
+                                handleUpdateGradeTeacher(grade, subj.key, e.target.value)
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Unknown / Dual-Listed Student Grade Assignment */}
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[#0B2351]">
+                        {isEs
+                          ? 'Asignación de Grado (Alumnos con Grado Pendiente / Dual)'
+                          : 'Unknown / Dual-Listed Student Grade Assignment'}
+                      </h4>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        {isEs
+                          ? 'Mientras esté en "Desconocido / Genérico", se imprimen líneas en blanco para los 4 maestros y "Grade: ______" en el encabezado.'
+                          : 'While set to "Unknown / Generic", all 4 core teacher slots stay blank write-in lines and header prints "Grade: ______".'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAllStudentGradeOverrides((v) => !v)}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-blue-200 text-[11px] font-black text-[#0B2351] cursor-pointer"
+                    >
+                      {showAllStudentGradeOverrides
+                        ? isEs
+                          ? 'Solo Pendientes'
+                          : 'Show Dual/Unknown Only'
+                        : isEs
+                          ? 'Editar Grado de Cualquier Alumno (21)'
+                          : 'Override Any Student Grade (21)'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {(showAllStudentGradeOverrides
+                      ? allStudentsSorted
+                      : ambiguousRosterStudents
+                    ).map((student) => {
+                      const effectiveGrade = getEffectiveGrade(student);
+                      const isOverridden =
+                        coachOverrides.studentGradeOverrides[student.cardCode] !== undefined;
+                      return (
+                        <div
+                          key={student.cardCode}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-black text-slate-900 truncate">
+                              {student.displayName}
+                            </div>
+                            <div className="text-[10px] font-semibold text-slate-500">
+                              {isEs ? 'Lista:' : 'Roster:'} {student.grade || '—'}
+                              {isOverridden && (
+                                <span className="ml-1 text-amber-700 font-black">
+                                  ({isEs ? 'editado' : 'edited'})
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <select
+                            aria-label={`Grade override for ${student.displayName}`}
+                            value={effectiveGrade}
+                            onChange={(e) =>
+                              handleUpdateStudentGradeOverride(
+                                student.cardCode,
+                                student.grade,
+                                e.target.value as ResolvedGrade
+                              )
+                            }
+                            className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-black text-slate-900 focus:border-blue-600 focus:outline-none"
+                          >
+                            <option value="unknown">
+                              {isEs ? 'Desconocido / Genérico' : 'Unknown / Generic'}
+                            </option>
+                            <option value="6th">6th Grade</option>
+                            <option value="7th">7th Grade</option>
+                            <option value="8th">8th Grade</option>
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Row 4: Two Collapsible Utility Drawers (Player Checklist & Inline Jersey # Editor) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* Collapsible Student Checklist */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
@@ -1078,12 +1555,12 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                     <div className="text-xs font-black text-[#0B2351] truncate">
                       {isEs
                         ? `Lista de Alumnos (${studentsToPrint.length}/${presetStudents.length} marcados)`
-                        : `Select / Uncheck Specific Players (${studentsToPrint.length}/${presetStudents.length} checked)`}
+                        : `Select / Uncheck Specific Students (${studentsToPrint.length}/${presetStudents.length} checked)`}
                     </div>
                     <div className="text-[11px] text-slate-600 truncate">
                       {isEs
-                        ? 'Desmarca ausentes o reimprime solo 1–2 alumnos'
-                        : 'Uncheck absent students or reprint just a few slips'}
+                        ? 'Desmarca ausentes o imprime un subconjunto personalizado'
+                        : 'Uncheck absent students or print a custom subset'}
                     </div>
                   </div>
                 </div>
@@ -1100,32 +1577,38 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                     <span className="text-[11px] font-bold text-slate-500">
                       {isEs ? 'Orden alfabético por nombre' : 'Sorted alphabetically by First Name'}
                     </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleSelectAllInPreset}
-                        className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0B2351] text-[11px] font-black border border-blue-200 cursor-pointer"
-                      >
-                        {isEs ? 'Marcar Todos' : 'Select All'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleDeselectAllInPreset}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black border border-slate-200 cursor-pointer"
-                      >
-                        {isEs ? 'Desmarcar' : 'Deselect All'}
-                      </button>
-                    </div>
+                    {filterMode !== 'single' && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSelectAllInPreset}
+                          className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0B2351] text-[11px] font-black border border-blue-200 cursor-pointer"
+                        >
+                          {isEs ? 'Marcar Todos' : 'Select All'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDeselectAllInPreset}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-black border border-slate-200 cursor-pointer"
+                        >
+                          {isEs ? 'Desmarcar' : 'Deselect All'}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-72 overflow-y-auto pr-1">
                     {presetStudents.map((student) => {
-                      const checked = selectedCodes.has(student.cardCode);
+                      const checked =
+                        filterMode === 'single' || selectedCodes.has(student.cardCode);
+                      const effGrade = getEffectiveGrade(student);
                       return (
                         <button
                           key={student.cardCode}
                           type="button"
-                          onClick={() => handleToggleStudent(student.cardCode)}
+                          onClick={() =>
+                            filterMode !== 'single' && handleToggleStudent(student.cardCode)
+                          }
                           className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                             checked
                               ? 'bg-blue-50/70 border-blue-300 text-slate-900'
@@ -1143,8 +1626,8 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                                 {student.displayName}
                               </div>
                               <div className="text-[10px] font-semibold text-slate-500">
-                                {student.grade || '—'} · {getTierBadgeLabel(student.tier, lang)} ·{' '}
-                                {student.role}
+                                {effGrade === 'unknown' ? 'Grade: ___' : effGrade} ·{' '}
+                                {getTierBadgeLabel(student.tier, lang)}
                               </div>
                             </div>
                           </div>
@@ -1173,8 +1656,8 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                   <div className="min-w-0">
                     <div className="text-xs font-black text-[#0B2351] truncate">
                       {isEs
-                        ? `Asignar / Editar Números de Camiseta (${assignedActiveJerseyCount}/${activeCount} activos)`
-                        : `Assign / Edit Jersey Numbers (${assignedActiveJerseyCount}/${activeCount} active set)`}
+                        ? `Asignar / Editar Números de Camiseta (${assignedActiveJerseyCount}/${filterCounts.active} jugadores)`
+                        : `Assign / Edit Jersey Numbers (${assignedActiveJerseyCount}/${filterCounts.active} players set)`}
                     </div>
                     <div className="text-[11px] text-slate-600 truncate">
                       {isEs
@@ -1196,17 +1679,6 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setJerseyFilterActiveOnly(true)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
-                          jerseyFilterActiveOnly
-                            ? 'bg-[#0B2351] text-white border-[#0B2351]'
-                            : 'bg-slate-100 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {isEs ? `Activos (${activeCount})` : `Active (${activeCount})`}
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => setJerseyFilterActiveOnly(false)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
                           !jerseyFilterActiveOnly
@@ -1214,7 +1686,20 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                             : 'bg-slate-100 text-slate-700 border-slate-200'
                         }`}
                       >
-                        {isEs ? `Todos (${totalProgramCount})` : `All (${totalProgramCount})`}
+                        {isEs ? `Todos (${filterCounts.all})` : `All (${filterCounts.all})`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setJerseyFilterActiveOnly(true)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                          jerseyFilterActiveOnly
+                            ? 'bg-[#0B2351] text-white border-[#0B2351]'
+                            : 'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {isEs
+                          ? `Jugadores (${filterCounts.active})`
+                          : `Players (${filterCounts.active})`}
                       </button>
                     </div>
 
@@ -1241,7 +1726,10 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                               {student.displayName}
                             </div>
                             <div className="text-[10px] font-semibold text-slate-500">
-                              {student.grade || '—'} · {getTierBadgeLabel(student.tier, lang)}
+                              {getEffectiveGrade(student) === 'unknown'
+                                ? 'Grade: ___'
+                                : getEffectiveGrade(student)}{' '}
+                              · {getTierBadgeLabel(student.tier, lang)}
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
@@ -1272,20 +1760,20 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
 
       {/* ON-SCREEN PRINT PREVIEW OF PAIRED 2-PER-PAGE SHEETS */}
       <section className="coach-batch-print-root space-y-5">
-        <div className="print:hidden flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="no-print print:hidden flex flex-wrap items-center justify-between gap-3 px-1">
           <div>
             <h3 className="text-base sm:text-lg font-black text-[#0B2351] flex items-center gap-2">
               <Scissors className="w-4 h-4 text-blue-700" />
               <span>
                 {isEs
-                  ? 'Vista Previa Exacta (2 Boletas por Hoja · Orden Alfabético)'
-                  : 'Exact 2-Per-Page Print Preview (Alphabetical by First Name)'}
+                  ? 'Vista Previa Exacta (2 Boletas por Hoja · 6 Materias Sin Salón Base)'
+                  : 'Exact 2-Per-Page Print Preview (6-Row Schedule · Alphabetical by First Name)'}
               </span>
             </h3>
             <p className="text-xs text-slate-600">
               {isEs
-                ? 'Cada hoja se corta exactamente a la mitad (5.5"). La tinta es 100% blanco y negro para copiadora escolar.'
-                : 'Each sheet cuts cleanly at the 5.5" midpoint. Zero color backgrounds — razor-sharp monochrome copier layout.'}
+                ? 'Cada hoja Carta vertical incluye 2 boletas (4.95" c/u) con línea de corte central y maestros pre-llenados por grado.'
+                : 'Each US Letter portrait sheet fits 2 crisp half-page slips (4.95" each) with center cut divider and grade-level teachers.'}
             </p>
           </div>
           {sheetPairs.length > 0 && (
@@ -1297,7 +1785,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
               <Printer className="w-4 h-4" />
               <span>
                 {isEs
-                  ? `Imprimir ${sheetPairs.length} Hojas`
+                  ? `Imprimir ${sheetPairs.length} ${sheetPairs.length === 1 ? 'Hoja' : 'Hojas'}`
                   : `Print ${sheetPairs.length} ${sheetPairs.length === 1 ? 'Sheet' : 'Sheets'}`}
               </span>
             </button>
@@ -1305,30 +1793,34 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
         </div>
 
         {sheetPairs.length === 0 ? (
-          <div className="print:hidden rounded-2xl border-2 border-dashed border-slate-300 bg-white p-8 text-center space-y-2">
+          <div className="no-print print:hidden rounded-2xl border-2 border-dashed border-slate-300 bg-white p-8 text-center space-y-2">
             <p className="text-sm font-black text-slate-800">
               {isEs ? 'No hay alumnos seleccionados.' : 'No students are currently selected.'}
             </p>
             <p className="text-xs text-slate-600">
               {isEs
-                ? 'Elige un grupo arriba o marca alumnos en la lista para generar las boletas semanales.'
-                : 'Pick a squad group above or check players in the checklist to generate printable slips.'}
+                ? 'Elige un filtro arriba o marca alumnos en la lista para generar las boletas semanales.'
+                : 'Pick a filter above or check students in the checklist to generate printable slips.'}
             </p>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-6 print:space-y-0">
             {sheetPairs.map(([topSlip, bottomSlip], sheetIdx) => (
               <div
                 key={`sheet-${sheetIdx}-${topSlip.key}-${bottomSlip.key}`}
                 className="coach-preview-sheet bg-white rounded-2xl border border-slate-300 shadow-sm p-3 sm:p-5 max-w-[840px] mx-auto"
               >
-                <div className="print:hidden flex items-center justify-between text-[11px] font-bold text-slate-500 mb-2.5 pb-2 border-b border-slate-200">
+                <div className="no-print print:hidden flex items-center justify-between text-[11px] font-bold text-slate-500 mb-2.5 pb-2 border-b border-slate-200">
                   <span>
-                    {isEs ? `Hoja ${sheetIdx + 1} de ${sheetPairs.length}` : `Sheet ${sheetIdx + 1} of ${sheetPairs.length}`}
+                    {isEs
+                      ? `Hoja ${sheetIdx + 1} de ${sheetPairs.length}`
+                      : `Sheet ${sheetIdx + 1} of ${sheetPairs.length}`}
                   </span>
                   <span>
-                    {topSlip.displayName || (isEs ? 'Extra en Blanco' : 'Blank Spare')} &nbsp;&bull;&nbsp;{' '}
-                    {bottomSlip.displayName || (isEs ? 'Boleta Extra en Blanco' : 'Blank Walk-On / Spare Slip')}
+                    {topSlip.displayName || (isEs ? 'Extra en Blanco' : 'Blank Spare')}{' '}
+                    &nbsp;&bull;&nbsp;{' '}
+                    {bottomSlip.displayName ||
+                      (isEs ? 'Boleta Extra en Blanco' : 'Blank Walk-On / Spare Slip')}
                   </span>
                 </div>
 
@@ -1341,7 +1833,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                 />
 
                 {/* Midpoint Cut Line */}
-                <div className="relative flex items-center justify-center py-3 my-1">
+                <div className="coach-cut-divider relative flex items-center justify-center py-3 my-1">
                   <div className="w-full border-t border-dashed border-black" />
                   <span className="absolute bg-white px-3 text-[10px] font-black tracking-widest uppercase text-black">
                     ✂ CUT HERE / CORTAR AQUÍ
@@ -1380,105 +1872,132 @@ const PreviewEligibilitySlip: React.FC<PreviewEligibilitySlipProps> = ({
   const isBi = slipLang === 'bilingual';
 
   return (
-    <article className="border-2 border-black bg-white text-black p-3 sm:p-3.5 space-y-2">
-      {/* Header strip */}
-      <div className="-mx-3 sm:-mx-3.5 -mt-3 sm:-mt-3.5 px-3 py-1.5 bg-neutral-100 border-b border-black flex flex-wrap items-center justify-between gap-2 text-[9.5px] sm:text-[10px] font-extrabold uppercase tracking-wide">
-        <span>
+    <article className="coach-half-slip border-2 border-black bg-white text-black p-3 sm:p-3.5 space-y-2">
+      {/* Header Strip + Thursday Return Reminder */}
+      <div className="-mx-3 sm:-mx-3.5 -mt-3 sm:-mt-3.5">
+        <div className="px-3 py-1 bg-neutral-100 border-b border-black text-[9.5px] sm:text-[10px] font-black uppercase tracking-wide">
           {isBi
-            ? 'MONTE VISTA BLUE DEVILS BOYS BASKETBALL · WEEKLY ACADEMIC ELIGIBILITY / ELEGIBILIDAD SEMANAL (CSD)'
-            : 'MONTE VISTA BLUE DEVILS BOYS BASKETBALL · WEEKLY ACADEMIC ELIGIBILITY CHECK (CSD)'}
-        </span>
-        <span className="font-bold normal-case">
-          {isBi ? 'Return to Coach Green (Room C105) / Salón C105' : 'Return to Coach Green (Room C105)'}
-        </span>
+            ? 'MONTE VISTA BLUE DEVILS BOYS BASKETBALL · WEEKLY ELIGIBILITY / ELEGIBILIDAD SEMANAL'
+            : 'MONTE VISTA BLUE DEVILS BOYS BASKETBALL · WEEKLY ACADEMIC & CITIZENSHIP ELIGIBILITY'}
+        </div>
+        <div className="px-3 py-1 bg-white border-b border-black text-[9.5px] sm:text-[10px] font-extrabold text-black">
+          {isBi
+            ? 'Due Thursday at 3:00 PM Practice to Coach Green (Room C105) or Coach Nair. / Entregar Jueves 3:00 PM (C105).'
+            : 'Due Thursday at 3:00 PM Practice to Coach Green (Room C105) or Coach Nair.'}
+        </div>
       </div>
 
-      {/* Extra-Large Pre-Filled Student Identity */}
+      {/* Student Identity + Role Badge */}
       <div className="space-y-1.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {slip.isBlankSpare ? (
             <div className="flex items-baseline gap-2 flex-1 text-base sm:text-lg font-black">
               <span>{isBi ? 'STUDENT NAME / NOMBRE:' : 'STUDENT NAME:'}</span>
               <span className="flex-1 border-b-2 border-black min-w-[160px]">&nbsp;</span>
             </div>
           ) : (
-            <div className="text-2xl sm:text-[26px] font-black leading-none tracking-tight text-black">
+            <div className="text-xl sm:text-2xl font-black leading-none tracking-tight text-black">
               {slip.displayName}
             </div>
           )}
-          <span className="text-[10px] font-black uppercase border border-black px-1.5 py-0.5">
-            {slip.tierRoleTag}
+          <span className="text-[10px] font-black uppercase border-2 border-black bg-neutral-100 px-2 py-0.5 tracking-wide">
+            {slip.roleBadge}
           </span>
         </div>
 
-        {/* 4 Pre-Filled Vitals Cells */}
+        {/* 4 Vitals Cells */}
         <div className="grid grid-cols-2 sm:grid-cols-4 border border-black divide-y sm:divide-y-0 sm:divide-x divide-black text-black">
           <div className="px-2 py-1">
             <div className="text-[8.5px] font-bold uppercase tracking-wide">
               {isBi ? 'Grade / Grado' : 'Grade'}
             </div>
-            <div className="text-xs sm:text-[13px] font-black leading-tight">{slip.gradeLabel}</div>
+            <div className="text-xs sm:text-[13px] font-black leading-tight">
+              {slip.gradeLabel}
+            </div>
+            {slip.resolvedGrade === 'unknown' && (
+              <div className="text-[8.5px] font-bold text-neutral-700 leading-tight">
+                (circle: 6th / 7th / 8th)
+              </div>
+            )}
           </div>
           <div className="px-2 py-1">
             <div className="text-[8.5px] font-bold uppercase tracking-wide">
               {isBi ? 'Jersey / Camiseta' : 'Jersey #'}
             </div>
-            <div className="text-xs sm:text-[13px] font-black leading-tight">{slip.jerseyLabel}</div>
+            <div className="text-xs sm:text-[13px] font-black leading-tight">
+              {slip.jerseyLabel}
+            </div>
           </div>
           <div className="px-2 py-1">
             <div className="text-[8.5px] font-bold uppercase tracking-wide">
-              {isBi ? 'Check / Due Date' : 'Check / Due Date'}
+              {isBi ? 'Due Thursday / Entrega' : 'Due Thursday'}
             </div>
-            <div className="text-xs sm:text-[13px] font-black leading-tight">{dueDateFormatted}</div>
+            <div className="text-xs sm:text-[13px] font-black leading-tight">
+              {dueDateFormatted}
+            </div>
           </div>
           <div className="px-2 py-1">
             <div className="text-[8.5px] font-bold uppercase tracking-wide">
               {isBi ? 'Week Ending / Semana' : 'Week Ending'}
             </div>
-            <div className="text-xs sm:text-[13px] font-black leading-tight">{weekEndingFormatted}</div>
+            <div className="text-xs sm:text-[13px] font-black leading-tight">
+              {weekEndingFormatted}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 6-Row Class-by-Class Table */}
+      {/* Exact 6-Row Schedule Table (NO Homeroom) */}
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-[10px] sm:text-[11px] min-w-[540px]">
+        <table className="w-full border-collapse text-[10px] sm:text-[11px] min-w-[600px]">
           <thead>
-            <tr className="bg-neutral-100 text-black font-extrabold">
-              <th className="border border-black px-2 py-1 text-left w-[26%]">
-                {isBi ? 'Per / Subject · Materia' : 'Per / Subject'}
+            <tr className="bg-neutral-100 text-black font-black">
+              <th className="border border-black px-2 py-1 text-left w-[17.5%]">
+                {isBi ? 'Subject · Materia' : 'Subject'}
               </th>
-              <th className="border border-black px-1.5 py-1 text-center w-[13%]">
-                {isBi ? 'Grade & % (C/70%+)' : 'Grade & % (C/70%+)'}
+              <th className="border border-black px-2 py-1 text-left w-[16.5%]">
+                {isBi ? 'Teacher · Maestro' : 'Teacher'}
               </th>
-              <th className="border border-black px-1.5 py-1 text-center w-[11%]">
-                {isBi ? 'Missing?' : 'Missing Work?'}
+              <th className="border border-black px-1.5 py-1 text-center w-[13.5%]">
+                {isBi ? 'Current Grade (70% C+)' : 'Current Grade (% / 70% C+)'}
               </th>
-              <th className="border border-black px-1.5 py-1 text-center w-[13%]">
-                {isBi ? 'Behavior' : 'Behavior / Effort'}
+              <th className="border border-black px-1.5 py-1 text-center w-[22.5%]">
+                {isBi ? 'Citizenship / Behavior' : 'Citizenship / Behavior'}
               </th>
-              <th className="border border-black px-1.5 py-1 text-center w-[19%]">
-                {isBi ? 'Decision (¿Elegible?)' : 'Teacher Decision'}
+              <th className="border border-black px-1.5 py-1 text-center w-[14.5%]">
+                {isBi ? 'Eligible?' : 'Eligibility'}
               </th>
-              <th className="border border-black px-1.5 py-1 text-center w-[18%]">
-                {isBi ? 'Teacher Sig. / Time' : 'Teacher Sig. & Time'}
+              <th className="border border-black px-1.5 py-1 text-center w-[15.5%]">
+                {isBi ? 'Initials / Sig.' : 'Teacher Initials / Sig.'}
               </th>
             </tr>
           </thead>
           <tbody>
-            {SLIP_SUBJECT_ROWS.map((row) => (
-              <tr key={row.num}>
+            {slip.rows.map((row) => (
+              <tr key={row.id}>
                 <td className="border border-black px-2 py-1.5 font-bold">
-                  {row.num}. {row.en}
-                  {isBi && <span className="font-normal text-[9.5px]"> / {row.es}</span>}
+                  {row.subjectEn}
+                  {isBi && <span className="font-normal text-[9px]"> / {row.subjectEs}</span>}
                 </td>
-                <td className="border border-black px-1.5 py-1.5 text-center">&nbsp;</td>
-                <td className="border border-black px-1.5 py-1.5 text-center font-bold">Y / N</td>
-                <td className="border border-black px-1.5 py-1.5 text-center font-bold">S / N / U</td>
-                <td className="border border-black px-1.5 py-1.5 text-center font-bold whitespace-nowrap">
+                <td className="border border-black px-2 py-1.5">
+                  {row.teacher ? (
+                    <span className="font-black text-black">{row.teacher}</span>
+                  ) : (
+                    <span className="text-neutral-700 font-normal">________________</span>
+                  )}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-center text-neutral-700">
+                  _______
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-center font-bold whitespace-nowrap text-[9.5px] sm:text-[10px]">
+                  ☐ Respectful &nbsp; ☐ Needs Focus
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-center font-bold whitespace-nowrap text-[9.5px] sm:text-[10px]">
                   ☐ ELG &nbsp; ☐ INELG
                 </td>
-                <td className="border border-black px-1.5 py-1.5">&nbsp;</td>
+                <td className="border border-black px-1.5 py-1.5 text-center text-neutral-700">
+                  ____________
+                </td>
               </tr>
             ))}
           </tbody>
@@ -1488,26 +2007,23 @@ const PreviewEligibilitySlip: React.FC<PreviewEligibilitySlipProps> = ({
       {/* Bottom Policy + Clearance Strip */}
       <div className="space-y-1.5">
         <div className="border border-black bg-neutral-100 px-2 py-1 text-[9.5px] leading-snug text-black">
-          <strong>{isBi ? 'CSD Policy / Política CSD:' : 'Creighton School District Policy:'}</strong>{' '}
-          Student-athletes must maintain a <strong>C (70%) or higher in ALL classes</strong> and respectful
-          campus citizenship. <strong>ZERO EXCEPTIONS:</strong> If <strong>ANY</strong> teacher marks a
-          student <strong>INELIGIBLE</strong> (academics or behavior), that student{' '}
+          <strong>{isBi ? 'CSD Standard / Regla CSD:' : 'CSD Eligibility Rule:'}</strong> Maintain{' '}
+          <strong>C (70%+) in ALL classes</strong> &amp; respectful citizenship.{' '}
+          <strong>ZERO EXCEPTIONS:</strong> If <strong>ANY</strong> teacher marks a student{' '}
+          <strong>INELIGIBLE</strong> (academics or behavior), that student{' '}
           <strong>WILL NOT PLAY</strong>.
           {isBi && (
-            <span className="italic">
-              {' '}
-              (Si CUALQUIER maestro marca INELG por calificaciones o conducta, el alumno NO JUGARÁ.)
-            </span>
+            <span className="italic"> (Si algún maestro marca INELG, el alumno NO JUGARÁ.)</span>
           )}
         </div>
 
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[10px] font-bold pt-0.5">
-          <div className="flex items-baseline gap-1.5 flex-1 min-w-[160px]">
-            <span>{isBi ? 'Student / Alumno:' : 'Student Signature:'}</span>
+          <div className="flex items-baseline gap-1.5 flex-1 min-w-[150px]">
+            <span>{isBi ? 'Student / Alumno:' : 'Student Sig:'}</span>
             <span className="flex-1 border-b border-black">&nbsp;</span>
           </div>
-          <div className="flex items-baseline gap-1.5 min-w-[140px]">
-            <span>{isBi ? 'Parent Init. (<C):' : 'Parent Initials (if < C):'}</span>
+          <div className="flex items-baseline gap-1.5 min-w-[130px]">
+            <span>{isBi ? 'Parent Init. (<C):' : 'Parent Init. (<C):'}</span>
             <span className="w-12 border-b border-black inline-block">&nbsp;</span>
           </div>
           <div className="flex items-center gap-2 whitespace-nowrap font-black">

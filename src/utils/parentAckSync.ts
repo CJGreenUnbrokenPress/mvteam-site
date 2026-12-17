@@ -56,6 +56,9 @@ export function resetParentSignOffWebhookUrl(): string {
 }
 
 export interface ParentSignOffPayload {
+  Submission_Type: 'PARENT_SLIDE_SIGNOFF';
+  Concern_Category?: string;
+  Requires_Attention: boolean;
   Verification_Code: string;
   Student_Athlete: string;
   Program_Tier: string;
@@ -68,6 +71,16 @@ export interface ParentSignOffPayload {
   Digital_Signature: string;
   Signed_Timestamp_MST: string;
   Language_Used: string;
+}
+
+export function isAktivateHelpRequested(aktivateStatus: string): boolean {
+  const lower = String(aktivateStatus || '').toLowerCase();
+  return (
+    lower.includes('need help') ||
+    lower.includes('requesting aktivate') ||
+    lower.includes('fee waiver') ||
+    lower.includes('necesito ayuda')
+  );
 }
 
 export interface ParentAckRecord {
@@ -194,7 +207,14 @@ export async function submitParentSignOffToAppsScript(
   // Always persist locally first so parent immediately keeps their certificate & verification ID
   saveLocalParentAckRecord(record);
 
+  const needsAktivateOrFeeHelp = isAktivateHelpRequested(record.aktivateStatus);
+
   const payload: ParentSignOffPayload = {
+    Submission_Type: 'PARENT_SLIDE_SIGNOFF',
+    Concern_Category: needsAktivateOrFeeHelp
+      ? 'AKTIVATE/FEE HELP REQUEST'
+      : 'SLIDE SIGN-OFF',
+    Requires_Attention: needsAktivateOrFeeHelp,
     Verification_Code: record.verificationCode,
     Student_Athlete: record.studentName,
     Program_Tier: record.programTier,
