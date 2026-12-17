@@ -45,7 +45,7 @@ type CourtMode = 'unit1' | 'unit2' | 'man' | 'zone23';
 const UNIT_1_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
   PG: '25', // Michael Lowry
   SG: '06', // Uriel Perez
-  SF: '10', // Iker Dominguez
+  SF: '17', // Ariel Valdez Cardenas
   PF: '20', // Irvin Cruz Bastidas
   C: '30',  // Troy Krumm
 };
@@ -53,13 +53,13 @@ const UNIT_1_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
 const UNIT_2_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
   PG: '19', // Jorge Barraza
   SG: '07', // Roman Banda Sosa
-  SF: '17', // Ariel Valdez Cardenas
+  SF: '27', // Martin Tony Zepeda
   PF: '18', // Darren Nesbitt
   C: '02',  // Angel Frias
 };
 
-// Flex Rotation Subs: #01 Abdiel Mendoza (C), #27 Martin Tony Zepeda (SF), #15 Martin Barraza (SG)
-const FLEX_SUB_CODES: string[] = ['01', '27', '15'];
+// Flex Rotation Subs: #01 Abdiel Mendoza (C), #15 Martin Barraza (SG)
+const FLEX_SUB_CODES: string[] = ['01', '15'];
 
 const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ id }) => {
   return (
@@ -252,9 +252,9 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
       case 'unit2':
         return isEs ? 'Unidad 2 y Rotación Versátil en Esta Posición' : 'Unit 2 & Flex Rotation Subs at This Position';
       case 'man':
-        return isEs ? 'Plantel Oficial (13) en Defensa Personal' : 'Official Roster (13) — Man-to-Man Depth';
+        return isEs ? 'Plantel Oficial (12) en Defensa Personal' : 'Official Roster (12) — Man-to-Man Depth';
       case 'zone23':
-        return isEs ? 'Plantel Oficial (13) en Zona 2-3' : 'Official Roster (13) — 2-3 Zone Depth';
+        return isEs ? 'Plantel Oficial (12) en Zona 2-3' : 'Official Roster (12) — 2-3 Zone Depth';
     }
   }, [courtMode, isEs]);
 
@@ -276,8 +276,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </h1>
             <p className="text-xs sm:text-sm text-blue-100 mt-1 max-w-2xl">
               {isEs
-                ? 'Alineación de 5 posiciones (Unidad 1, Unidad 2 y Rotación Versátil de 13 jugadores), sistemas ofensivos y defensivos, reglas CSD 29.5" y hoja semanal del Salón C105.'
-                : '5-position court alignment (Unit 1, Unit 2 + Flex Rotation Subs — 13 Official Roster), core middle school systems, CSD 29.5" rules, and Room C105 weekly eligibility.'}
+                ? 'Alineación de 5 posiciones (Unidad 1, Unidad 2 y Rotación Versátil de 12 jugadores), sistemas ofensivos y defensivos, reglas CSD 29.5" y hoja semanal del Salón C105.'
+                : '5-position court alignment (Unit 1, Unit 2 + Flex Rotation Subs — 12 Official Roster), core middle school systems, CSD 29.5" rules, and Room C105 weekly eligibility.'}
             </p>
           </div>
           {onJumpToPlayerTools && (

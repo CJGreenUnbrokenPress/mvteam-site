@@ -55,11 +55,11 @@ const LiveOfficial13RosterPoster: React.FC<{
         </div>
       </div>
 
-      {/* 13 Active Player Portraits Grid */}
+      {/* 12 Active Player Portraits Grid */}
       <div
         className={`grid ${
           isLightbox
-            ? 'grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3 my-3 sm:my-4'
+            ? 'grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-3 my-3 sm:my-4'
             : 'grid-cols-4 gap-1.5 my-2'
         }`}
       >
@@ -304,8 +304,8 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
               {!compactHeader && (
                 <h2 className="font-athletic text-xl sm:text-2xl font-black text-white mt-0.5">
                   {isEs
-                    ? 'Plantel Oficial (13) y Managers / Ops (4)'
-                    : 'Official Team Roster (13) & Team Managers / Ops (4)'}
+                    ? `Plantel Oficial (${MASTER_ROSTER_13.length}) y Managers / Ops (4)`
+                    : `Official Team Roster (${MASTER_ROSTER_13.length}) & Team Managers / Ops (4)`}
                 </h2>
               )}
               <p className="text-xs sm:text-sm text-slate-300 mt-0.5">

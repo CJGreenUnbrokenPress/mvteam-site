@@ -91,7 +91,7 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
   }, [loadLiveSheet]);
 
   const stats = useMemo(() => {
-    const total = checklist.length || 17;
+    const total = checklist.length || 16;
     const signedTotal = checklist.filter((r) => r.isSigned).length;
 
     const rosterRows = checklist.filter((r) => r.tierKey === 'roster');
@@ -102,10 +102,10 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
       signedTotal,
       pendingTotal: checklist.filter((r) => !r.isSigned).length,
       rosterSigned: rosterRows.filter((r) => r.isSigned).length,
-      rosterTotal: rosterRows.length || 13,
+      rosterTotal: rosterRows.length || 12,
       opsSigned: opsRows.filter((r) => r.isSigned).length,
       opsTotal: opsRows.length || 4,
-      onCourtTotal: rosterRows.length || 13,
+      onCourtTotal: rosterRows.length || 12,
     };
   }, [checklist]);
 

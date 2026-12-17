@@ -475,7 +475,7 @@ export const TRADING_CARDS_COPY = {
     pageTitle: '2026–27 Boys Roster & Player Cards',
     girlsPageTitle: '2026–27 Girls Roster & Player Cards',
     pageSubtitle:
-      'Traditional 5-Position Basketball · 13 Official Roster Players & 4 Blue Devils Team Managers / Ops · Role-colored cards.',
+      'Traditional 5-Position Basketball · 12 Official Roster Players & 4 Blue Devils Team Managers / Ops · Role-colored cards.',
     girlsPageSubtitle:
       '2026–27 Girls Basketball · Official Roster & Ops Crew · Role-colored templates ready for tip-off.',
     girlsComingSoonTitle: '2026–27 Girls Roster & Jersey Numbers Coming Soon',
@@ -529,7 +529,7 @@ export const TRADING_CARDS_COPY = {
     pageTitle: 'Plantel y Tarjetas Varonil 2026–27',
     girlsPageTitle: 'Plantel y Tarjetas Femenil 2026–27',
     pageSubtitle:
-      'Básquetbol Tradicional de 5 Posiciones · 13 Jugadores del Plantel Oficial y 4 Managers / Ops · Tarjetas por posición.',
+      'Básquetbol Tradicional de 5 Posiciones · 12 Jugadores del Plantel Oficial y 4 Managers / Ops · Tarjetas por posición.',
     girlsPageSubtitle:
       'Básquetbol Femenil 2026–27 · Plantel Oficial y Operaciones · Plantillas por posición listas para la temporada.',
     girlsComingSoonTitle: 'Plantel Femenil y Números de Camiseta 2026–27 Próximamente',
