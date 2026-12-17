@@ -65,10 +65,10 @@ import {
   MandatoryMeetingAlert,
 } from './components/MandatoryMeetingAlert';
 import {
-  isRosterUpdateIntroActive,
-  isRosterUpdateIntroDismissedThisSession,
-  RosterUpdateIntroSplash,
-} from './components/RosterUpdateIntroSplash';
+  clearStaleSplashStorageKeys,
+  isRosterUpdateSplashActive,
+  RosterUpdateSplash,
+} from './components/RosterUpdateSplash';
 
 // ============================================================================
 // AUTO-EXPIRATION TOGGLE: Flip to `false` right after Tuesday, Dec 15 (4:15 PM)
@@ -198,8 +198,11 @@ export function App() {
   const initialRoute = useMemo(() => readInitialRouteParams(), []);
   const activeTeam: ScheduleTeam = 'boys';
 
-  const [showRosterUpdateIntro, setShowRosterUpdateIntro] = useState<boolean>(
-    () => isRosterUpdateIntroActive() && !isRosterUpdateIntroDismissedThisSession()
+  // Strictly in-memory splash gate: every visit or reload during the 24-hour window
+  // unconditionally opens on the Roster Update Announcement first (zero storage persistence).
+  const [hasEnteredSite, setHasEnteredSite] = useState<boolean>(false);
+  const [isSplashWindowActive, setIsSplashWindowActive] = useState<boolean>(() =>
+    isRosterUpdateSplashActive()
   );
   const [showMeetingAlert, setShowMeetingAlert] = useState<boolean>(
     () => SHOW_MANDATORY_MEETING_ALERT && isMandatoryMeetingWindowActive()
@@ -254,6 +257,20 @@ export function App() {
     parents: null,
     coach: null,
   });
+
+  // Purge any previously saved intro/splash/announcement storage flags on mount
+  // and monitor the 24-hour Phoenix MST auto-expiration window every 30 seconds
+  useEffect(() => {
+    clearStaleSplashStorageKeys();
+    const checkWindow = () => {
+      if (!isRosterUpdateSplashActive()) {
+        setIsSplashWindowActive(false);
+      }
+    };
+    checkWindow();
+    const timer = window.setInterval(checkWindow, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Persist global language choice
   useEffect(() => {
@@ -515,7 +532,7 @@ export function App() {
 
   const handleEnterFromRosterIntro = useCallback((preferredLang?: ParentLang) => {
     if (preferredLang) setLang(preferredLang);
-    setShowRosterUpdateIntro(false);
+    setHasEnteredSite(true);
     try {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     } catch {
@@ -526,14 +543,14 @@ export function App() {
   const handleSkipToRosterFromIntro = useCallback(
     (preferredLang?: ParentLang) => {
       if (preferredLang) setLang(preferredLang);
-      setShowRosterUpdateIntro(false);
+      setHasEnteredSite(true);
       switchTab('cards');
     },
     [switchTab]
   );
 
   const handleAutoExpireRosterIntro = useCallback(() => {
-    setShowRosterUpdateIntro(false);
+    setIsSplashWindowActive(false);
   }, []);
 
   // Active Coach-published full-screen urgent takeover (if enabled in Coach Toolkit & not expired)
@@ -582,6 +599,19 @@ export function App() {
   };
 
   const shell = SHELL_COPY[lang];
+
+  // UNCONDITIONAL ROOT SPLASH GATE: While within the 24-hour Phoenix MST window and before
+  // the visitor clicks "Enter Team Hub", render ONLY the full-screen announcement page with
+  // zero navigation bars or regular site content mounted behind or above it.
+  if (!hasEnteredSite && isSplashWindowActive) {
+    return (
+      <RosterUpdateSplash
+        onEnterHub={handleEnterFromRosterIntro}
+        onSkipToRoster={handleSkipToRosterFromIntro}
+        onAutoExpire={handleAutoExpireRosterIntro}
+      />
+    );
+  }
 
   return (
     <>
@@ -1007,17 +1037,8 @@ export function App() {
         parentIntakePrint={parentIntakePrint}
       />
 
-      {/* TIME-LIMITED 24-HOUR ROSTER UPDATE INTRODUCTION SPLASH (AUTO-EXPIRES FRI DEC 18 1:30 PM MST) */}
-      {showRosterUpdateIntro && (
-        <RosterUpdateIntroSplash
-          onEnterHub={handleEnterFromRosterIntro}
-          onSkipToRoster={handleSkipToRosterFromIntro}
-          onAutoExpire={handleAutoExpireRosterIntro}
-        />
-      )}
-
       {/* MANDATORY PARENT MEETING TAKEOVER */}
-      {!showRosterUpdateIntro && showMeetingAlert && (
+      {showMeetingAlert && (
         <MandatoryMeetingAlert
           lang={lang}
           onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
@@ -1027,7 +1048,7 @@ export function App() {
       )}
 
       {/* LIVE COACH-PUBLISHED FULL-SCREEN URGENT TAKEOVER */}
-      {!showRosterUpdateIntro && !showMeetingAlert && activeLiveTakeover && (
+      {!showMeetingAlert && activeLiveTakeover && (
         <MandatoryMeetingAlert
           lang={lang}
           onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}

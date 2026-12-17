@@ -3,30 +3,50 @@ import { ArrowRight, Clock } from 'lucide-react';
 import { ParentLang } from '../data/programData';
 import { buildCoachGreenEmailOptions, buildMailtoHref } from '../utils/emailLauncher';
 
-// Active for 24 hours from Thu, Dec 17, 2026 afternoon -> Auto-expires Fri, Dec 18, 2026 at 1:30 PM MST
-export const INTRO_EXPIRES_AT_MS = new Date('2026-12-18T13:30:00-07:00').getTime();
+// Active through Friday, Dec 18, 2026 at 2:00 PM Phoenix MST (UTC-07:00), then auto-reverts to normal site
+export const INTRO_EXPIRES_AT_MS = new Date('2026-12-18T14:00:00-07:00').getTime();
 
-const INTRO_SESSION_DISMISSED_KEY = 'mv_roster_update_intro_dismissed_20261217';
+export type SplashViewMode = 'both' | 'en' | 'es';
 
-export type IntroViewMode = 'both' | 'en' | 'es';
-
-export function isRosterUpdateIntroActive(nowMs: number = Date.now()): boolean {
+export function isRosterUpdateSplashActive(nowMs: number = Date.now()): boolean {
   return nowMs < INTRO_EXPIRES_AT_MS;
 }
 
-export function isRosterUpdateIntroDismissedThisSession(): boolean {
+/**
+ * Actively purges any previously saved localStorage / sessionStorage dismissal flags
+ * referencing intro, splash, or announcement so every fresh visit or page reload during
+ * the 24-hour window unconditionally opens on the Roster Update Splash Page first.
+ */
+export function clearStaleSplashStorageKeys(): void {
+  const matcher = /intro|splash|announcement/i;
+  const storages: Array<Storage | undefined> = [];
   try {
-    return window.sessionStorage.getItem(INTRO_SESSION_DISMISSED_KEY) === '1';
+    storages.push(window.localStorage);
   } catch {
-    return false;
+    // Ignore restricted localStorage
   }
-}
-
-export function markRosterUpdateIntroDismissedThisSession(): void {
   try {
-    window.sessionStorage.setItem(INTRO_SESSION_DISMISSED_KEY, '1');
+    storages.push(window.sessionStorage);
   } catch {
-    // Ignore restricted sessionStorage inside sandboxed iframes
+    // Ignore restricted sessionStorage
+  }
+
+  for (const store of storages) {
+    if (!store) continue;
+    try {
+      const keysToDelete: string[] = [];
+      for (let i = 0; i < store.length; i += 1) {
+        const key = store.key(i);
+        if (key && matcher.test(key)) {
+          keysToDelete.push(key);
+        }
+      }
+      for (const key of keysToDelete) {
+        store.removeItem(key);
+      }
+    } catch {
+      // Ignore storage access errors inside sandboxed iframes
+    }
   }
 }
 
@@ -38,22 +58,26 @@ export function formatRemainingCountdown(remainingMs: number): string {
   return `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m`;
 }
 
-interface RosterUpdateIntroSplashProps {
+interface RosterUpdateSplashProps {
   onEnterHub: (preferredLang?: ParentLang) => void;
   onSkipToRoster: (preferredLang?: ParentLang) => void;
   onAutoExpire: () => void;
 }
 
-export const RosterUpdateIntroSplash: React.FC<RosterUpdateIntroSplashProps> = ({
+const PRIMARY_HERO_SRC = '/roster-update-intro.jpg';
+const FALLBACK_HERO_SRC = '/assets/aistudio/Gemini_Generated_Image_6fe81193b327fcd1_cff8c9a2.jpeg';
+
+export const RosterUpdateSplash: React.FC<RosterUpdateSplashProps> = ({
   onEnterHub,
   onSkipToRoster,
   onAutoExpire,
 }) => {
-  const [viewMode, setViewMode] = useState<IntroViewMode>('both');
+  const [viewMode, setViewMode] = useState<SplashViewMode>('both');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [heroSrc, setHeroSrc] = useState<string>(PRIMARY_HERO_SRC);
   const [heroImgFailed, setHeroImgFailed] = useState<boolean>(false);
 
-  // Check expiration every 30 seconds and auto-unmount once 24-hour window completes
+  // Check expiration every 30 seconds and auto-unmount once the 24-hour window ends
   useEffect(() => {
     const checkExpiration = () => {
       const current = Date.now();
@@ -68,13 +92,13 @@ export const RosterUpdateIntroSplash: React.FC<RosterUpdateIntroSplashProps> = (
     return () => window.clearInterval(intervalId);
   }, [onAutoExpire]);
 
-  // Prevent background page scroll while full-screen intro is open
+  // Ensure visitors always start cleanly at the top of the announcement
   useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
+    try {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    } catch {
+      window.scrollTo(0, 0);
+    }
   }, []);
 
   if (nowMs >= INTRO_EXPIRES_AT_MS) {
@@ -86,13 +110,19 @@ export const RosterUpdateIntroSplash: React.FC<RosterUpdateIntroSplashProps> = (
     viewMode === 'es' ? 'es' : viewMode === 'en' ? 'en' : undefined;
 
   const handleEnterSite = () => {
-    markRosterUpdateIntroDismissedThisSession();
     onEnterHub(preferredLang);
   };
 
   const handleSkipRoster = () => {
-    markRosterUpdateIntroDismissedThisSession();
     onSkipToRoster(preferredLang);
+  };
+
+  const handleHeroError = () => {
+    if (heroSrc === PRIMARY_HERO_SRC) {
+      setHeroSrc(FALLBACK_HERO_SRC);
+    } else {
+      setHeroImgFailed(true);
+    }
   };
 
   const showEnglish = viewMode === 'both' || viewMode === 'en';
@@ -100,12 +130,11 @@ export const RosterUpdateIntroSplash: React.FC<RosterUpdateIntroSplashProps> = (
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
+      role="main"
       aria-label="Monte Vista Boys Basketball Official Roster Update"
-      className="print:hidden no-print fixed inset-0 z-[60] overflow-y-auto bg-gradient-to-b from-[#0F172A] via-[#132347] to-[#0F172A] text-slate-900"
+      className="print:hidden no-print min-h-screen w-full bg-gradient-to-b from-[#0F172A] via-[#132347] to-[#0F172A] text-slate-900"
     >
-      {/* COMPACT TOP BAR — LANGUAGE CONTROLS & SKIP LINK */}
+      {/* COMPACT TOP BAR — LIVE COUNTDOWN, LANGUAGE VIEW CONTROLS & SKIP LINK */}
       <div className="sm:sticky sm:top-0 z-20 bg-[#0F172A]/95 backdrop-blur-sm border-b border-white/15">
         <div className="max-w-4xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col gap-2">
           {/* Row 1: Subtle Live Countdown Metadata + Skip Link */}
@@ -161,16 +190,16 @@ export const RosterUpdateIntroSplash: React.FC<RosterUpdateIntroSplashProps> = (
       </div>
 
       {/* EDITORIAL LETTER CONTAINER */}
-      <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-12">
-        <article className="rounded-2xl bg-white border-2 border-[#F59E0B]/70 shadow-2xl overflow-hidden">
+      <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-14">
+        <article className="rounded-2xl bg-white border-2 border-[#F59E0B]/75 shadow-2xl overflow-hidden">
           {/* HERO IMAGE BANNER */}
           <div className="relative bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#0F172A] border-b-4 border-[#F59E0B]">
             {!heroImgFailed ? (
               <img
-                src="/roster-update-intro.jpg"
+                src={heroSrc}
                 alt="Monte Vista Blue Devils basketball, folded navy and gold jersey, and open spiral notebook with math worksheet on the sunlit gymnasium floor"
                 referrerPolicy="no-referrer"
-                onError={() => setHeroImgFailed(true)}
+                onError={handleHeroError}
                 className="w-full h-56 sm:h-80 md:h-[380px] object-cover object-center block"
               />
             ) : (
@@ -196,7 +225,10 @@ export const RosterUpdateIntroSplash: React.FC<RosterUpdateIntroSplashProps> = (
             <div className="max-w-[68ch] mx-auto space-y-10">
               {/* ==================== ENGLISH SECTION ==================== */}
               {showEnglish && (
-                <section aria-labelledby="intro-heading-en" className="space-y-5 text-[15.5px] sm:text-base leading-[1.75] text-slate-800">
+                <section
+                  aria-labelledby="intro-heading-en"
+                  className="space-y-5 text-[15.5px] sm:text-base leading-[1.75] text-slate-800"
+                >
                   <h1
                     id="intro-heading-en"
                     className="font-athletic text-xl sm:text-2xl font-black text-[#0F172A] leading-snug tracking-tight"
@@ -404,7 +436,9 @@ export const RosterUpdateIntroSplash: React.FC<RosterUpdateIntroSplashProps> = (
                   ? 'Continuar al Sitio del Equipo →'
                   : 'Continue to Team Hub & Active Roster'}
               </span>
-              {viewMode !== 'es' && <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+              {viewMode !== 'es' && (
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              )}
             </button>
           </div>
         </article>
