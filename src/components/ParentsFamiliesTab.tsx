@@ -95,8 +95,8 @@ const FANATIC_ROWS = [
   },
   {
     letter: 'T',
-    en: 'Team First — Celebrate every Blue Devil on the Official Roster and Team Managers / Ops Crew.',
-    es: 'Todo por el equipo — Celebra a cada Blue Devil del Plantel Oficial y Equipo de Operaciones.',
+    en: 'Team First — Celebrate every Blue Devil on our 13-player Official Active Roster.',
+    es: 'Todo por el equipo — Celebra a cada Blue Devil de nuestro Plantel Oficial Activo de 13 jugadores.',
   },
   {
     letter: 'I',

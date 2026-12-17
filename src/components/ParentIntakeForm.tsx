@@ -139,8 +139,7 @@ export const JERSEY_SIZES: ('YL' | 'AS' | 'AM' | 'AL' | 'AXL')[] = ['YL', 'AS', 
 const SUBMISSIONS_STORAGE_KEY = 'mv_parent_intake_submissions_v1';
 
 export const SQUAD_TIER_OPTIONS: { id: SquadTierOption; en: string; es: string }[] = [
-  { id: 'roster', en: 'Official Roster', es: 'Plantel Oficial' },
-  { id: 'ops', en: 'Official Team Manager / Ops', es: 'Manager Oficial / Ops' },
+  { id: 'roster', en: 'Official Active Roster (13 Players)', es: 'Plantel Oficial Activo (13 Jugadores)' },
 ];
 
 export function formatSquadTierLabel(tier: SquadTierOption | '', lang: ParentLang): string {
@@ -157,7 +156,7 @@ export function createEmptyParentIntakeData(
     team: 'boys',
     selectedRosterCode: '',
     customStudentName: '',
-    squadTier: '',
+    squadTier: 'roster',
     grade: '',
     jerseySize: '',
     dismissalMethod: '',
@@ -718,7 +717,7 @@ export const ParentIntakeForm: React.FC<ParentIntakeFormProps> = ({
               <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                 {isEs ? 'Nivel del Equipo (Básquetbol Varonil)' : 'Squad Tier (Boys Basketball)'}
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 {SQUAD_TIER_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}

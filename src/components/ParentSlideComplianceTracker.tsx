@@ -37,7 +37,7 @@ interface ParentSlideComplianceTrackerProps {
   lang: ParentLang;
 }
 
-type TrackerFilter = 'all' | 'pending' | 'signed' | 'oncourt';
+type TrackerFilter = 'all' | 'pending' | 'signed';
 
 export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTrackerProps> = ({
   lang,
@@ -91,21 +91,13 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
   }, [loadLiveSheet]);
 
   const stats = useMemo(() => {
-    const total = checklist.length || 15;
+    const total = checklist.length || 13;
     const signedTotal = checklist.filter((r) => r.isSigned).length;
-
-    const rosterRows = checklist.filter((r) => r.tierKey === 'roster');
-    const opsRows = checklist.filter((r) => r.tierKey === 'ops');
 
     return {
       total,
       signedTotal,
       pendingTotal: checklist.filter((r) => !r.isSigned).length,
-      rosterSigned: rosterRows.filter((r) => r.isSigned).length,
-      rosterTotal: rosterRows.length || 11,
-      opsSigned: opsRows.filter((r) => r.isSigned).length,
-      opsTotal: opsRows.length || 4,
-      onCourtTotal: rosterRows.length || 11,
     };
   }, [checklist]);
 
@@ -114,7 +106,6 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
     return checklist.filter((row) => {
       if (filter === 'pending' && row.isSigned) return false;
       if (filter === 'signed' && !row.isSigned) return false;
-      if (filter === 'oncourt' && row.tierKey === 'ops') return false;
       if (!q) return true;
       return (
         row.studentName.toLowerCase().includes(q) ||
@@ -293,26 +284,26 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
               <div className="text-xs font-bold text-slate-500">
-                {isEs ? 'Total del Programa' : 'Total Program Signed'}
+                {isEs ? 'Familias Firmadas' : 'Families Signed'}
               </div>
-              <div className="font-athletic text-2xl font-black text-[#0B2351] mt-0.5 tabular-nums">
+              <div className="font-athletic text-2xl font-black text-emerald-700 mt-0.5 tabular-nums">
                 {stats.signedTotal} / {stats.total}
               </div>
             </div>
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
               <div className="text-xs font-bold text-slate-500">
-                {isEs ? 'Plantel Oficial' : 'Official Roster'}
+                {isEs ? 'Pendientes de Firma' : 'Pending Follow-Up'}
               </div>
-              <div className="font-athletic text-2xl font-black text-emerald-700 mt-0.5 tabular-nums">
-                {stats.rosterSigned} / {stats.rosterTotal}
+              <div className="font-athletic text-2xl font-black text-amber-700 mt-0.5 tabular-nums">
+                {stats.pendingTotal}
               </div>
             </div>
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
               <div className="text-xs font-bold text-slate-500">
-                {isEs ? 'Managers / Ops' : 'Team Managers / Ops'}
+                {isEs ? 'Porcentaje Completado' : 'Squad Completion'}
               </div>
-              <div className="font-athletic text-2xl font-black text-slate-800 mt-0.5 tabular-nums">
-                {stats.opsSigned} / {stats.opsTotal}
+              <div className="font-athletic text-2xl font-black text-[#0B2351] mt-0.5 tabular-nums">
+                {pct}%
               </div>
             </div>
           </div>
@@ -405,12 +396,6 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
                       ? `Solo Firmados (${stats.signedTotal})`
                       : `Signed Only (${stats.signedTotal})`,
                   },
-                  {
-                    id: 'oncourt' as const,
-                    label: isEs
-                      ? `${stats.rosterTotal} Plantel Oficial`
-                      : `${stats.rosterTotal} Official Roster`,
-                  },
                 ]
               ).map((item) => (
                 <button
@@ -443,7 +428,7 @@ export const ParentSlideComplianceTracker: React.FC<ParentSlideComplianceTracker
             </div>
           </div>
 
-          {/* Live 17-Student Table */}
+          {/* Live 13-Player Table */}
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
             <table className="w-full border-collapse text-left text-xs">
               <thead>

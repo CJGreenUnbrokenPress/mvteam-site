@@ -46,23 +46,22 @@ export const LOCKED_GRADE_TEACHERS: GradeTeacherDirectory = {
 export const DEFAULT_GRADE_TEACHERS: GradeTeacherDirectory = LOCKED_GRADE_TEACHERS;
 
 /**
- * Authoritative name-first confirmed grade map for all 15 active Blue Devils members
- * (11 Official Roster + 4 Committed Team Managers / Ops Crew).
- * Includes both display and legacy sheet spellings (Troy Krumm / Troy Crum).
+ * Authoritative name-first confirmed grade map for all 13 active Blue Devils members
+ * (Unified 13-Player Official Active Basketball Squad).
+ * Includes spelling resilience for Troy Krumm / Troy Crum and Roman Banda Sosa / Roman Sosa.
  */
 export const STUDENT_CONFIRMED_GRADE_BY_NAME: Readonly<Record<string, ResolvedGrade>> = {
-  // 8th Grade (5 students: 4 Roster + 1 Ops Manager)
+  // 8th Grade (4 students: 3 Roster + 1 Ops Manager)
   'abdiel mendoza': '8th',
   'angel frias': '8th',
   'carlos ramirez': '8th',
   'troy krumm': '8th',
   'troy crum': '8th',
-  'uriel perez': '8th',
 
-  // 7th Grade (4 students: 2 Roster + 2 Ops Managers)
+  // 7th Grade (3 students: 2 Roster + 1 Ops Manager)
   'ariel valdez cardenas': '7th',
-  'dylan hernandez': '7th',
   'roman banda sosa': '7th',
+  'roman sosa': '7th',
   'victor castillo': '7th',
 
   // 6th Grade (5 students: 4 Roster + 1 Ops Manager)
@@ -224,7 +223,7 @@ export function resolveConfirmedGrade(rawGrade?: string | null): ResolvedGrade {
 /**
  * Name-first authoritative student grade resolver:
  * 1. Explicit coach override (by normalized student name OR cardCode)
- * 2. Exact match in STUDENT_CONFIRMED_GRADE_BY_NAME (all 21 students + spelling variants)
+ * 2. Exact match in STUDENT_CONFIRMED_GRADE_BY_NAME (all 13 active students + spelling variants)
  * 3. Fallback fuzzy parser on rawGrade (rejecting dual/ambiguous strings)
  */
 export function resolveStudentGrade(

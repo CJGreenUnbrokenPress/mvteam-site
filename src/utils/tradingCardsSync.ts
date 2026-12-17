@@ -4,7 +4,6 @@ import {
   createDefaultTradingCardSlots,
   DEFAULT_GIRLS_TRADING_CARDS_STATE,
   DEFAULT_TRADING_CARDS_STATE,
-  DivisionTierKey,
   PlayerGrade,
   PlayerRoleKey,
   sanitizeCardDisplayName,
@@ -16,8 +15,7 @@ import {
 } from '../data/tradingCardsData';
 import {
   COMMITTED_CARD_CODE_SET,
-  isCommittedMember,
-  isPurgedStudent,
+  isActiveProgramMember,
   loadCommittedCardMetaOverrides,
   loadJerseyOverrides,
   normalizeCardCode,
@@ -67,13 +65,8 @@ function normalizeGrade(val: unknown): PlayerGrade {
   return '';
 }
 
-function normalizeTier(val: unknown, fallback: DivisionTierKey): DivisionTierKey {
-  if (val === 'roster' || val === 'reserve' || val === 'ops') return val;
-  return fallback;
-}
-
 function normalizeRole(val: unknown, fallback: PlayerRoleKey): PlayerRoleKey {
-  if (val === 'PG' || val === 'SG' || val === 'SF' || val === 'PF' || val === 'C' || val === 'OPS') {
+  if (val === 'PG' || val === 'SG' || val === 'SF' || val === 'PF' || val === 'C') {
     return val;
   }
   return fallback;
@@ -116,12 +109,9 @@ export function normalizeTradingCardsState(
     const code = team === 'boys' ? normalizeCardCode(rawCode) : rawCode;
     if (!code) continue;
     const rawName = typeof obj.displayName === 'string' ? obj.displayName : '';
-    // Boys roster is strictly allowlisted to the 21 committed members in MASTER_PROGRAM_21
+    // Boys roster is strictly allowlisted to the 13 active members in MASTER_PROGRAM_13
     if (team === 'boys') {
-      if (isPurgedStudent(rawName, code) || !COMMITTED_CARD_CODE_SET.has(code)) {
-        continue;
-      }
-      if (rawName && !isCommittedMember(rawName, code)) {
+      if (!COMMITTED_CARD_CODE_SET.has(code) || !isActiveProgramMember(rawName || undefined, code)) {
         continue;
       }
     }
@@ -159,8 +149,8 @@ export function normalizeTradingCardsState(
       };
     }
 
-    const tier = normalizeTier(saved.tier, def.tier);
-    const role = tier === 'ops' ? 'OPS' : normalizeRole(saved.role, def.role);
+    const tier = 'roster' as const;
+    const role = normalizeRole(saved.role, def.role);
     const savedNameRaw =
       typeof saved.displayName === 'string' ? sanitizeCardDisplayName(saved.displayName) : '';
     return {
@@ -191,8 +181,8 @@ export function normalizeTradingCardsState(
         typeof saved.cardNumber === 'number'
           ? saved.cardNumber
           : Number.parseInt(code.replace(/[^0-9]/g, ''), 10) || 32;
-      const tier = normalizeTier(saved.tier, 'roster');
-      const role = tier === 'ops' ? 'OPS' : normalizeRole(saved.role, 'SG');
+      const tier = 'roster' as const;
+      const role = normalizeRole(saved.role, 'SG');
       mergedCards.push({
         cardNumber: num,
         cardCode: code,

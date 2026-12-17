@@ -1,10 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { PROGRAM_INFO, TeamPhoto } from '../data/programData';
-import {
-  isLegacyOpsPosterRow,
-  isOfficialOpsManagersPoster,
-  OPS_MANAGERS_POSTER_SRC,
-} from '../data/masterRoster21';
 import { getAppsScriptUrl } from '../utils/appsScript';
 
 const MEMORY_PHOTO_CACHE = new Map<string, string>();
@@ -141,27 +136,21 @@ export const DrivePhotoImg: React.FC<DrivePhotoImgProps> = ({
   accessPin,
   eager = false,
 }) => {
-  const forceLocalOpsPoster =
-    isOfficialOpsManagersPoster(photo) || isLegacyOpsPosterRow(photo);
-  const fileId = forceLocalOpsPoster ? '' : (photo.fileId || photo.driveFileId || '').trim();
-  const safeInlineFallback = forceLocalOpsPoster
-    ? OPS_MANAGERS_POSTER_SRC
-    : isSafeNonDriveImageUrl(photo.thumbnailUrl)
-      ? photo.thumbnailUrl!.trim()
-      : isSafeNonDriveImageUrl(photo.url)
-        ? photo.url!.trim()
-        : '';
+  const fileId = (photo.fileId || photo.driveFileId || '').trim();
+  const safeInlineFallback = isSafeNonDriveImageUrl(photo.thumbnailUrl)
+    ? photo.thumbnailUrl!.trim()
+    : isSafeNonDriveImageUrl(photo.url)
+      ? photo.url!.trim()
+      : '';
 
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(() => {
-    if (forceLocalOpsPoster) return OPS_MANAGERS_POSTER_SRC;
     if (safeInlineFallback.startsWith('data:image/')) return safeInlineFallback;
     if (!fileId) return safeInlineFallback || null;
     return readCachedDataUrl(fileId);
   });
   const [loading, setLoading] = useState<boolean>(() =>
     Boolean(
-      !forceLocalOpsPoster &&
-        fileId &&
+      fileId &&
         !safeInlineFallback.startsWith('data:image/') &&
         !readCachedDataUrl(fileId)
     )
@@ -171,12 +160,6 @@ export const DrivePhotoImg: React.FC<DrivePhotoImgProps> = ({
   useEffect(() => {
     let active = true;
     setFailed(false);
-
-    if (forceLocalOpsPoster) {
-      setResolvedSrc(OPS_MANAGERS_POSTER_SRC);
-      setLoading(false);
-      return;
-    }
 
     if (safeInlineFallback.startsWith('data:image/')) {
       setResolvedSrc(safeInlineFallback);

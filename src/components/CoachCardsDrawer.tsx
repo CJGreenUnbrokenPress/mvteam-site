@@ -114,9 +114,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
       cards: prev.cards.map((c) => {
         if (c.cardCode !== cardCode) return c;
         const next = { ...c, ...patch };
-        if (patch.tier === 'ops') {
-          next.role = 'OPS';
-        } else if (patch.tier && next.role === 'OPS') {
+        if (next.role === 'OPS') {
           next.role = 'SG';
         }
         return next;
@@ -394,7 +392,6 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                       </select>
                       <select
                         value={newSlotRole}
-                        disabled={newSlotTier === 'ops'}
                         onChange={(e) => setNewSlotRole(e.target.value as PlayerRoleKey)}
                         className="min-h-[40px] px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold"
                       >
@@ -425,7 +422,7 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                     rows={3}
                     value={bulkPasteText}
                     onChange={(e) => setBulkPasteText(e.target.value)}
-                    placeholder={isGirls ? 'G01: Sofia M.\nG02: Elena R.' : '25: Michael Lowry\n06: Uriel Perez'}
+                    placeholder={isGirls ? 'G01: Sofia M.\nG02: Elena R.' : '25: Michael Lowry\n07: Roman Banda Sosa'}
                     className="w-full rounded-lg border border-slate-300 p-2 text-xs font-mono"
                   />
                   <button
@@ -519,7 +516,6 @@ export const CoachCardsDrawer: React.FC<CoachCardsDrawerProps> = ({
                           </label>
                           <select
                             value={slot.role}
-                            disabled={slot.tier === 'ops'}
                             onChange={(e) =>
                               updateSlot(slot.cardCode, {
                                 role: e.target.value as PlayerRoleKey,

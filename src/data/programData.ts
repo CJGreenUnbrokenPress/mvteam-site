@@ -83,8 +83,8 @@ export interface PublicProgramState {
 export const PHOTO_CHAPTER_PRESETS = [
   'Practice',
   'Game Day',
-  'Ops Crew',
   'Team Huddle',
+  'Highlights',
 ] as const;
 
 export type ScheduleTeam = 'boys' | 'girls';
@@ -221,7 +221,7 @@ export const APPS_SCRIPT_CONFIG = {
 export const DEFAULT_ALBUM_SETTINGS: AlbumSettings = {
   layout: 'photobook',
   title: 'Blue Devils Boys Team Photo Book',
-  subtitle: '2026–27 Practice Highlights, Game-Day Moments & Blue Devils Ops Crew',
+  subtitle: '2026–27 Practice Highlights, Game-Day Moments & Blue Devils Pride',
 };
 
 export const DEFAULT_GIRLS_ALBUM_SETTINGS: AlbumSettings = {
@@ -295,9 +295,9 @@ export const PROGRAM_INFO = {
   seasonTitleEs: 'Básquetbol Varonil 2026–27 (Grados 6–8)',
   girlsSeasonTitle: '2026–27 Girls Basketball (Grades 6–8)',
   girlsSeasonTitleEs: 'Básquetbol Femenil 2026–27 (Grados 6–8)',
-  boysTaglineEn: 'Traditional 5-Position Basketball · Player Tools · Blue Devils Ops Crew',
+  boysTaglineEn: 'Traditional 5-Position Basketball · 13-Player Active Squad · Player Tools',
   boysTaglineEs:
-    'Básquetbol Tradicional de 5 Posiciones · Herramientas del Jugador · Equipo de Operaciones Blue Devils',
+    'Básquetbol Tradicional de 5 Posiciones · Plantel Activo de 13 Jugadores · Herramientas',
   girlsTaglineEn: 'Traditional 5-Position Basketball · Official 28.5" CSD Rules · Player Tools',
   girlsTaglineEs:
     'Básquetbol Tradicional de 5 Posiciones · Reglas Oficiales CSD 28.5" · Herramientas',
@@ -1358,7 +1358,7 @@ export const SHELL_COPY = {
       untilTipoff: 'until tip-off',
       preseasonFocusTitle: 'Preseason Focus:',
       preseasonFocusBody:
-        'Building conditioning, traditional 5-position basketball spacing, Ops Crew game-day readiness, and Room C105 weekly eligibility. Mon, Jan 4, 2027 is our first day back from winter break (practice only — no games).',
+        'Building conditioning, traditional 5-position basketball spacing, game-day readiness, and Room C105 weekly eligibility. Mon, Jan 4, 2027 is our first day back from winter break (practice only — no games).',
       boysTipoffLabel: 'Boys Tip-Off:',
       todayStatusLabel: 'Today’s Practice & Bus Status',
       monFriShort: 'Mon/Tue/Thu/Fri:',
@@ -1437,7 +1437,7 @@ export const SHELL_COPY = {
       untilTipoff: 'para el inicio',
       preseasonFocusTitle: 'Enfoque de Pretemporada:',
       preseasonFocusBody:
-        'Acondicionamiento, básquetbol tradicional de 5 posiciones, preparación del Equipo de Operaciones y elegibilidad semanal del Salón C105. El lun 4 de ene de 2027 es el regreso de vacaciones (solo práctica, sin juegos).',
+        'Acondicionamiento, básquetbol tradicional de 5 posiciones, preparación de partido y elegibilidad semanal del Salón C105. El lun 4 de ene de 2027 es el regreso de vacaciones (solo práctica, sin juegos).',
       boysTipoffLabel: 'Inicio Varonil:',
       todayStatusLabel: 'Estado de Práctica y Camión de Hoy',
       monFriShort: 'Lun/Mar/Jue/Vie:',

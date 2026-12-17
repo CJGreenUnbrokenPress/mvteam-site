@@ -650,7 +650,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     shiftIsoDate(getUpcomingFridayIso(), -1)
   );
 
-  // Default filter: All 21 Program Members (17 Players + 4 Ops Managers = 11 Pages)
+  // Default filter: All 13 Official Active Players (7 Sheets)
   const [filterMode, setFilterMode] = useState<SquadFilterMode>('all');
   const [singleStudentCode, setSingleStudentCode] = useState<string>('');
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(() => {
@@ -667,7 +667,6 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
   const [slipLang, setSlipLang] = useState<SlipPrintLang>('en');
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [jerseyDrawerOpen, setJerseyDrawerOpen] = useState(false);
-  const [jerseyFilterActiveOnly, setJerseyFilterActiveOnly] = useState(false);
   const [printingNotice, setPrintingNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1059,13 +1058,7 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
     }, 180);
   };
 
-  const jerseyEditorStudents = useMemo(
-    () =>
-      jerseyFilterActiveOnly
-        ? allStudentsSorted.filter((s) => s.tier === 'roster' || s.tier === 'reserve')
-        : allStudentsSorted,
-    [allStudentsSorted, jerseyFilterActiveOnly]
-  );
+  const jerseyEditorStudents = allStudentsSorted;
 
   const filterPills: Array<{
     id: SquadFilterMode;
@@ -1076,24 +1069,10 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
   }> = [
     {
       id: 'all',
-      labelEn: `All Program (${filterCounts.all})`,
-      labelEs: `Todo el Programa (${filterCounts.all})`,
-      subEn: `${filterCounts.rosterOnly} Roster + ${filterCounts.managers} Ops · ${Math.ceil(filterCounts.all / 2)} Sheets`,
-      subEs: `${filterCounts.rosterOnly} Plantel + ${filterCounts.managers} Ops · ${Math.ceil(filterCounts.all / 2)} Hojas`,
-    },
-    {
-      id: 'active',
-      labelEn: `Official Roster (${filterCounts.active})`,
-      labelEs: `Plantel Oficial (${filterCounts.active})`,
-      subEn: `${filterCounts.rosterOnly} Official Roster Players`,
-      subEs: `${filterCounts.rosterOnly} Jugadores del Plantel Oficial`,
-    },
-    {
-      id: 'managers',
-      labelEn: `Team Managers / Ops (${filterCounts.managers})`,
-      labelEs: `Managers / Ops (${filterCounts.managers})`,
-      subEn: 'Carlos, Dylan, Richard & Victor',
-      subEs: 'Carlos, Dylan, Richard y Victor',
+      labelEn: `All Active Squad (${filterCounts.all})`,
+      labelEs: `Todo el Plantel (${filterCounts.all})`,
+      subEn: `${filterCounts.all} Official Active Players · ${Math.ceil(filterCounts.all / 2)} Sheets`,
+      subEs: `${filterCounts.all} Jugadores Activos · ${Math.ceil(filterCounts.all / 2)} Hojas`,
     },
     {
       id: '6th',
@@ -1154,8 +1133,8 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
             </h2>
             <p className="text-xs sm:text-sm text-blue-100 max-w-2xl">
               {isEs
-                ? `Pre-llenadas alfabéticamente para los ${filterCounts.all} miembros (${filterCounts.rosterOnly} Plantel Oficial + ${filterCounts.managers} Managers Ops) con sus maestros de 6.°, 7.° y 8.°, 6 filas exactas sin salón base y recordatorio de entrega el jueves a las 3:00 PM.`
-                : `Auto-filled alphabetically for all ${filterCounts.all} program members (${filterCounts.rosterOnly} Official Roster + ${filterCounts.managers} Ops Managers) with grade-level teachers, exact 6-row schedule (no Homeroom), and Thursday 3:00 PM return reminder.`}
+                ? `Pre-llenadas alfabéticamente para los ${filterCounts.all} jugadores oficiales activos con sus maestros de 6.°, 7.° y 8.°, 6 filas exactas sin salón base y recordatorio de entrega el jueves a las 3:00 PM.`
+                : `Auto-filled alphabetically for all ${filterCounts.all} Official Active Players with grade-level teachers, exact 6-row schedule (no Homeroom), and Thursday 3:00 PM return reminder.`}
             </p>
           </div>
 
@@ -1180,8 +1159,8 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
         <div className="no-print print:hidden bg-emerald-50 border-b-2 border-emerald-300 px-5 py-3 sm:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div className="text-xs sm:text-[13px] font-extrabold text-emerald-950 leading-snug">
             {isEs
-              ? `✅ Mapeo de Maestros Activo — 6.° (${effectiveTeachers['6th'].math}, ${effectiveTeachers['6th'].ela}, ${effectiveTeachers['6th'].science}) · 7.° (${effectiveTeachers['7th'].math}, ${effectiveTeachers['7th'].ela}, ${effectiveTeachers['7th'].socialStudies}) · 8.° (${effectiveTeachers['8th'].math}, ${effectiveTeachers['8th'].ela}, ${effectiveTeachers['8th'].science}) · ${filterCounts.all} Boletas Listas (Incl. ${filterCounts.managers} Managers Ops)`
-              : `✅ Custom Teacher Mapping Active — 6th (Nair, Hamieh, Velarde) · 7th (Picchilla, Bernstein, Bolea) · 8th (Valdez, Hoover, Green) · ${filterCounts.all} Slips Ready (Incl. ${filterCounts.managers} Ops Managers)`}
+              ? `✅ Mapeo de Maestros Activo — 6.° (${effectiveTeachers['6th'].math}, ${effectiveTeachers['6th'].ela}, ${effectiveTeachers['6th'].science}) · 7.° (${effectiveTeachers['7th'].math}, ${effectiveTeachers['7th'].ela}, ${effectiveTeachers['7th'].socialStudies}) · 8.° (${effectiveTeachers['8th'].math}, ${effectiveTeachers['8th'].ela}, ${effectiveTeachers['8th'].science}) · ${filterCounts.all} Boletas Listas (Plantel Oficial Activo)`
+              : `✅ Custom Teacher Mapping Active — 6th (Nair, Hamieh, Velarde) · 7th (Picchilla, Bernstein, Bolea) · 8th (Valdez, Hoover, Green) · ${filterCounts.all} Slips Ready (Official Active Squad)`}
           </div>
           <button
             type="button"
@@ -1725,30 +1704,11 @@ export const CoachToolsTab: React.FC<CoachToolsTabProps> = ({ lang }) => {
                 <div className="border-t border-slate-200 bg-white p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setJerseyFilterActiveOnly(false)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
-                          !jerseyFilterActiveOnly
-                            ? 'bg-[#0B2351] text-white border-[#0B2351]'
-                            : 'bg-slate-100 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {isEs ? `Todos (${filterCounts.all})` : `All (${filterCounts.all})`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setJerseyFilterActiveOnly(true)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
-                          jerseyFilterActiveOnly
-                            ? 'bg-[#0B2351] text-white border-[#0B2351]'
-                            : 'bg-slate-100 text-slate-700 border-slate-200'
-                        }`}
-                      >
+                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-black border bg-[#0B2351] text-white border-[#0B2351]">
                         {isEs
-                          ? `Jugadores (${filterCounts.active})`
-                          : `Players (${filterCounts.active})`}
-                      </button>
+                          ? `Todos los Jugadores Activos (${filterCounts.all})`
+                          : `All Active Players (${filterCounts.all})`}
+                      </span>
                     </div>
 
                     {jerseySavedFlash && (

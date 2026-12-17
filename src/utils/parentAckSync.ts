@@ -1,5 +1,5 @@
 import { ParentLang } from '../data/programData';
-import { isPurgedStudent } from '../data/masterRoster21';
+import { isActiveProgramMember } from '../data/masterRoster21';
 import {
   SIGNOFF_ROSTER_21,
   SignOffDivision,
@@ -161,7 +161,7 @@ export function loadLocalParentAckRecords(): ParentAckRecord[] {
           item &&
             typeof item === 'object' &&
             typeof item.studentName === 'string' &&
-            !isPurgedStudent(item.studentName)
+            isActiveProgramMember(item.studentName)
         )
     );
   } catch {
@@ -343,7 +343,7 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
     localByNormName.set(normalizeStudentKey(rec.studentName), rec);
   }
 
-  // Fallback baseline from authoritative 21 committed students merged with local submissions
+  // Fallback baseline from authoritative 13 active students merged with local submissions
   const buildLocalFallback = (): LiveChecklistStudentRow[] =>
     SIGNOFF_ROSTER_21.map((s) => {
       const local = localByNormName.get(normalizeStudentKey(s.name));
@@ -403,7 +403,7 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
       if (!item || typeof item !== 'object') continue;
       const obj = item as Record<string, unknown>;
       const name = String(obj.Student_Athlete ?? obj.studentName ?? '').trim();
-      if (name && !isPurgedStudent(name)) {
+      if (name && isActiveProgramMember(name)) {
         const key = normalizeStudentKey(name);
         cloudByNormName.set(key, obj);
         const em = String(obj.Parent_Email ?? obj.parentEmail ?? obj.Email ?? '').trim();
@@ -413,13 +413,13 @@ export async function fetchLiveSignOffChecklist(): Promise<FetchLiveChecklistRes
       }
     }
 
-    // Filter out purged former Ops students first, then project strictly onto MASTER_PROGRAM_21
+    // Filter strictly against our 13 active members, then project onto SIGNOFF_ROSTER_21
     if (rawChecklist.length > 1) {
       const sheetByNormName = new Map<string, unknown[]>();
       for (const rawRow of rawChecklist.slice(1)) {
         if (!Array.isArray(rawRow)) continue;
         const studentName = String(rawRow[0] ?? '').trim();
-        if (!studentName || isPurgedStudent(studentName)) continue;
+        if (!studentName || !isActiveProgramMember(studentName)) continue;
         sheetByNormName.set(normalizeStudentKey(studentName), rawRow);
       }
 

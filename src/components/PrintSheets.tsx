@@ -563,8 +563,7 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
                 {ptCtx.studentName}
               </div>
               <div style={{ fontSize: '8pt', fontWeight: 700, color: '#334155' }}>
-                {ptCtx.tierLabel} · {isEs ? ptRoleMeta.fullEs : ptRoleMeta.fullEn}
-                {ptCtx.role !== 'OPS' ? ` · Jersey #${ptCtx.jerseyNumber}` : ''}
+                {ptCtx.tierLabel} · {isEs ? ptRoleMeta.fullEs : ptRoleMeta.fullEn} · Jersey #{ptCtx.jerseyNumber}
               </div>
               {ptCtx.unitRole && (
                 <div style={{ fontSize: '7.8pt', fontWeight: 800, color: '#1e3a8a', marginTop: '1px' }}>
@@ -798,12 +797,12 @@ export const PrintSheets: React.FC<PrintSheetsProps> = ({
                 {fillOrLine(intakeStudentName, '175px')}
               </div>
               <div>
-                <strong>{isEs ? 'Nivel:' : 'Squad Tier:'}</strong>{' '}
+                <strong>{isEs ? 'Equipo:' : 'Squad:'}</strong>{' '}
                 {intakeIsFilled && intakeData?.squadTier
                   ? formatSquadTierLabel(intakeData.squadTier, parentLang)
                   : isEs
-                    ? '[ ] Plantel  [ ] Reserva  [ ] Ops'
-                    : '[ ] Roster  [ ] Reserve  [ ] Ops'}
+                    ? 'Plantel Oficial Activo (13 Jugadores)'
+                    : 'Official Active Roster (13 Players)'}
               </div>
               <div>
                 <strong>{isEs ? 'Grado:' : 'Grade:'}</strong>{' '}

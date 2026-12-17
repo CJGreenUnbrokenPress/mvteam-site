@@ -89,18 +89,18 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
     {
       id: 'slips',
       icon: FileText,
-      labelEn: 'Weekly Eligibility Slips (15)',
-      labelEs: 'Boletas Semanales (15)',
-      descEn: 'Grade-level teachers · 2/page (8 sheets)',
-      descEs: 'Maestros por grado · 2/hoja (8 hojas)',
+      labelEn: 'Weekly Eligibility Slips (13)',
+      labelEs: 'Boletas Semanales (13)',
+      descEn: 'Grade-level teachers · 2/page (7 sheets)',
+      descEs: 'Maestros por grado · 2/hoja (7 hojas)',
     },
     {
       id: 'compliance',
       icon: CheckCircle2,
-      labelEn: 'Parent Compliance (15)',
-      labelEs: 'Firmas de Padres (15)',
+      labelEn: 'Parent Compliance (13)',
+      labelEs: 'Firmas de Padres (13)',
       descEn: 'Live 17-slide sign-off tracker',
-      descEs: 'Control en vivo de firmas (15 alumnos)',
+      descEs: 'Control en vivo de firmas (13 alumnos)',
     },
     {
       id: 'cohesion',
@@ -137,7 +137,7 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
             </p>
           </div>
           <span className="text-[11px] font-bold text-slate-500">
-            {isEs ? '15 Alumnos Activos · 5 Herramientas' : '15 Active Students · 5 Coach Modules'}
+            {isEs ? '13 Jugadores Activos · 5 Herramientas' : '13 Active Players · 5 Coach Modules'}
           </span>
         </div>
 
@@ -232,7 +232,7 @@ export const UnifiedCoachesTab: React.FC<UnifiedCoachesTabProps> = ({
       {/* SUB-TAB 2: WEEKLY ELIGIBILITY HALF-PAGE SLIP BATCH PRINTER */}
       {subTab === 'slips' && <CoachToolsTab lang={lang} />}
 
-      {/* SUB-TAB 3: LIVE 17-STUDENT PARENT COMPLIANCE TRACKER */}
+      {/* SUB-TAB 3: LIVE 13-STUDENT PARENT COMPLIANCE TRACKER */}
       {subTab === 'compliance' && <ParentSlideComplianceTracker lang={lang} />}
 
       {/* SUB-TAB 4: PIN-PROTECTED TEAM COHESION & PSYCHOLOGY VAULT */}

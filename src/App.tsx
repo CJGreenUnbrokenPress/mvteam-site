@@ -64,6 +64,11 @@ import {
   isMandatoryMeetingWindowActive,
   MandatoryMeetingAlert,
 } from './components/MandatoryMeetingAlert';
+import {
+  isRosterUpdateIntroActive,
+  isRosterUpdateIntroDismissedThisSession,
+  RosterUpdateIntroSplash,
+} from './components/RosterUpdateIntroSplash';
 
 // ============================================================================
 // AUTO-EXPIRATION TOGGLE: Flip to `false` right after Tuesday, Dec 15 (4:15 PM)
@@ -193,6 +198,9 @@ export function App() {
   const initialRoute = useMemo(() => readInitialRouteParams(), []);
   const activeTeam: ScheduleTeam = 'boys';
 
+  const [showRosterUpdateIntro, setShowRosterUpdateIntro] = useState<boolean>(
+    () => isRosterUpdateIntroActive() && !isRosterUpdateIntroDismissedThisSession()
+  );
   const [showMeetingAlert, setShowMeetingAlert] = useState<boolean>(
     () => SHOW_MANDATORY_MEETING_ALERT && isMandatoryMeetingWindowActive()
   );
@@ -503,6 +511,29 @@ export function App() {
     setParentFocusRequestId((n) => n + 1);
     setActiveTab('parents');
     syncUrlTabParam('parents');
+  }, []);
+
+  const handleEnterFromRosterIntro = useCallback((preferredLang?: ParentLang) => {
+    if (preferredLang) setLang(preferredLang);
+    setShowRosterUpdateIntro(false);
+    try {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  const handleSkipToRosterFromIntro = useCallback(
+    (preferredLang?: ParentLang) => {
+      if (preferredLang) setLang(preferredLang);
+      setShowRosterUpdateIntro(false);
+      switchTab('cards');
+    },
+    [switchTab]
+  );
+
+  const handleAutoExpireRosterIntro = useCallback(() => {
+    setShowRosterUpdateIntro(false);
   }, []);
 
   // Active Coach-published full-screen urgent takeover (if enabled in Coach Toolkit & not expired)
@@ -976,8 +1007,17 @@ export function App() {
         parentIntakePrint={parentIntakePrint}
       />
 
+      {/* TIME-LIMITED 24-HOUR ROSTER UPDATE INTRODUCTION SPLASH (AUTO-EXPIRES FRI DEC 18 1:30 PM MST) */}
+      {showRosterUpdateIntro && (
+        <RosterUpdateIntroSplash
+          onEnterHub={handleEnterFromRosterIntro}
+          onSkipToRoster={handleSkipToRosterFromIntro}
+          onAutoExpire={handleAutoExpireRosterIntro}
+        />
+      )}
+
       {/* MANDATORY PARENT MEETING TAKEOVER */}
-      {showMeetingAlert && (
+      {!showRosterUpdateIntro && showMeetingAlert && (
         <MandatoryMeetingAlert
           lang={lang}
           onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}
@@ -987,7 +1027,7 @@ export function App() {
       )}
 
       {/* LIVE COACH-PUBLISHED FULL-SCREEN URGENT TAKEOVER */}
-      {!showMeetingAlert && activeLiveTakeover && (
+      {!showRosterUpdateIntro && !showMeetingAlert && activeLiveTakeover && (
         <MandatoryMeetingAlert
           lang={lang}
           onToggleLang={() => setLang((prev) => (prev === 'en' ? 'es' : 'en'))}

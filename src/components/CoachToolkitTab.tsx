@@ -106,17 +106,11 @@ function buildDepthByPosition(cards: TradingCardSlot[]): Record<CourtPositionKey
   const active = cards.filter(
     (c) => c.visible !== false && c.role !== 'OPS' && !c.isTemplatePlaceholder && c.displayName.trim()
   );
-  // Roster Players first, then Active Reserves
-  const ordered = [
-    ...active.filter((c) => c.tier === 'roster'),
-    ...active.filter((c) => c.tier === 'reserve'),
-  ];
-  for (const s of ordered) {
+  for (const s of active) {
     if (s.role === 'OPS') continue;
     const jerseyPrefix =
       s.jerseyNumber && s.jerseyNumber !== 'TBD' ? `#${s.jerseyNumber} ` : '';
-    const tag = s.tier === 'reserve' ? ' [Res]' : '';
-    map[s.role].push(`${jerseyPrefix}${s.displayName.trim()}${tag}`);
+    map[s.role].push(`${jerseyPrefix}${s.displayName.trim()}`);
   }
   return map;
 }
@@ -359,7 +353,7 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
     }));
   };
 
-  const applyLineupPreset = (preset: 'starters' | 'second' | 'reserves') => {
+  const applyLineupPreset = (preset: 'starters' | 'second' | 'flex') => {
     const next: Record<CourtPositionKey, number> = { PG: 0, SG: 0, SF: 0, PF: 0, C: 0 };
     for (const pos of COURT_POSITIONS) {
       const list = liveDepthByPos[pos];
@@ -887,10 +881,10 @@ export const CoachToolkitTab: React.FC<CoachToolkitTabProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => applyLineupPreset('reserves')}
+                    onClick={() => applyLineupPreset('flex')}
                     className="min-h-[36px] px-2.5 rounded-lg bg-sky-100 border border-sky-300 text-sky-950 text-[11px] font-extrabold hover:bg-sky-200"
                   >
-                    Reserves
+                    Flex
                   </button>
                 </div>
               )}

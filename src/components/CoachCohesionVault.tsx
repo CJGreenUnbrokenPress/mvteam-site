@@ -239,8 +239,8 @@ export const CoachCohesionVault: React.FC<CoachCohesionVaultProps> = ({ lang }) 
           </h2>
           <p className="text-xs sm:text-sm text-blue-100 max-w-2xl">
             {isEs
-              ? 'Resultados en vivo de la encuesta anónima de 11 jugadores: votos de Capitán, Pulso del Equipo, matriz de cohesión, verificación de orden aleatorio y oportunidades de entrenamiento.'
-              : 'Live Coach-only dashboard for the anonymous 11-player cohesion survey: Captain vote totals, Team Pulse feed, sortable 11-player matrix, randomization bias check, and Position Mastery Lab reps.'}
+              ? 'Resultados en vivo de la encuesta anónima de 13 jugadores: votos de Capitán, Pulso del Equipo, matriz de cohesión, verificación de orden aleatorio y oportunidades de entrenamiento.'
+              : 'Live Coach-only dashboard for the anonymous 13-player cohesion survey: Captain vote totals, Team Pulse feed, sortable 13-player matrix, randomization bias check, and Position Mastery Lab reps.'}
           </p>
         </div>
 
@@ -501,8 +501,8 @@ export const CoachCohesionVault: React.FC<CoachCohesionVaultProps> = ({ lang }) 
                   </div>
                   <div className="text-[11px] font-semibold text-slate-500 mt-0.5">
                     {isEs
-                      ? 'Ideal ~6.0 (cero fatiga al final)'
-                      : 'Target ~6.0 (zero list fatigue)'}
+                      ? 'Ideal ~7.0 (cero fatiga al final)'
+                      : 'Target ~7.0 (zero list fatigue)'}
                   </div>
                 </div>
               </div>
@@ -582,8 +582,8 @@ export const CoachCohesionVault: React.FC<CoachCohesionVaultProps> = ({ lang }) 
                   {viewModel.teamPulses.length === 0 ? (
                     <p className="text-xs text-slate-500 py-6 text-center">
                       {isEs
-                        ? 'Las respuestas anónimas del Paso 13 aparecerán aquí en vivo.'
-                        : 'Anonymous Step 13 squad improvement responses will appear here live.'}
+                        ? 'Las respuestas anónimas del Paso 15 aparecerán aquí en vivo.'
+                        : 'Anonymous Step 15 squad improvement responses will appear here live.'}
                     </p>
                   ) : (
                     <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
@@ -606,14 +606,14 @@ export const CoachCohesionVault: React.FC<CoachCohesionVaultProps> = ({ lang }) 
                 </div>
               </div>
 
-              {/* SORTABLE 11-PLAYER COHESION MATRIX + EXPANDABLE PEER FEEDFORWARD NOTES */}
+              {/* SORTABLE 13-PLAYER COHESION MATRIX + EXPANDABLE PEER FEEDFORWARD NOTES */}
               <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-2xs">
                 <div className="px-4 sm:px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="font-athletic text-lg font-black text-[#172554]">
                       {isEs
-                        ? 'Matriz de Cohesión — 11 Jugadores del Plantel Oficial'
-                        : 'Sortable 11-Player Cohesion Matrix'}
+                        ? 'Matriz de Cohesión — 13 Jugadores del Plantel Oficial'
+                        : 'Sortable 13-Player Cohesion Matrix'}
                     </h3>
                     <p className="text-xs text-slate-600 mt-0.5">
                       {isEs

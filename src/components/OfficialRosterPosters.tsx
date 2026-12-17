@@ -8,11 +8,11 @@ import {
   OfficialRosterPoster,
 } from '../data/tradingCardsData';
 import { BUNDLED_CARD_DATA_URLS } from '../data/bundledCardDataUrls';
-import { MASTER_PROGRAM_17, MASTER_ROSTER_13 } from '../data/masterRoster21';
+import { MASTER_PROGRAM_13, MASTER_ROSTER_13 } from '../data/masterRoster21';
 
 interface OfficialRosterPostersProps {
   lang: ParentLang;
-  /** 'grid' renders both official posters (13 Official Roster + 4 Team Managers). 'single' highlights 1 poster. */
+  /** 'grid' renders the unified 13-player official roster poster section. 'single' highlights it inline. */
   variant?: 'grid' | 'single';
   posterId?: DivisionTierKey;
   /** Currently active division filter in Player Cards tab (optional highlight) */
@@ -32,35 +32,35 @@ const LiveOfficial13RosterPoster: React.FC<{
   return (
     <div
       className={`w-full h-full bg-gradient-to-b from-[#071535] via-[#0B2351] to-[#06112b] text-white flex flex-col justify-between select-none ${
-        isLightbox ? 'p-4 sm:p-6 rounded-2xl border-2 border-amber-400' : 'p-2.5 sm:p-3.5'
+        isLightbox ? 'p-4 sm:p-6 rounded-2xl border-2 border-amber-400' : 'p-3 sm:p-4'
       }`}
     >
       {/* Top Banner */}
       <div className="text-center border-b border-amber-400/40 pb-1.5 sm:pb-2">
         <div
           className={`font-athletic font-black tracking-wide text-amber-300 uppercase leading-none ${
-            isLightbox ? 'text-xl sm:text-3xl' : 'text-xs sm:text-sm'
+            isLightbox ? 'text-xl sm:text-3xl' : 'text-sm sm:text-base'
           }`}
         >
           MONTE VISTA BLUE DEVILS
         </div>
         <div
           className={`font-extrabold uppercase tracking-wider text-blue-100 mt-0.5 ${
-            isLightbox ? 'text-xs sm:text-sm' : 'text-[8.5px] sm:text-[10px]'
+            isLightbox ? 'text-xs sm:text-sm' : 'text-[9px] sm:text-[11px]'
           }`}
         >
           {isEs
             ? `PLANTEL OFICIAL VARONIL 2026–27 · ${MASTER_ROSTER_13.length} JUGADORES ACTIVOS`
-            : `2026–27 BOYS OFFICIAL TEAM ROSTER · ${MASTER_ROSTER_13.length} ACTIVE PLAYERS`}
+            : `2026–27 BOYS OFFICIAL ACTIVE ROSTER · ${MASTER_ROSTER_13.length} ACTIVE PLAYERS`}
         </div>
       </div>
 
-      {/* 12 Active Player Portraits Grid */}
+      {/* All 13 Active Player Portraits Grid (position-colored borders) */}
       <div
         className={`grid ${
           isLightbox
-            ? 'grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-3 my-3 sm:my-4'
-            : 'grid-cols-4 gap-1.5 my-2'
+            ? 'grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3 my-3 sm:my-4'
+            : 'grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2 my-2.5'
         }`}
       >
         {MASTER_ROSTER_13.map((player) => {
@@ -70,7 +70,7 @@ const LiveOfficial13RosterPoster: React.FC<{
           return (
             <div
               key={player.cardCode}
-              className="rounded-lg bg-slate-950/90 overflow-hidden flex flex-col border"
+              className="rounded-lg bg-slate-950/90 overflow-hidden flex flex-col border-2"
               style={{ borderColor: roleMeta.accentBrightHex }}
             >
               <div className="relative aspect-[3/4] w-full bg-slate-900 overflow-hidden">
@@ -83,7 +83,7 @@ const LiveOfficial13RosterPoster: React.FC<{
                 />
                 <span
                   className={`absolute top-0.5 right-0.5 rounded px-1 font-black leading-tight ${
-                    isLightbox ? 'text-[10px] py-0.5' : 'text-[7px]'
+                    isLightbox ? 'text-[10px] py-0.5' : 'text-[7px] py-0.25'
                   }`}
                   style={{
                     backgroundColor: roleMeta.accentHex,
@@ -96,14 +96,14 @@ const LiveOfficial13RosterPoster: React.FC<{
               <div className={isLightbox ? 'px-1.5 py-1 text-center' : 'px-1 py-0.5 text-center'}>
                 <div
                   className={`font-black text-white truncate leading-tight ${
-                    isLightbox ? 'text-[11px] sm:text-xs' : 'text-[7.5px] sm:text-[8.5px]'
+                    isLightbox ? 'text-[11px] sm:text-xs' : 'text-[8px] sm:text-[9.5px]'
                   }`}
                 >
                   {player.name}
                 </div>
                 <div
                   className={`font-bold text-amber-300/90 truncate ${
-                    isLightbox ? 'text-[9.5px]' : 'text-[6.5px]'
+                    isLightbox ? 'text-[9.5px]' : 'text-[6.5px] sm:text-[7.5px]'
                   }`}
                 >
                   #{player.cardCode} · {player.grade}
@@ -117,7 +117,7 @@ const LiveOfficial13RosterPoster: React.FC<{
       {/* Bottom Footer Strip */}
       <div
         className={`text-center border-t border-amber-400/40 pt-1 text-amber-200 font-extrabold uppercase tracking-wider ${
-          isLightbox ? 'text-[11px] sm:text-xs' : 'text-[7.5px] sm:text-[9px]'
+          isLightbox ? 'text-[11px] sm:text-xs' : 'text-[8px] sm:text-[10px]'
         }`}
       >
         {isEs
@@ -298,20 +298,20 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
               <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-300">
                 <Images className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {isEs
-                  ? `Pósteres Oficiales 2026–27 · ${MASTER_PROGRAM_17.length} Estudiantes`
-                  : `Official 2026–27 Boys Roster Posters · ${MASTER_PROGRAM_17.length} Students`}
+                  ? `Póster Oficial 2026–27 · ${MASTER_PROGRAM_13.length} Jugadores Activos`
+                  : `Official 2026–27 Boys Roster Poster · ${MASTER_PROGRAM_13.length} Active Players`}
               </div>
               {!compactHeader && (
                 <h2 className="font-athletic text-xl sm:text-2xl font-black text-white mt-0.5">
                   {isEs
-                    ? `Plantel Oficial (${MASTER_ROSTER_13.length}) y Managers / Ops (4)`
-                    : `Official Team Roster (${MASTER_ROSTER_13.length}) & Team Managers / Ops (4)`}
+                    ? `Plantel Oficial Activo (${MASTER_ROSTER_13.length} Jugadores)`
+                    : `Official Active Roster (${MASTER_ROSTER_13.length} Players)`}
                 </h2>
               )}
               <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
                 {isEs
-                  ? 'Toca cualquier póster para verlo en pantalla completa con todos los retratos oficiales.'
-                  : 'Tap any official poster to inspect full screen with every student portrait & position.'}
+                  ? 'Toca el póster para verlo en pantalla completa con los 13 retratos oficiales y sus posiciones.'
+                  : 'Tap the official poster to inspect full screen with all 13 active player portraits & positions.'}
               </p>
             </div>
 
@@ -322,13 +322,13 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs sm:text-sm shrink-0 transition-colors cursor-pointer"
               >
                 {isEs
-                  ? `Ver las ${MASTER_PROGRAM_17.length} Tarjetas Interactivas`
-                  : `Open ${MASTER_PROGRAM_17.length} Interactive Cards`}
+                  ? `Ver las ${MASTER_PROGRAM_13.length} Tarjetas Interactivas`
+                  : `Open ${MASTER_PROGRAM_13.length} Interactive Cards`}
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className={OFFICIAL_ROSTER_POSTERS.length === 1 ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 sm:grid-cols-2 gap-4'}>
             {OFFICIAL_ROSTER_POSTERS.map((poster, idx) => {
               const isHighlighted = activeTier === poster.id;
               return (
@@ -337,7 +337,7 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
                   className={`rounded-2xl bg-slate-900 border-2 overflow-hidden flex flex-col transition-all ${
                     isHighlighted
                       ? `${poster.borderClass} ring-2 ring-white/40 shadow-md`
-                      : 'border-slate-700 hover:border-slate-500'
+                      : 'border-amber-400/70 hover:border-amber-300'
                   }`}
                 >
                   <button
@@ -354,13 +354,8 @@ export const OfficialRosterPosters: React.FC<OfficialRosterPostersProps> = ({
                       poster={poster}
                       lang={lang}
                       size="card"
-                      className="w-full aspect-[3/4] object-cover object-top bg-slate-950"
+                      className="w-full bg-slate-950"
                     />
-                    <span
-                      className={`absolute top-2.5 left-2.5 inline-flex items-center rounded-lg px-2.5 py-1 text-[11px] font-black shadow-sm ${poster.badgeClass}`}
-                    >
-                      {isEs ? poster.titleEs : poster.titleEn}
-                    </span>
                     <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-slate-950/90 border border-white/25 px-2.5 py-1.5 text-xs font-extrabold text-white shadow-md">
                       <Expand className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
                       {isEs ? 'Ampliar' : 'Zoom'}

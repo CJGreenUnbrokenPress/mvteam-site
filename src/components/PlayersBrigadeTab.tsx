@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
-  CheckCircle2,
   ClipboardCheck,
   Clock,
   Layers,
@@ -11,10 +10,8 @@ import {
   Shield,
   ShieldCheck,
   Trophy,
-  Users,
 } from 'lucide-react';
 import {
-  COURT_BRIGADE_ROLES,
   ParentLang,
   PLAYER_CSD_RULES,
   PROGRAM_INFO,
@@ -44,7 +41,7 @@ type CourtMode = 'unit1' | 'unit2' | 'man' | 'zone23';
 
 const UNIT_1_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
   PG: '25', // Michael Lowry
-  SG: '06', // Uriel Perez
+  SG: '07', // Roman Banda Sosa
   SF: '17', // Ariel Valdez Cardenas
   PF: '18', // Darren Nesbitt
   C: '30',  // Troy Krumm
@@ -52,14 +49,14 @@ const UNIT_1_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
 
 const UNIT_2_CODES: Record<Exclude<PlayerRoleKey, 'OPS'>, string> = {
   PG: '19', // Jorge Barraza
-  SG: '07', // Roman Banda Sosa
+  SG: '15', // Martin Barraza
   SF: '27', // Martin Tony Zepeda
-  PF: '01', // Abdiel Mendoza
+  PF: '22', // Carlos Ramirez
   C: '02',  // Angel Frias
 };
 
-// Flex Rotation Sub: #15 Martin Barraza (SG)
-const FLEX_SUB_CODES: string[] = ['15'];
+// 3 Flex Rotation Players across SG (#16 Richard Yazzi), SF (#13 Victor Castillo), and C/PF (#01 Abdiel Mendoza)
+const FLEX_SUB_CODES: string[] = ['16', '13', '01'];
 
 const GameSystemMiniDiagram: React.FC<{ id: TraditionalGameSystem['id'] }> = ({ id }) => {
   return (
@@ -194,11 +191,6 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
     [cardByCode]
   );
 
-  const opsNames = useMemo(
-    () => boysCards.filter((c) => c.tier === 'ops').map((c) => c.displayName),
-    [boysCards]
-  );
-
   const getCourtPlayerForPos = (roleKey: Exclude<PlayerRoleKey, 'OPS'>): TradingCardSlot | undefined => {
     if (courtMode === 'unit1') return cardByCode[UNIT_1_CODES[roleKey]];
     if (courtMode === 'unit2') return cardByCode[UNIT_2_CODES[roleKey]];
@@ -250,11 +242,11 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
       case 'unit1':
         return isEs ? 'Unidad 1 en Esta Posición' : 'Unit 1 Starter at This Position';
       case 'unit2':
-        return isEs ? 'Unidad 2 y Rotación Versátil en Esta Posición' : 'Unit 2 & Flex Rotation Subs at This Position';
+        return isEs ? 'Unidad 2 y Rotación en Esta Posición' : 'Unit 2 & Flex Rotation at This Position';
       case 'man':
-        return isEs ? 'Plantel Oficial (11) en Defensa Personal' : 'Official Roster (11) — Man-to-Man Depth';
+        return isEs ? 'Plantel Oficial (13) en Defensa Personal' : 'Official Active Roster (13) — Man-to-Man Depth';
       case 'zone23':
-        return isEs ? 'Plantel Oficial (11) en Zona 2-3' : 'Official Roster (11) — 2-3 Zone Depth';
+        return isEs ? 'Plantel Oficial (13) en Zona 2-3' : 'Official Active Roster (13) — 2-3 Zone Depth';
     }
   }, [courtMode, isEs]);
 
@@ -271,13 +263,13 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </p>
             <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-1">
               {isEs
-                ? 'Libro de Jugadas, Operaciones y Elegibilidad'
-                : 'Traditional Playbook, Ops Crew & Weekly Eligibility'}
+                ? 'Libro de Jugadas, Rotación y Elegibilidad'
+                : 'Traditional 5-Position Playbook & Weekly Eligibility'}
             </h1>
             <p className="text-xs sm:text-sm text-blue-100 mt-1 max-w-2xl">
               {isEs
-                ? 'Alineación de 5 posiciones (Unidad 1, Unidad 2 y Rotación Versátil de 11 jugadores), sistemas ofensivos y defensivos, reglas CSD 29.5" y hoja semanal del Salón C105.'
-                : '5-position court alignment (Unit 1, Unit 2 + Flex Rotation Sub — 11 Official Roster), core middle school systems, CSD 29.5" rules, and Room C105 weekly eligibility.'}
+                ? 'Alineación unificada de 5 posiciones (Unidad 1, Unidad 2 y Rotación — 13 jugadores activos), sistemas ofensivos y defensivos, reglas CSD 29.5" y hoja semanal del Salón C105.'
+                : 'Unified 5-position court alignment (Unit 1, Unit 2 & Flex Rotation — 13 Active Players), core middle school systems, CSD 29.5" rules, and Room C105 weekly eligibility.'}
             </p>
           </div>
           {onJumpToPlayerTools && (
@@ -308,8 +300,8 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               {isEs
-                ? 'Cambia entre Unidad 1, Unidad 2 + Rotación Versátil o esquemas defensivos y toca cualquier posición (1–5) en la cancha.'
-                : 'Toggle between Unit 1, Unit 2 + Flex Rotation Subs, or defensive alignments, and tap any position (1–5) on the court.'}
+                ? 'Cambia entre Unidad 1 (5), Unidad 2 + Rotación (8) o esquemas defensivos y toca cualquier posición (1–5) en la cancha.'
+                : 'Toggle between Unit 1 (5), Unit 2 + Flex Rotation (8), or defensive alignments, and tap any position (1–5) on the court.'}
             </p>
           </div>
 
@@ -324,7 +316,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                 },
                 {
                   id: 'unit2' as const,
-                  labelEn: 'Unit 2 + Flex Subs (8)',
+                  labelEn: 'Unit 2 + Flex Rotation (8)',
                   labelEs: 'Unidad 2 + Rotación (8)',
                 },
                 {
@@ -501,7 +493,7 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
                 <p className="text-[11px] font-black uppercase tracking-wider text-amber-900">
                   {isEs
                     ? 'Rotación Versátil (Plantel Oficial de 13 Jugadores)'
-                    : 'Flex Rotation Subs (13-Man Official Roster)'}
+                    : 'Flex Rotation Subs (13-Player Active Roster)'}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {flexSubs.map((sub) => (
@@ -849,80 +841,6 @@ export const PlayersBrigadeTab: React.FC<PlayersBrigadeTabProps> = ({
           <span className="font-semibold text-slate-700">
             {PROGRAM_INFO.boysCoCoachesLabel} · Room C105
           </span>
-        </div>
-      </section>
-
-      {/* 5. BLUE DEVILS OPS CREW */}
-      <section
-        aria-label="Blue Devils Ops Crew Roles"
-        className="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-athletic text-xl sm:text-2xl font-black text-[#172554] flex items-center gap-2">
-              <Users className="w-5 h-5 text-teal-700" aria-hidden="true" />
-              {isEs
-                ? 'Equipo de Operaciones Blue Devils (Ops Crew)'
-                : 'Blue Devils Ops Crew (Game-Day & Practice Leaders)'}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              {isEs
-                ? 'Nuestros 4 Managers del Equipo / Operaciones hacen que el libro, reloj, estadísticas, video y banca funcionen como un equipo de campeonato.'
-                : 'Our 4 Team Managers / Ops Crew leaders power the official scorebook, clock, live stats, game film, equipment, and championship bench energy.'}
-            </p>
-          </div>
-          {onJumpToPlayerTools && (
-            <button
-              type="button"
-              onClick={() => onJumpToPlayerTools('OPS')}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5"
-            >
-              <BookOpen className="w-4 h-4" aria-hidden="true" />
-              {isEs ? 'Guía de Operaciones' : 'Open Ops Guide'}
-            </button>
-          )}
-        </div>
-
-        {/* Official Blue Devils Ops Crew Poster */}
-        <OfficialRosterPosters lang={lang} variant="single" posterId="ops" />
-
-        {/* Named Boys Ops Roster Chips */}
-        <div className="rounded-xl bg-teal-50/80 border border-teal-300 p-3.5 space-y-1.5">
-          <p className="text-[11px] font-black uppercase tracking-wider text-teal-900">
-            {isEs
-              ? `Managers Oficiales / Equipo de Operaciones (${opsNames.length})`
-              : `Official Team Managers / Ops Crew (${opsNames.length})`}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {opsNames.map((name) => (
-              <span
-                key={name}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-teal-400 text-xs font-extrabold text-teal-950"
-              >
-                <CheckCircle2 className="w-3 h-3 text-teal-700" aria-hidden="true" />
-                {name}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {COURT_BRIGADE_ROLES.map((role) => (
-            <div
-              key={role.num}
-              className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5"
-            >
-              <p className="font-bold text-sm text-[#172554]">
-                {role.num}. {isEs ? role.titleEs : role.title}
-              </p>
-              <p className="text-xs text-slate-800 leading-relaxed">
-                {isEs ? role.leadDutyEs : role.leadDuty}
-              </p>
-              <p className="text-[11px] font-semibold text-teal-900">
-                {isEs ? role.crossoverDutyEs : role.crossoverDuty}
-              </p>
-            </div>
-          ))}
         </div>
       </section>
     </div>

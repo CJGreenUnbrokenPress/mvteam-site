@@ -22,15 +22,7 @@ import {
   SHELL_COPY,
   TeamPhoto,
 } from '../data/programData';
-import {
-  isLegacyOpsPosterRow,
-  isLegacyReservesOrOldRosterPosterRow,
-  isOfficialOpsManagersPoster,
-  isPurgedStudent,
-  OPS_MANAGERS_POSTER_CAPTION_EN,
-  OPS_MANAGERS_POSTER_CAPTION_ES,
-  OPS_MANAGERS_POSTER_SRC,
-} from '../data/masterRoster21';
+import { isAllowedBoysPhotoRow } from '../data/masterRoster21';
 import { fetchFamilyPhotos, sortPhotosByOrder } from '../utils/appsScript';
 import { DrivePhotoImg } from './DrivePhotoImg';
 
@@ -103,37 +95,12 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
     }
   };
 
-  // Merge public + unlocked family photos in exact sortOrder:
-  // 1. Exclude individual polaroids of the 8 former Ops students who quit.
-  // 2. Intercept & replace any legacy 12/13-student Ops Crew poster row with `/ops-managers-poster.jpg?v=ops4`.
-  // 3. Guarantee our wide gold-framed 4-Manager poster is always visible for Boys (never duplicated).
+  // Merge public + unlocked family photos in exact sortOrder using the strict 13-member active allowlist
   const visiblePhotos = useMemo(() => {
     const map = new Map<string, TeamPhoto>();
-    let hasOpsPoster = false;
 
     const addSafePhoto = (p: TeamPhoto) => {
-      if (isPurgedStudent(p.caption) || isPurgedStudent(p.captionEs)) return;
-      if (activeTeam === 'boys' && isLegacyReservesOrOldRosterPosterRow(p)) return;
-
-      if (activeTeam === 'boys' && (isOfficialOpsManagersPoster(p) || isLegacyOpsPosterRow(p))) {
-        if (hasOpsPoster) return;
-        hasOpsPoster = true;
-        map.set('official-ops-managers-4-poster', {
-          ...p,
-          id: 'official-ops-managers-4-poster',
-          fileId: '',
-          driveFileId: '',
-          url: OPS_MANAGERS_POSTER_SRC,
-          thumbnailUrl: OPS_MANAGERS_POSTER_SRC,
-          caption: OPS_MANAGERS_POSTER_CAPTION_EN,
-          captionEs: OPS_MANAGERS_POSTER_CAPTION_ES,
-          size: 'wide',
-          frameStyle: 'gold',
-          cropFocus: 'top',
-        });
-        return;
-      }
-
+      if (activeTeam === 'boys' && !isAllowedBoysPhotoRow(p)) return;
       map.set(p.id, p);
     };
 
@@ -144,27 +111,6 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
       for (const p of familyPhotos) {
         addSafePhoto(p);
       }
-    }
-
-    if (activeTeam === 'boys' && !hasOpsPoster) {
-      map.set('official-ops-managers-4-poster', {
-        id: 'official-ops-managers-4-poster',
-        fileId: '',
-        driveFileId: '',
-        caption: OPS_MANAGERS_POSTER_CAPTION_EN,
-        captionEs: OPS_MANAGERS_POSTER_CAPTION_ES,
-        date: '2026-12-16',
-        dateIso: '2026-12-16',
-        chapter: 'Official Team Posters',
-        size: 'wide',
-        frameStyle: 'gold',
-        cropFocus: 'top',
-        tier: 'public',
-        visibility: 'public',
-        sortOrder: 0,
-        thumbnailUrl: OPS_MANAGERS_POSTER_SRC,
-        url: OPS_MANAGERS_POSTER_SRC,
-      });
     }
 
     return sortPhotosByOrder(Array.from(map.values()));
@@ -422,9 +368,7 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
                       className={`group text-left transition-transform duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1e3a8a] ${spanClass} ${tiltClass} ${frameWrapperClass}`}
                     >
                       <div
-                        className={`${
-                          isOfficialOpsManagersPoster(photo) ? 'aspect-[4/5] sm:aspect-[16/11] bg-[#0B1E3D]' : `${aspectClass} bg-slate-200`
-                        } w-full overflow-hidden rounded-sm relative ${
+                        className={`${aspectClass} bg-slate-200 w-full overflow-hidden rounded-sm relative ${
                           photo.frameStyle === 'matte' ? 'ring-2 ring-white/80' : ''
                         }`}
                       >
@@ -432,11 +376,7 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
                           photo={photo}
                           alt={captionText}
                           accessPin={unlockedPin || undefined}
-                          className={`w-full h-full ${
-                            isOfficialOpsManagersPoster(photo)
-                              ? 'object-contain bg-[#0B1E3D]'
-                              : `object-cover ${getCropClass(photo.cropFocus)}`
-                          } group-hover:scale-[1.03] transition-transform duration-300`}
+                          className={`w-full h-full object-cover ${getCropClass(photo.cropFocus)} group-hover:scale-[1.03] transition-transform duration-300`}
                         />
                         <span
                           className={`absolute top-2 left-2 rounded-md px-2 py-0.5 text-[11px] font-extrabold uppercase ${
@@ -512,11 +452,7 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
                   photo={photo}
                   alt={captionText}
                   accessPin={unlockedPin || undefined}
-                  className={`w-full h-full ${
-                    isOfficialOpsManagersPoster(photo)
-                      ? 'object-contain bg-[#0B1E3D]'
-                      : `object-cover ${getCropClass(photo.cropFocus)}`
-                  } group-hover:scale-[1.04] transition-transform duration-300`}
+                  className={`w-full h-full object-cover ${getCropClass(photo.cropFocus)} group-hover:scale-[1.04] transition-transform duration-300`}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent" />
                 <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
@@ -570,11 +506,7 @@ export const TeamPhotoBook: React.FC<TeamPhotoBookProps> = ({
                     photo={photo}
                     alt={captionText}
                     accessPin={unlockedPin || undefined}
-                    className={`w-full h-full ${
-                      isOfficialOpsManagersPoster(photo)
-                        ? 'object-contain bg-[#0B1E3D]'
-                        : `object-cover ${getCropClass(photo.cropFocus)}`
-                    } group-hover:scale-[1.03] transition-transform duration-300`}
+                    className={`w-full h-full object-cover ${getCropClass(photo.cropFocus)} group-hover:scale-[1.03] transition-transform duration-300`}
                   />
                   <span
                     className={`absolute top-2 left-2 rounded-md px-2 py-0.5 text-[11px] font-extrabold uppercase ${

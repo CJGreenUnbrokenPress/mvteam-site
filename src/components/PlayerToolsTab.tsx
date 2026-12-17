@@ -61,9 +61,7 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
   const isEs = lang === 'es';
 
   const boysSlots = useMemo(() => createDefaultTradingCardSlots(), []);
-  const rosterPlayers = useMemo(() => boysSlots.filter((s) => s.tier === 'roster'), [boysSlots]);
-  const activeReserves = useMemo(() => boysSlots.filter((s) => s.tier === 'reserve'), [boysSlots]);
-  const opsCrew = useMemo(() => boysSlots.filter((s) => s.tier === 'ops'), [boysSlots]);
+  const rosterPlayers = boysSlots;
 
   const [selectedBoysCode, setSelectedBoysCode] = useState<string>(
     () => initialCardCode || rosterPlayers[0]?.cardCode || '25'
@@ -133,7 +131,7 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
 
   const studentDisplayName = selectedBoysCard.displayName;
   const gradeText = formatGradeLabel(selectedBoysCard.grade, lang);
-  const jerseyText = activeRole === 'OPS' ? 'Ops' : `#${selectedBoysCard.jerseyNumber || 'TBD'}`;
+  const jerseyText = `#${selectedBoysCard.jerseyNumber || 'TBD'}`;
 
   const handlePrintActiveSheet = () => {
     onPreparePrintTools({
@@ -153,15 +151,15 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* 1. HERO + QUICK 21-STUDENT SELECTOR */}
+      {/* 1. HERO + QUICK 13-PLAYER SELECTOR */}
       <section className="rounded-2xl text-white border-2 shadow-sm overflow-hidden bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#0f172a] border-yellow-400">
         <div className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-yellow-300">
                 {isEs
-                  ? `Centro Único del Estudiante-Atleta · Varonil (${boysSlots.length} Miembros)`
-                  : `One-Stop Student-Athlete Hub · Boys Basketball (${boysSlots.length} Members)`}
+                  ? `Centro Único del Estudiante-Atleta · Varonil (${boysSlots.length} Jugadores Activos)`
+                  : `One-Stop Student-Athlete Hub · Boys Basketball (${boysSlots.length} Active Players)`}
               </p>
               <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white mt-0.5">
                 {isEs ? 'Zona de Jugadores' : 'Player Hub'}
@@ -193,17 +191,17 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
             </div>
           </div>
 
-          {/* INTERACTIVE 21-STUDENT SELECTOR */}
+          {/* INTERACTIVE 13-PLAYER SELECTOR */}
           <div className="rounded-xl bg-slate-950/65 border border-white/20 p-3.5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <label className="text-xs font-extrabold uppercase tracking-wider text-yellow-200 flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {isEs
-                  ? `Elige Tu Nombre (${boysSlots.length} Estudiantes):`
-                  : `Select Your Name (${boysSlots.length} Students):`}
+                  ? `Elige Tu Nombre (${boysSlots.length} Jugadores):`
+                  : `Select Your Name (${boysSlots.length} Players):`}
               </label>
               <select
-                aria-label={isEs ? 'Seleccionar estudiante' : 'Select student'}
+                aria-label={isEs ? 'Seleccionar jugador' : 'Select player'}
                 value={selectedBoysCode}
                 onChange={(e) => setSelectedBoysCode(e.target.value)}
                 className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-slate-950 font-extrabold text-sm border-2 border-yellow-400 focus:outline-none sm:w-80"
@@ -211,8 +209,8 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
                 <optgroup
                   label={
                     isEs
-                      ? `Jugadores del Plantel (${rosterPlayers.length})`
-                      : `Official Roster (${rosterPlayers.length})`
+                      ? `Plantel Oficial Activo (${rosterPlayers.length})`
+                      : `Official Active Roster (${rosterPlayers.length})`
                   }
                 >
                   {rosterPlayers.map((p) => (
@@ -221,120 +219,57 @@ export const PlayerToolsTab: React.FC<PlayerToolsTabProps> = ({
                     </option>
                   ))}
                 </optgroup>
-                {activeReserves.length > 0 && (
-                  <optgroup
-                    label={
-                      isEs
-                        ? `Reservas Activas (${activeReserves.length})`
-                        : `Active Reserves (${activeReserves.length})`
-                    }
-                  >
-                    {activeReserves.map((p) => (
-                      <option key={p.cardCode} value={p.cardCode}>
-                        {p.displayName} — {p.role} ({p.grade})
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                <optgroup
-                  label={
-                    isEs
-                      ? `Managers / Operaciones (${opsCrew.length})`
-                      : `Team Managers / Ops (${opsCrew.length})`
-                  }
-                >
-                  {opsCrew.map((p) => (
-                    <option key={p.cardCode} value={p.cardCode}>
-                      {p.displayName} — Manager / Ops ({p.grade})
-                    </option>
-                  ))}
-                </optgroup>
               </select>
             </div>
 
-            {/* Quick Tap Chips Grouped by Tier */}
-            <div className="space-y-2 pt-1">
-              {[
-                {
-                  label: isEs
-                    ? `Plantel Oficial (${rosterPlayers.length})`
-                    : `Official Roster (${rosterPlayers.length})`,
-                  items: rosterPlayers,
-                },
-                {
-                  label: isEs
-                    ? `Reservas Activas (${activeReserves.length})`
-                    : `Active Reserves (${activeReserves.length})`,
-                  items: activeReserves,
-                },
-                {
-                  label: isEs
-                    ? `Managers Oficiales · Blue Devils Ops (${opsCrew.length})`
-                    : `Official Team Managers · Blue Devils Ops (${opsCrew.length})`,
-                  items: opsCrew,
-                },
-              ]
-                .filter((group) => group.items.length > 0)
-                .map((group) => (
-                <div key={group.label} className="space-y-1">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-blue-200">
-                    {group.label}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {group.items.map((student) => {
-                      const rm = getRoleMeta(student.role);
-                      const selected = student.cardCode === selectedBoysCode;
-                      const isManager = student.tier === 'ops';
-                      return (
-                        <button
-                          key={student.cardCode}
-                          type="button"
-                          onClick={() => setSelectedBoysCode(student.cardCode)}
-                          className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-                            selected
-                              ? 'shadow-sm ring-2 ring-white'
-                              : isManager
-                                ? 'bg-teal-900/75 hover:bg-teal-800/85 text-amber-200 border-amber-400/60'
-                                : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
-                          }`}
-                          style={
-                            selected
-                              ? {
-                                  backgroundColor: rm.accentBrightHex,
-                                  borderColor: rm.accentHex,
-                                  color: student.role === 'PG' ? '#0f172a' : '#ffffff',
-                                }
-                              : undefined
-                          }
-                        >
-                          {isManager ? (
-                            <Award
-                              className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-slate-950' : 'text-amber-300'}`}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: selected ? '#0f172a' : rm.accentBrightHex }}
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>{student.displayName}</span>
-                          <span className="text-[10px] opacity-85">
-                            {isManager ? 'MGR' : student.role}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+            {/* Quick Tap Chips for All 13 Active Players */}
+            <div className="space-y-1 pt-1">
+              <p className="text-[10px] font-black uppercase tracking-wider text-blue-200">
+                {isEs
+                  ? `Plantel Oficial Activo (${rosterPlayers.length} Jugadores)`
+                  : `Official Active Roster (${rosterPlayers.length} Players)`}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {rosterPlayers.map((student) => {
+                  const rm = getRoleMeta(student.role);
+                  const selected = student.cardCode === selectedBoysCode;
+                  return (
+                    <button
+                      key={student.cardCode}
+                      type="button"
+                      onClick={() => setSelectedBoysCode(student.cardCode)}
+                      className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                        selected
+                          ? 'shadow-sm ring-2 ring-white'
+                          : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
+                      }`}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: rm.accentBrightHex,
+                              borderColor: rm.accentHex,
+                              color: student.role === 'PG' ? '#0f172a' : '#ffffff',
+                            }
+                          : undefined
+                      }
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: selected ? '#0f172a' : rm.accentBrightHex }}
+                        aria-hidden="true"
+                      />
+                      <span>{student.displayName}</span>
+                      <span className="text-[10px] opacity-85">{student.role}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ANONYMOUS 17-PLAYER TEAM PULSE & COHESION SURVEY */}
+      {/* ANONYMOUS 13-PLAYER TEAM PULSE & COHESION SURVEY */}
       <AnonymousCohesionSurvey lang={lang} />
 
       {/* 2. PERSONALIZED ACTIVE PLAYER BANNER WITH PORTRAIT THUMBNAIL */}

@@ -1,5 +1,5 @@
 import { getRoleMeta, PlayerRoleKey, TradingCardImageMap, TradingCardSlot } from './tradingCardsData';
-import { isPurgedStudent, MASTER_ON_COURT_13 } from './masterRoster21';
+import { isActiveSquadPlayer, MASTER_ON_COURT_13 } from './masterRoster21';
 
 export interface CohesionPlayer {
   /** Exact canonical key sent to the Google Apps Script cohesion workbook */
@@ -27,7 +27,7 @@ export type SurveyRoundOption = (typeof SURVEY_ROUND_OPTIONS)[number];
 
 /**
  * Exact 13 active Official Roster players derived directly from MASTER_ON_COURT_13.
- * Notice: ZERO 01–13 numbering is exposed in the survey, and order is freshly shuffled per session.
+ * Notice: ZERO numbering is exposed in the survey, and order is freshly shuffled per session.
  */
 export const COHESION_SQUAD_13: readonly CohesionPlayer[] = [...MASTER_ON_COURT_13]
   .map((member) => {
@@ -43,7 +43,8 @@ export const COHESION_SQUAD_13: readonly CohesionPlayer[] = [...MASTER_ON_COURT_
   })
   .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
-/** Backwards-compatible alias pointing to the 13 active Official Roster players */
+/** Compatibility aliases pointing strictly to the 13 active Official Roster players */
+export const COHESION_SQUAD_10: readonly CohesionPlayer[] = COHESION_SQUAD_13;
 export const COHESION_SQUAD_17: readonly CohesionPlayer[] = COHESION_SQUAD_13;
 
 export interface CultureAffirmation {
@@ -76,9 +77,9 @@ export const CULTURE_AFFIRMATIONS: readonly CultureAffirmation[] = [
     titleEn: 'Iron Sharpens Iron',
     titleEs: 'El Hierro Afila al Hierro',
     bodyEn:
-      'Rate all 11 teammates (including yourself!) honestly. Remember: 3 = Solid Blue Devil Standard.',
+      'Rate all 13 teammates (including yourself!) honestly. Remember: 3 = Solid Blue Devil Standard.',
     bodyEs:
-      'Evalúa a los 11 compañeros (¡incluyéndote a ti!) con honestidad. Recuerda: 3 = Estándar Sólido Blue Devil.',
+      'Evalúa a los 13 compañeros (¡incluyéndote a ti!) con honestidad. Recuerda: 3 = Estándar Sólido Blue Devil.',
   },
   {
     id: 'anonymous',
@@ -226,15 +227,17 @@ export function fisherYatesShuffle<T>(items: readonly T[]): T[] {
 }
 
 /**
- * Normalizes player names and bridges official spelling aliases
- * (Troy Krumm <-> Troy Crum) so photos and Google Sheet records always align.
- * Returns "" for any removed/purged student so they never surface in analytics.
+ * Normalizes player names strictly against our 13 active Official Roster players.
+ * Returns "" for any non-allowlisted name so only active roster players surface in analytics.
  */
 export function canonicalizeCohesionPlayerName(rawName: string): string {
   const cleaned = rawName.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!cleaned || isPurgedStudent(cleaned)) return '';
+  if (!cleaned || !isActiveSquadPlayer(cleaned)) return '';
   if (cleaned === 'troy crum' || cleaned === 'troy krumm' || cleaned === 'troy krum') {
     return 'Troy Krumm';
+  }
+  if (cleaned === 'roman sosa' || cleaned === 'roman banda sosa') {
+    return 'Roman Banda Sosa';
   }
   const found = COHESION_SQUAD_13.find(
     (p) =>

@@ -15,7 +15,6 @@ import {
   getTierMeta,
   PlayerRoleKey,
   ROLE_ORDER,
-  TIER_ORDER,
   TRADING_CARDS_COPY,
   TradingCardImageMap,
   TradingCardsRosterState,
@@ -99,18 +98,7 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
     [rosterState.cards, activeTeam]
   );
 
-  const tierCounts = useMemo(() => {
-    const counts: Record<'all' | DivisionTierKey, number> = {
-      all: visibleCards.length,
-      roster: 0,
-      reserve: 0,
-      ops: 0,
-    };
-    for (const c of visibleCards) {
-      counts[c.tier] += 1;
-    }
-    return counts;
-  }, [visibleCards]);
+  // All 13 Boys cards belong to the single unified Official Active Roster
 
   const roleCounts = useMemo(() => {
     const counts: Record<PlayerRoleKey, number> = {
@@ -204,11 +192,11 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-slate-950 bg-yellow-400">
                   {lang === 'es'
-                    ? `Varonil · ${visibleCards.length} Estudiantes`
-                    : `Boys · ${visibleCards.length} Unique Students`}
+                    ? `Varonil · ${visibleCards.length} Jugadores Activos`
+                    : `Boys · ${visibleCards.length} Active Players`}
                 </span>
                 <span className="rounded-md bg-white/15 border border-white/25 px-2 py-0.5 text-[11px] font-bold text-blue-100">
-                  {lang === 'es' ? 'Colores por Posición' : 'Role-Colored Cards'}
+                  {lang === 'es' ? 'Colores por Posición' : 'Position-Colored Cards'}
                 </span>
               </div>
               <h1 className="font-athletic text-2xl sm:text-3xl font-black text-white leading-tight">
@@ -231,13 +219,8 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
         </div>
       </section>
 
-      {/* OFFICIAL 2026-27 BOYS ROSTER POSTERS (ROSTER PLAYERS, ACTIVE RESERVES, OPS CREW) */}
-      <OfficialRosterPosters
-        lang={lang}
-        variant="grid"
-        activeTier={activeTier}
-        onSelectTier={(tier) => setActiveTier((prev) => (prev === tier ? 'all' : tier))}
-      />
+      {/* OFFICIAL 2026-27 BOYS ACTIVE ROSTER POSTER (13 PLAYERS) */}
+      <OfficialRosterPosters lang={lang} variant="grid" />
 
       {/* OPTIONAL FAMILY PIN GATE */}
       {rosterState.requireFamilyPinForFaces && (
@@ -336,47 +319,7 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
           </p>
         </div>
 
-        {/* ROW 1: DIVISION TIER FILTER PILLS */}
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-            {copy.tierFilterLabel}
-          </p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={copy.tierFilterLabel}>
-            <button
-              type="button"
-              aria-pressed={activeTier === 'all'}
-              onClick={() => setActiveTier('all')}
-              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition-colors ${
-                activeTier === 'all'
-                  ? 'bg-[#172554] text-white border-[#172554] shadow-xs'
-                  : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-300'
-              }`}
-            >
-              {copy.allTiersFilter} ({tierCounts.all})
-            </button>
-            {TIER_ORDER.filter((tierKey) => tierCounts[tierKey] > 0).map((tierKey) => {
-              const meta = getTierMeta(tierKey);
-              const selected = activeTier === tierKey;
-              return (
-                <button
-                  key={tierKey}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setActiveTier(tierKey)}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition-colors ${
-                    selected
-                      ? meta.activeBtnClass
-                      : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
-                  }`}
-                >
-                  {lang === 'es' ? meta.pluralEs : meta.pluralEn} ({tierCounts[tierKey]})
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ROW 2: POSITION / ROLE FILTER PILLS */}
+        {/* POSITION FILTER PILLS (PG · SG · SF · PF · C) */}
         <div className="space-y-1.5 pt-1 border-t border-slate-100">
           <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">
             {copy.roleFilterLabel}
@@ -388,11 +331,11 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
               onClick={() => setActiveRole('all')}
               className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition-colors ${
                 activeRole === 'all'
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  ? 'bg-[#172554] text-white border-[#172554] shadow-xs'
                   : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-300'
               }`}
             >
-              {copy.allRolesFilter}
+              {copy.allRolesFilter} ({visibleCards.length})
             </button>
             {ROLE_ORDER.map((roleKey) => {
               const meta = getRoleMeta(roleKey);
@@ -414,13 +357,7 @@ export const PlayerCardsTab: React.FC<PlayerCardsTabProps> = ({
                     style={{ backgroundColor: selected ? '#ffffff' : meta.accentHex }}
                     aria-hidden="true"
                   />
-                  <span>
-                    {roleKey === 'OPS'
-                      ? lang === 'es'
-                        ? 'Ops'
-                        : 'Ops'
-                      : `${roleKey}`}
-                  </span>
+                  <span>{roleKey}</span>
                   <span className="opacity-80 text-[11px]">({roleCounts[roleKey]})</span>
                 </button>
               );
